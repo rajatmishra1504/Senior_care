@@ -5,7 +5,7 @@ from app.models import db, Reminder
 from config import Config
 import os, datetime, logging
 
-# Configure logging (optional, helpful for debugging)
+# Configure logging (optional helpful for debugging)
 logging.basicConfig(level=logging.INFO)
 
 reminder_bp = Blueprint('reminder', __name__, url_prefix='/api')
@@ -75,7 +75,7 @@ def check_and_ring(app):
         for r in reminders:
             try:
                 audio_file_path = os.path.abspath(r.audio_path)
-                logging.info(f"🔔 Alarm: {r.title} — {r.message}")
+                logging.info(f" Alarm: {r.title} — {r.message}")
 
                 if not os.path.exists(audio_file_path):
                     logging.warning(f"⚠ Audio file not found: {audio_file_path}")
@@ -89,4 +89,4 @@ def check_and_ring(app):
                     logging.warning("⚠ Audio playback not supported on this OS")
 
             except Exception as e:
-                logging.error(f"❌ Error playing reminder '{r.title}': {e}")
+                logging.error(f" Error playing reminder '{r.title}': {e}")
