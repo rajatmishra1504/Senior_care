@@ -36,3 +36,14 @@ class User(UserMixin, db.Model):
     def is_senior(self):
         return self.role == "senior"
 
+
+
+class Reminder(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)  # To associate reminders with users
+    title = db.Column(db.String(120), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    date = db.Column(db.String(20), nullable=False)  # 'YYYY-MM-DD'
+    time = db.Column(db.String(10), nullable=False)  # 'HH:MM'
+    audio_path = db.Column(db.String(200), nullable=False)
+
