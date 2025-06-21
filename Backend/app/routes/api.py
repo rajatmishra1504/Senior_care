@@ -62,7 +62,7 @@ def get_reminders():
     return jsonify(result)
 
 
-# -------------------- Reminder Alarm Scheduler Function --------------------
+# -------------------- Reminder Alarm Scheduler Function ----------------
 
 def check_and_ring(app):
     with app.app_context():
