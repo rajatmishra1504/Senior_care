@@ -1,0 +1,44 @@
+const LoginPage = { template: "<loginpage-component></loginpage-component>" };
+const RegisterPage = { template: "<registerpage-component></registerpage-component>" };
+const HomePage = { template: "<homepage-component></homepage-component>" };
+const FamilyDashboard = { template: "<family-dashboard></family-dashboard>" };
+const CaregiverDashboard = { template: "<caregiver-dashboard></caregiver-dashboard>" };
+const SeniorDashboard = { template: "<senior-dashboard></senior-dashboard>" };
+
+// Placeholder components for Know More & Terms
+const KnowMore = { template: "<div class='container mt-3 text-center'><div class='bg-light p-3 rounded shadow-sm border'><h3 class='font-weight-bold text-dark'>No More :)</h3></div>" };
+const Terms = { template: "<div class='container mt-3 text-center'><div class='bg-light p-3 rounded shadow-sm border'><h3 class='font-weight-bold text-dark'>Terms and Conditions</h3></div>" };
+
+const routes = [
+  { path: "/", component: HomePage },
+  { path: "/login", component: LoginPage },
+  { path: "/register", component: RegisterPage },
+  { path: "/know-more", component: KnowMore },
+  { path: "/terms", component: Terms },
+  { path: "/family/dashboard", component: FamilyDashboard, meta: { requiresAuth: true } },
+  { path: "/caregiver/dashboard", component: CaregiverDashboard, meta: { requiresAuth: true } },
+  { path: "/senior/dashboard", component: SeniorDashboard, meta: { requiresAuth: true } },
+];
+
+const router = new VueRouter({
+  mode: "history",
+  routes,
+});
+
+// Navigation Guard
+
+router.beforeEach((to, from, next) => {
+  const token = sessionStorage.getItem("token");
+  const userRole = sessionStorage.getItem("role");  
+
+  if (to.path === "/login" && token) {
+    if (userRole === "family") next("/family/dashboard");
+    else if (userRole === "caregiver") next("/caregiver/dashboard");
+    else if (userRole === "senior") next("/senior/dashboard");
+    else next("/"); // Fallback in case role is missing
+  } else if (to.meta.requiresAuth && !token) {
+    next("/login");
+  } else {
+    next();
+  }
+});
