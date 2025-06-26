@@ -4,6 +4,9 @@ const HomePage = { template: "<homepage-component></homepage-component>" };
 const FamilyDashboard = { template: "<family-dashboard></family-dashboard>" };
 const CaregiverDashboard = { template: "<caregiver-dashboard></caregiver-dashboard>" };
 const SeniorDashboard = { template: "<senior-dashboard></senior-dashboard>" };
+const ExplorePage = { template: "<explore-page></explore-page>" };
+const TutorialPage = { template: "<tutorial-page></tutorial-page>" };
+const SettingsPage = { template: "<settings-page></settings-page>" };
 
 // Placeholder components for Know More & Terms
 const KnowMore = { template: "<div class='container mt-3 text-center'><div class='bg-light p-3 rounded shadow-sm border'><h3 class='font-weight-bold text-dark'>No More :)</h3></div>" };
@@ -18,6 +21,9 @@ const routes = [
   { path: "/family/dashboard", component: FamilyDashboard, meta: { requiresAuth: true } },
   { path: "/caregiver/dashboard", component: CaregiverDashboard, meta: { requiresAuth: true } },
   { path: "/senior/dashboard", component: SeniorDashboard, meta: { requiresAuth: true } },
+  { path: "/senior/explore", component: ExplorePage, meta: { requiresAuth: true } },
+  { path: "/senior/tutorial", component: TutorialPage, meta: { requiresAuth: true } },
+  { path: "/senior/settings", component: SettingsPage, meta: { requiresAuth: true } },
 ];
 
 const router = new VueRouter({

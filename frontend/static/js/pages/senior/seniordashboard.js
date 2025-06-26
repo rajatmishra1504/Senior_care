@@ -9,11 +9,70 @@
     mounted() {
       this.fetchUserProfile();
     },
+    methods: {
+      fetchUserProfile() {
+        // Your existing fetch logic
+      },
+      performSearch() {
+        console.log("Searching for:", this.searchQuery);
+      },
+      goToExplore() {
+        this.$router.push("/senior/explore");
+      },
+      goToTutorial() {
+        this.$router.push("/senior/tutorial");
+      },
+      openSettings() {
+        this.$router.push("/senior/settings");
+      },
+    },
     template: `      
       <div class="container mt-3 text-center">
         <div class="bg-light p-3 rounded shadow-sm border">
-          <h3 class="font-weight-bold text-dark">Welcome, {{ user.username }}!</h3>
+          <h3 class="font-weight-bold text-dark">Welcome, {{ user.username }} Senior!</h3>
           <button class="btn btn-sm btn-outline-dark" @click="showEditProfile = true">Edit Profile</button>
+          <button class="btn btn-sm btn-outline-dark" @click="openSettings">Settings</button>
+          <div class="mt-3 d-flex justify-content-center align-items-center">
+            <input type="text" class="form-control w-25 me-2" placeholder="Search..." v-model="searchQuery">
+            <button class="btn btn-outline-primary" @click="performSearch">Search</button>
+          </div>
+        </div>
+
+        <!-- First Row of Buttons -->
+        <div class="row mt-4 gx-3 gy-3 justify-content-center mb-4">
+          <div class="col-6 col-md-3">
+            <button class="btn btn-outline-secondary w-100 py-4" @click="goToTutorial">App Tutorial</button>
+          </div>
+          <div class="col-6 col-md-3">
+            <button class="btn btn-outline-secondary w-100 py-4">Voice Assist</button>
+          </div>
+          <div class="col-6 col-md-3">
+            <button class="btn btn-outline-secondary w-100 py-4">Medications</button>
+          </div>
+          <div class="col-6 col-md-3">
+            <button class="btn btn-outline-secondary w-100 py-4">Daily Activities / Exercises</button>
+          </div>
+        </div>
+
+        <!-- Second Row of Buttons -->
+        <div class="row gx-3 gy-3 justify-content-center">
+          <div class="col-6 col-md-3">
+            <button class="btn btn-outline-secondary w-100 py-4">Call</button>
+          </div>
+          <div class="col-6 col-md-3">
+            <button class="btn btn-outline-secondary w-100 py-4">Messages</button>
+          </div>
+          <div class="col-6 col-md-3">
+            <button class="btn btn-outline-secondary w-100 py-4">Events</button>
+          </div>
+          <div class="col-6 col-md-3">
+            <button class="btn btn-outline-secondary w-100 py-4" @click="goToExplore">Explore</button>
+          </div>
+        </div>
+
+        <!-- Emergency Button -->
+        <div class="mt-4">
+          <button class="btn btn-danger btn-lg rounded-pill px-5 py-3">Emergency Button</button>
         </div>
 
         <!-- Edit Profile Modal -->

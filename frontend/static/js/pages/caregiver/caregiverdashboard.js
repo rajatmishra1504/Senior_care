@@ -58,7 +58,7 @@
     template: `      
       <div class="container mt-3 text-center">
         <div class="bg-light p-3 rounded shadow-sm border">
-          <h3 class="font-weight-bold text-dark">Welcome, {{ user.username }}!</h3>
+          <h3 class="font-weight-bold text-dark">Welcome, {{ user.username }} Caregiver!</h3>
           <button class="btn btn-sm btn-outline-dark" @click="showEditProfile = true">Edit Profile</button>
         </div>
         <!-- Edit Profile Modal -->
