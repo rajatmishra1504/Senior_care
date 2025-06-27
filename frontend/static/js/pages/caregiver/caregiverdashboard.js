@@ -4,9 +4,19 @@
       user: { username: "", email: "" }, // User profile details
       passwordFields: { old_password: "", new_password: "" }, // Separate password fields
       showEditProfile: false, // Control modal visibility
+
+      seniors: [], // List of seniors assigned to the caregiver
+      selectedSenior: null, // Currently selected senior for viewing a senior's profile
+
+      emergencyCount: 0, // Count of emergency alerts
+      messageCount: 0, // Count of message alerts
+      
+      showMessageAlerts: false, // Control Message Alerts panel visibility
+      messageAlerts: [], // List of message alerts for seniors
     };
   },
   methods: {
+    // Method to fetch user profile details
     fetchUserProfile() {
       fetch("/api/user-profile", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
@@ -15,9 +25,34 @@
         .then(data => {
           this.user.username = data.username;
           this.user.email = data.email;
+          this.user.profile_pic = data.profile_pic;
         })
         .catch(error => console.error("Error fetching profile:", error));
     },
+    // Method to fetch seniors assigned to the caregiver
+    fetchSeniors() {
+      fetch("/api/caregiver/seniors", {
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
+      })
+        .then(response => response.json())
+        .then(data => {
+          this.seniors = data.seniors || [];
+          if (this.seniors.length > 0) {
+            this.selectedSenior = this.seniors[0]; // Select the first senior by default
+          } else {
+            this.selectedSenior = null; // No seniors assigned
+          }
+        })
+        .catch(error => console.error("Error fetching seniors:", error));
+    },
+    // Method to select a senior for viewing their profile
+    selectSenior(senior) {
+      this.selectedSenior = senior;
+    },
+
+    // Method to handle profile update
+
+          
     updateProfile() {
       const updatedData = {
         username: this.user.username,
@@ -51,55 +86,332 @@
         })
         .catch(error => console.error("Error updating profile:", error));
     },
+    viewSeniorProfile(senior) {
+      this.selectedSenior = senior;
+    },
+    closeSeniorProfile() {
+      this.selectedSenior = null;
+    },
+
+
+    // Method to fetch alert counts (emergency and message alerts)
+    fetchAlertCounts() {
+      // Replace with your real API endpoint (backend team job)
+      fetch("/api/caregiver/alerts", {
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
+      })
+        .then(response => response.json())
+        .then(data => {
+          this.emergencyCount = data.emergency || 0;
+          this.messageCount = data.message || 0;
+      })
+      .catch(error => console.error("Error fetching alerts:", error));
+    },
+
+    openSettings() {
+      this.$router.push("/caregiver/settings");
+    },
+
+    // Method to toggle Message Alerts panel visibility
+    toggleMessageAlerts() {
+      this.showMessageAlerts = !this.showMessageAlerts;
+    },
+
+    // Method to close (clear) a specific message alert
+    closeAlert(alertId) {
+      this.messageAlerts = this.messageAlerts.filter(alert => alert.id !== alertId);
+      this.messageCount = this.messageAlerts.length; // Update count
+    },
+
+    // Method to navigate to a senior's profile from an alert
+    goToSeniorProfile(seniorName) {
+      // Find the senior by name
+      const senior = this.seniors.find(s => s.name === seniorName);
+      if (senior) {
+        // Navigate to the senior's profile page
+        this.$router.push(`/senior/${senior.id}`);
+      } else {
+        console.error(`Senior ${seniorName} not found`);
+      }
+    },
+
+    // Method to refresh message alerts (when using real backend)
+    refreshMessageAlerts() {
+      // This will fetch latest alerts from the backend
+      // For now, it's commented out since we're using demo data
+      
+      // Uncomment when backend is ready:
+      // fetch("/api/caregiver/alerts", {
+      //   headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
+      // })
+      // .then(response => response.json())
+      // .then(data => {
+      //   this.messageAlerts = data.alerts || [];
+      //   this.messageCount = this.messageAlerts.length;
+      //   this.emergencyCount = data.emergency || 0;
+      //   console.log("Alerts refreshed:", this.messageAlerts.length, "message alerts");
+      // })
+      // .catch(error => console.error("Error refreshing alerts:", error));
+      
+      // For demo purposes, just log that refresh happened
+      console.log("Auto-refreshing alerts... (using demo data)");
+    },
+
+    
   },
   mounted() {
-    this.fetchUserProfile();
+    //this.fetchUserProfile();
+    //this.fetchSeniors(); // Fetch seniors assigned to the caregiver
+    //this.fetchAlertCounts(); // Fetch alert counts
+
+    // Demo user profile
+    this.user = {
+    username: "DemoCaregiver",
+    email: "demo@care.com",
+    profile_pic: "/static/caregiver1.jpeg" 
+    };
+
+    // Demo seniors
+    this.seniors = [
+      {
+        id: 1,
+        name: "Michael",
+        email: "senior1@email.com",
+        profile_pic: "/static/senior1.jpeg" 
+      },
+      {
+        id: 2,
+        name: "Sarah",
+        email: "senior2@email.com",
+        profile_pic: "/static/senior2.jpeg" 
+      },
+      {
+        id: 3,
+        name: "John",
+        email: "senior2@email.com",
+        profile_pic: "" // Will show placeholder
+      }
+    ];
+    this.selectedSenior = null;
+
+    // Demo message alerts
+    this.messageAlerts = [
+      {
+        id: 1,
+        seniorName: "Michael",
+        message: "Michael missed today's breakfast",
+        timestamp: new Date().toLocaleString(),
+        type: "meal"
+      },
+      {
+        id: 2,
+        seniorName: "Sarah",
+        message: "Sarah hasn't taken her evening medication",
+        timestamp: new Date().toLocaleString(),
+        type: "medication"
+      },
+      {
+        id: 3,
+        seniorName: "John",
+        message: "John's blood pressure reading is unusually high",
+        timestamp: new Date().toLocaleString(),
+        type: "health"
+      }
+    ];
+    this.messageCount = this.messageAlerts.length;
+
+    // Demo alert counts
+    this.emergencyCount = 3;
+    this.messageCount = 5;
+
+    // Auto-refresh message alerts every 10 seconds
+    setInterval(() => {
+      this.refreshMessageAlerts();
+    }, 10000); // 10 seconds = 10000 milliseconds
+
   },
-    template: `      
-      <div class="container mt-3 text-center">
-        <div class="bg-light p-3 rounded shadow-sm border">
-          <h3 class="font-weight-bold text-dark">Welcome, {{ user.username }} Caregiver!</h3>
-          <button class="btn btn-sm btn-outline-dark" @click="showEditProfile = true">Edit Profile</button>
-        </div>
-        <!-- Edit Profile Modal -->
-        <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1">
-          <div class="modal-dialog">
-            <div class="modal-content">
-              <div class="modal-header">
-                <h5 class="modal-title">Edit Profile</h5>
-              </div>
-
-              <div class="modal-body">
-                <form @submit.prevent="updateProfile">
-                  <div class="mb-3">
-                    <label class="form-label">Username</label>
-                    <input type="text" v-model="user.username" class="form-control" required>
-                  </div>
-
-                  <div class="mb-3">
-                    <label class="form-label">Email</label>
-                    <input type="email" v-model="user.email" class="form-control" required>
-                  </div>
-
-                  <h6 class="mt-3">Change Password (Optional)</h6>
-
-                  <div class="mb-3">
-                    <label class="form-label">Old Password</label>
-                    <input type="password" v-model="passwordFields.old_password" class="form-control">
-                  </div>
-
-                  <div class="mb-3">
-                    <label class="form-label">New Password</label>
-                    <input type="password" v-model="passwordFields.new_password" class="form-control">
-                  </div>
-
-                  <button type="submit" class="btn btn-primary">Save</button>
-                  <button type="button" class="btn btn-secondary ms-2" @click="showEditProfile = false">Cancel</button>
-                </form>
+  template: `
+    <div>
+      <!-- Welcome Message -->
+      <div class="container mt-4">
+        <div class="bg-light p-4 rounded shadow-sm border" style="min-height: 120px;">
+          <div class="d-flex">
+            <!-- Profile Image on the Left (Enlarged) -->
+            <div class="me-4">
+              <img :src="user.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle border border-3 border-white shadow" width="100" height="100" alt="Profile">
+            </div>
+            <!-- Welcome Message and Buttons Centered -->
+            <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center text-center">
+              <h3 class="font-weight-bold text-dark mb-3">Welcome, {{ user.username ? user.username : '...' }}!</h3>
+              <div class="d-flex justify-content-center align-items-center">
+                <button class="btn btn-sm" 
+                        style="background: linear-gradient(45deg, #6c757d, #495057); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
+                        onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                        onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
+                        @click="showEditProfile = true">
+                  <i class="fa fa-edit me-1"></i> Edit Profile
+                </button>
+                <!-- White spacer between buttons -->
+                <div style="width: 20px; height: 40px; background-color: white; border-radius: 4px;"></div>
+                <button class="btn btn-sm" 
+                        style="background: linear-gradient(45deg, #17a2b8, #138496); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
+                        onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                        onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
+                        @click="openSettings">
+                  <i class="fa fa-cog me-1"></i> Settings
+                </button>
               </div>
             </div>
           </div>
         </div>
       </div>
-    `,
+
+      <!-- Alert Buttons -->
+      <div class="container mt-4">
+        <div class="d-flex justify-content-center gap-3">
+          <button class="btn position-relative" 
+                  style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
+                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+            <i class="fa fa-exclamation-triangle me-2"></i> Emergency Alerts
+            <span v-if="emergencyCount > 0"
+                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning">
+              {{ emergencyCount }}
+            </span>
+          </button>
+          <!-- White spacer between buttons -->
+          <div style="width: 20px; height: 40px; background-color: white; border-radius: 4px; border: 0px;"></div>
+          <button class="btn position-relative" 
+                  style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
+                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
+                  @click="toggleMessageAlerts">
+            <i class="fa fa-envelope me-2"></i> Message Alerts
+            <span v-if="messageCount > 0"
+                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+              {{ messageCount }}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Message Alerts Panel -->
+      <div v-if="showMessageAlerts" class="container mt-4">
+        <div class="card shadow-sm border border-warning" style="background: linear-gradient(135deg, #fff3cd, #ffeaa7);">
+          <div class="card-header d-flex justify-content-between align-items-center" 
+               style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none;">
+            <h5 class="mb-0">
+              <i class="fa fa-envelope me-2"></i> Message Alerts
+            </h5>
+            <button class="btn btn-sm btn-outline-light" @click="toggleMessageAlerts" 
+                    style="border: 2px solid white; transition: all 0.3s ease;"
+                    onmouseover="this.style.background='rgba(255,255,255,0.2)'"
+                    onmouseout="this.style.background='transparent'">
+              <i class="fa fa-times"></i>
+            </button>
+          </div>
+          <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+            <div v-if="messageAlerts.length === 0" class="text-center text-muted py-4">
+              <i class="fa fa-check-circle fa-2x mb-2" style="color: #28a745;"></i>
+              <p class="mb-0">No pending message alerts!</p>
+            </div>
+            <div v-else>
+              <div v-for="alert in messageAlerts" :key="alert.id" 
+                   class="alert alert-light border-start border-warning border-3 mb-3 d-flex justify-content-between align-items-center"
+                   style="background: rgba(255,255,255,0.8); transition: all 0.3s ease;"
+                   onmouseover="this.style.background='rgba(255,255,255,1)'; this.style.transform='scale(1.02)'"
+                   onmouseout="this.style.background='rgba(255,255,255,0.8)'; this.style.transform='scale(1)'">
+                <div class="flex-grow-1">
+                  <div class="d-flex align-items-center mb-2">
+                    <strong class="text-warning">
+                      <i class="fa fa-user-circle me-2"></i>{{ alert.seniorName }}
+                    </strong>
+                    <small class="text-muted ms-2">{{ alert.timestamp }}</small>
+                  </div>
+                  <p class="mb-0 text-dark">{{ alert.message }}</p>
+                </div>
+                <div class="d-flex flex-column gap-2 ms-3">
+                  <button class="btn btn-sm btn-outline-info" 
+                          @click="goToSeniorProfile(alert.seniorName)"
+                          style="min-width: 100px; transition: all 0.3s ease;"
+                          onmouseover="this.style.background='#17a2b8'; this.style.color='white'"
+                          onmouseout="this.style.background='transparent'; this.style.color='#17a2b8'">
+                    <i class="fa fa-user me-1"></i> View Profile
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" 
+                          @click="closeAlert(alert.id)"
+                          style="min-width: 100px; transition: all 0.3s ease;"
+                          onmouseover="this.style.background='#dc3545'; this.style.color='white'"
+                          onmouseout="this.style.background='transparent'; this.style.color='#dc3545'">
+                    <i class="fa fa-times me-1"></i> Clear
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Seniors Grid -->
+      <div class="container mt-4">
+        <h5 class="mb-3">Seniors you are managing:</h5>
+        <div class="row justify-content-center">
+          <div v-for="senior in seniors" :key="senior.id" class="col-6 col-md-3 mb-4">
+            <div class="card p-2 align-items-center">
+              <img :src="senior.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle mb-2" width="80" height="80" :alt="senior.name">
+              <router-link :to="'/senior/' + senior.id" class="fw-semibold">{{ senior.name }}</router-link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- Edit Profile Modal (for caregiver) -->
+      <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.3);">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Edit Profile</h5>
+            </div>
+            <div class="modal-body">
+              <form @submit.prevent="updateProfile">
+                <div class="mb-3">
+                  <label class="form-label">Username</label>
+                  <input type="text" v-model="user.username" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Email</label>
+                  <input type="email" v-model="user.email" class="form-control" required>
+                </div>
+                <h6 class="mt-3">Change Password (Optional)</h6>
+                <div class="mb-3">
+                  <label class="form-label">Old Password</label>
+                  <input type="password" v-model="passwordFields.old_password" class="form-control">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">New Password</label>
+                  <input type="password" v-model="passwordFields.new_password" class="form-control">
+                </div>
+                <button type="submit" class="btn" 
+                        style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                        onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                        onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
+                  <i class="fa fa-save me-1"></i> Save
+                </button>
+                <button type="button" class="btn ms-2" 
+                        style="background: linear-gradient(45deg, #6c757d, #5a6268); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                        onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                        onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
+                        @click="showEditProfile = false">
+                  <i class="fa fa-times me-1"></i> Cancel
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      
+    </div>
+  `,
   });

@@ -11,7 +11,10 @@
     },
     methods: {
       fetchUserProfile() {
-        // Your existing fetch logic
+        // Dummy data for frontend testing (since backend not implemented yet)
+        this.user.username = "Senior";
+        this.user.email = "john.smith@email.com";
+        this.user.profile_pic = "/static/senior1.jpeg";
       },
       performSearch() {
         console.log("Searching for:", this.searchQuery);
@@ -28,51 +31,129 @@
     },
     template: `      
       <div class="container mt-3 text-center">
-        <div class="bg-light p-3 rounded shadow-sm border">
-          <h3 class="font-weight-bold text-dark">Welcome, {{ user.username }} Senior!</h3>
-          <button class="btn btn-sm btn-outline-dark" @click="showEditProfile = true">Edit Profile</button>
-          <button class="btn btn-sm btn-outline-dark" @click="openSettings">Settings</button>
+        <div class="bg-light p-4 rounded shadow-sm border">
+          <h3 class="font-weight-bold text-dark mb-3">Welcome, {{ user.username }}</h3>
+          <div class="d-flex justify-content-center align-items-center mb-3">
+            <button class="btn btn-sm" 
+                    style="background: linear-gradient(45deg, #6c757d, #495057); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
+                    @click="showEditProfile = true">
+              <i class="fa fa-edit me-1"></i> Edit Profile
+            </button>
+            <!-- White spacer between buttons -->
+            <div style="width: 20px; height: 40px; background-color: white; border-radius: 4px; border: 0px;"></div>
+            <button class="btn btn-sm" 
+                    style="background: linear-gradient(45deg, #17a2b8, #138496); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
+                    @click="openSettings">
+              <i class="fa fa-cog me-1"></i> Settings
+            </button>
+          </div>
           <div class="mt-3 d-flex justify-content-center align-items-center">
             <input type="text" class="form-control w-25 me-2" placeholder="Search..." v-model="searchQuery">
-            <button class="btn btn-outline-primary" @click="performSearch">Search</button>
+            <button class="btn" 
+                    style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
+                    @click="performSearch">
+              <i class="fa fa-search me-1"></i> Search
+            </button>
           </div>
         </div>
 
         <!-- First Row of Buttons -->
         <div class="row mt-4 gx-3 gy-3 justify-content-center mb-4">
           <div class="col-6 col-md-3">
-            <button class="btn btn-outline-secondary w-100 py-4" @click="goToTutorial">App Tutorial</button>
+            <button class="btn w-100 py-4" 
+                    style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
+                    @click="goToTutorial">
+              <i class="fa fa-graduation-cap d-block mb-2" style="font-size: 1.5em;"></i>
+              App Tutorial
+            </button>
           </div>
           <div class="col-6 col-md-3">
-            <button class="btn btn-outline-secondary w-100 py-4">Voice Assist</button>
+            <button class="btn w-100 py-4" 
+                    style="background: linear-gradient(45deg, #6f42c1, #563d7c); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+              <i class="fa fa-microphone d-block mb-2" style="font-size: 1.5em;"></i>
+              Voice Assist
+            </button>
           </div>
           <div class="col-6 col-md-3">
-            <button class="btn btn-outline-secondary w-100 py-4">Medications</button>
+            <button class="btn w-100 py-4" 
+                    style="background: linear-gradient(45deg, #fd7e14, #e8560e); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+              <i class="fa fa-pills d-block mb-2" style="font-size: 1.5em;"></i>
+              Medications
+            </button>
           </div>
           <div class="col-6 col-md-3">
-            <button class="btn btn-outline-secondary w-100 py-4">Daily Activities / Exercises</button>
+            <button class="btn w-100 py-4" 
+                    style="background: linear-gradient(45deg, #20c997, #17a085); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+              <i class="fa fa-running d-block mb-2" style="font-size: 1.5em;"></i>
+              Daily Activities
+            </button>
           </div>
         </div>
 
         <!-- Second Row of Buttons -->
         <div class="row gx-3 gy-3 justify-content-center">
           <div class="col-6 col-md-3">
-            <button class="btn btn-outline-secondary w-100 py-4">Call</button>
+            <button class="btn w-100 py-4" 
+                    style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+              <i class="fa fa-phone d-block mb-2" style="font-size: 1.5em;"></i>
+              Call
+            </button>
           </div>
           <div class="col-6 col-md-3">
-            <button class="btn btn-outline-secondary w-100 py-4">Messages</button>
+            <button class="btn w-100 py-4" 
+                    style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+              <i class="fa fa-envelope d-block mb-2" style="font-size: 1.5em;"></i>
+              Messages
+            </button>
           </div>
           <div class="col-6 col-md-3">
-            <button class="btn btn-outline-secondary w-100 py-4">Events</button>
+            <button class="btn w-100 py-4" 
+                    style="background: linear-gradient(45deg, #e83e8c, #d21d72); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+              <i class="fa fa-calendar d-block mb-2" style="font-size: 1.5em;"></i>
+              Events
+            </button>
           </div>
           <div class="col-6 col-md-3">
-            <button class="btn btn-outline-secondary w-100 py-4" @click="goToExplore">Explore</button>
+            <button class="btn w-100 py-4" 
+                    style="background: linear-gradient(45deg, #6610f2, #520dc2); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
+                    @click="goToExplore">
+              <i class="fa fa-compass d-block mb-2" style="font-size: 1.5em;"></i>
+              Explore
+            </button>
           </div>
         </div>
 
         <!-- Emergency Button -->
         <div class="mt-4">
-          <button class="btn btn-danger btn-lg rounded-pill px-5 py-3">Emergency Button</button>
+          <button class="btn btn-lg rounded-pill px-5 py-3" 
+                  style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 4px 8px rgba(0,0,0,0.3); font-weight: bold; transition: all 0.3s ease;"
+                  onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 8px 16px rgba(0,0,0,0.4)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'">
+            <i class="fa fa-exclamation-triangle me-2" style="font-size: 1.2em;"></i>
+            Emergency Button
+          </button>
         </div>
 
         <!-- Edit Profile Modal -->
@@ -107,8 +188,19 @@
                     <input type="password" v-model="passwordFields.new_password" class="form-control">
                   </div>
 
-                  <button type="submit" class="btn btn-primary">Save</button>
-                  <button type="button" class="btn btn-secondary ms-2" @click="showEditProfile = false">Cancel</button>
+                  <button type="submit" class="btn" 
+                          style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                          onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                          onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
+                    <i class="fa fa-save me-1"></i> Save
+                  </button>
+                  <button type="button" class="btn ms-2" 
+                          style="background: linear-gradient(45deg, #6c757d, #5a6268); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                          onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                          onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
+                          @click="showEditProfile = false">
+                    <i class="fa fa-times me-1"></i> Cancel
+                  </button>
                 </form>
               </div>
             </div>

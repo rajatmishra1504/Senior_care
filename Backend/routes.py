@@ -6,6 +6,7 @@ from flask_jwt_extended import (
     jwt_required,
     JWTManager,
     get_jwt,
+    get_jwt_identity,
 )
 
 auth_bp = Blueprint("auth", __name__)
@@ -99,3 +100,16 @@ def register():
 
     # invalid cache after registering new user
     return jsonify({"message": "User registered successfully"}), 201
+
+@auth_bp.route("/user-profile", methods=["GET"])
+@jwt_required()
+def user_profile():
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"error": "User not found"}), 404
+    return jsonify({
+        "username": user.username,
+        "email": user.email,
+        "profile_pic": user.profile_pic
+    })

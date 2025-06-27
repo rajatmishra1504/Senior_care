@@ -22,10 +22,17 @@ class User(db.Model, UserMixin):
     contact_number = db.Column(db.String(15), nullable=True)
     flagged = db.Column(db.Boolean, default=False)
     role_id = db.Column(db.Integer, db.ForeignKey("role.id"), nullable=False)
+
+    profile_pic = db.Column(db.String(255), nullable=True, default='/static/profile-placeholder.png')  # URL to the profile picture
+    caregiver_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)  # For one-to-many caregiver-senior
+
     fs_uniquifier = db.Column(
         db.String(64), unique=True, nullable=False, default=lambda: str(uuid.uuid4())
     )
     role = db.relationship("Role", backref="users", lazy=True)
+
+    # Relationship for caregiver to seniors
+    seniors = db.relationship('User', backref=db.backref('caregiver', remote_side=[id]), lazy='dynamic')
 
 
 # for storing Revoked tokens

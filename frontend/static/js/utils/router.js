@@ -4,6 +4,10 @@ const HomePage = { template: "<homepage-component></homepage-component>" };
 const FamilyDashboard = { template: "<family-dashboard></family-dashboard>" };
 const CaregiverDashboard = { template: "<caregiver-dashboard></caregiver-dashboard>" };
 const SeniorDashboard = { template: "<senior-dashboard></senior-dashboard>" };
+
+const SeniorProfile = { template: "<senior-profile :id='$route.params.id'></senior-profile>" };
+const MedicineManager = { template: "<medicine-manager :senior-id='$route.params.id'></medicine-manager>" };
+
 const ExplorePage = { template: "<explore-page></explore-page>" };
 const TutorialPage = { template: "<tutorial-page></tutorial-page>" };
 const SettingsPage = { template: "<settings-page></settings-page>" };
@@ -24,6 +28,9 @@ const routes = [
   { path: "/senior/explore", component: ExplorePage, meta: { requiresAuth: true } },
   { path: "/senior/tutorial", component: TutorialPage, meta: { requiresAuth: true } },
   { path: "/senior/settings", component: SettingsPage, meta: { requiresAuth: true } },
+  { path: "/caregiver/settings", component: SettingsPage, meta: { requiresAuth: true } },
+  { path: "/senior/:id", component: SeniorProfile, meta: { requiresAuth: true } },
+  { path: "/senior/:id/medicine", component: MedicineManager, meta: { requiresAuth: true } },
 ];
 
 const router = new VueRouter({

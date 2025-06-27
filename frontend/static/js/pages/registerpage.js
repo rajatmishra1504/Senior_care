@@ -7,11 +7,28 @@ Vue.component("registerpage-component", {
       confirmPassword: "",
       role: "", // Added role field
       contactNumber: "",
+      profilePicture: null,
+      profilePicturePreview: null,
       errorMessage: "",
       successMessage: "",
     };
   },
   methods: {
+    // Handle profile picture upload
+    handleProfilePictureUpload: function(event) {
+      const file = event.target.files[0];
+      if (file) {
+        this.profilePicture = file;
+        
+        // Create preview
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          this.profilePicturePreview = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+    },
+
     register: function () {
       var self = this; // Capture `this` for use inside fetch
 
@@ -26,6 +43,11 @@ Vue.component("registerpage-component", {
       formData.append("password", this.password);
       formData.append("role", this.role);
       formData.append("contact_number", this.contactNumber);
+      
+      // Add profile picture if uploaded
+      if (this.profilePicture) {
+        formData.append("profile_picture", this.profilePicture);
+      }
 
       fetch("/auth/register", {
         method: "POST",
@@ -100,6 +122,19 @@ Vue.component("registerpage-component", {
               <div class="form-group text-left">
                 <label for="contactNumber" class="font-weight-bold">Contact Number</label>
                 <input v-model="contactNumber" type="text" class="form-control" id="contactNumber" required>
+              </div>
+
+              <!-- Profile Picture Upload Section -->
+              <div class="form-group text-left">
+                <label for="profilePicture" class="font-weight-bold">Profile Picture</label>
+                <input @change="handleProfilePictureUpload" type="file" class="form-control" id="profilePicture" accept="image/*">
+                <small class="text-muted">Upload your profile picture (optional)</small>
+                
+                <!-- Profile Picture Preview -->
+                <div v-if="profilePicturePreview" class="mt-3 text-center">
+                  <img :src="profilePicturePreview" width="100" height="100" class="rounded-circle border" alt="Profile Preview">
+                  <p class="small text-muted mt-1">Preview</p>
+                </div>
               </div>
 
               <p class="text-danger text-center">{{ errorMessage }}</p>

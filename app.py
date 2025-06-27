@@ -1,5 +1,6 @@
 from flask import Flask, send_from_directory
 from flask_security import Security, SQLAlchemyUserDatastore
+from flask_migrate import Migrate
 from backend.config import Config
 from backend.models import db, User, Role
 from backend.create_initial_data import create_initial_data
@@ -12,6 +13,7 @@ app.config.from_object(Config)
 
 # Initialize extensions
 db.init_app(app)
+migrate = Migrate(app, db)
 user_datastore = SQLAlchemyUserDatastore(db, User, Role)
 security = Security(app, user_datastore)
 
