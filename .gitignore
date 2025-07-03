@@ -39,13 +39,7 @@ coverage.xml
 .cache
 .pytest_cache/
 
-# Audio or media folders (optional)
-app/AI_voice_assistant/Audio/
 
-# Ignore SQLite or other local DB files
-*.sqlite3
-*.db
-*.sqlite
 
 # Compiled shared libraries
 *.so
@@ -53,5 +47,3 @@ app/AI_voice_assistant/Audio/
 # Jupyter Notebooks
 *.ipynb_checkpoints
 
-# If you're using migrations (e.g., with Flask-Migrate)
-migrations/
