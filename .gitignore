@@ -1,2 +1,57 @@
 backend/__pycache__
 instance/
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+venv/
+ENV/
+env/
+.venv/
+
+# Flask instance and config files
+instance/
+*.cfg
+*.env
+
+# OS-specific
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# IDEs/editors
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Testing
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+*.py,cover
+.cache
+.pytest_cache/
+
+# Audio or media folders (optional)
+app/AI_voice_assistant/Audio/
+
+# Ignore SQLite or other local DB files
+*.sqlite3
+*.db
+*.sqlite
+
+# Compiled shared libraries
+*.so
+
+# Jupyter Notebooks
+*.ipynb_checkpoints
+
+# If you're using migrations (e.g., with Flask-Migrate)
+migrations/

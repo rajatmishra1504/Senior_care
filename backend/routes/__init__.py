@@ -1,0 +1,18 @@
+from flask import Blueprint, request, jsonify, render_template
+from flask_security.utils import verify_password, hash_password
+from backend.models import db, User, Role, RevokedToken
+from flask_jwt_extended import (
+    create_access_token,
+    jwt_required,
+    JWTManager,
+    get_jwt,
+    get_jwt_identity,
+)
+from routes.auth import auth_bp
+from routes.api import reminder_bp
+from routes.AI_Voice_Assistant import VoiceAssistant
+
+def register_blueprints(app):
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(VoiceAssistant)
+    app.register_blueprint(reminder_bp)
