@@ -8,3 +8,5 @@ class Config:
     SECURITY_RECOVERABLE = True
     SECURITY_TRACKABLE = True
     SECURITY_PASSWORD_HASH = "bcrypt"
+    CELERY_BROKER_URL = "redis://localhost:6379/0"
+    CELERY_RESULT_BACKEND = "redis://localhost:6379/0"
