@@ -148,57 +148,59 @@
         <!-- Emergency Button -->
         <div class="mt-4">
           <button class="btn btn-lg rounded-pill px-5 py-3" 
-        style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 4px 8px rgba(0,0,0,0.3); font-weight: bold; transition: all 0.3s ease; animation: pulse 2s infinite;">
-  <i class="fa fa-exclamation-triangle me-2" style="font-size: 1.2em;"></i>
-  Emergency Button
-</button>
+                  style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 4px 8px rgba(0,0,0,0.3); font-weight: bold; transition: all 0.3s ease; animation: pulse 2s infinite;">
+            <i class="fa fa-exclamation-triangle me-2" style="font-size: 1.2em;"></i>
+            Emergency Button
+          </button>
         </div>
 
-        <!-- Edit Profile Modal -->
-        <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1">
-          <div class="modal-dialog">
-            <div class="modal-content">
-              <div class="modal-header">
-                <h5 class="modal-title">Edit Profile</h5>
+        <!-- Themed Edit Profile Modal (Bluish, Clear, No Blur) -->
+        <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1" style="background: rgba(248, 248, 248, 1); backdrop-filter: blur(6px);">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+              <div class="modal-header border-0">
+                <h5 class="modal-title text-dark fw-bold">Edit Profile</h5>
               </div>
 
               <div class="modal-body">
                 <form @submit.prevent="updateProfile">
                   <div class="mb-3">
-                    <label class="form-label">Username</label>
+                    <label class="form-label fw-semibold text-dark">Username</label>
                     <input type="text" v-model="user.username" class="form-control" required>
                   </div>
 
                   <div class="mb-3">
-                    <label class="form-label">Email</label>
+                    <label class="form-label fw-semibold text-dark">Email</label>
                     <input type="email" v-model="user.email" class="form-control" required>
                   </div>
 
-                  <h6 class="mt-3">Change Password (Optional)</h6>
+                  <h6 class="mt-4 fw-semibold text-dark">Change Password (Optional)</h6>
 
                   <div class="mb-3">
-                    <label class="form-label">Old Password</label>
+                    <label class="form-label fw-semibold text-dark">Old Password</label>
                     <input type="password" v-model="passwordFields.old_password" class="form-control">
                   </div>
 
                   <div class="mb-3">
-                    <label class="form-label">New Password</label>
+                    <label class="form-label fw-semibold text-dark">New Password</label>
                     <input type="password" v-model="passwordFields.new_password" class="form-control">
                   </div>
 
-                  <button type="submit" class="btn" 
-                          style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;"
-                          onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
-                          onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
-                    <i class="fa fa-save me-1"></i> Save
-                  </button>
-                  <button type="button" class="btn ms-2" 
-                          style="background: linear-gradient(45deg, #6c757d, #5a6268); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;"
-                          onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
-                          onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
-                          @click="showEditProfile = false">
-                    <i class="fa fa-times me-1"></i> Cancel
-                  </button>
+                  <div class="d-flex justify-content-end">
+                    <button type="submit" class="btn me-2"
+                            style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                            onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                            onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.2)'">
+                      <i class="fa fa-save me-1"></i> Save
+                    </button>
+                    <button type="button" class="btn"
+                            style="background: linear-gradient(45deg, #6c757d, #5a6268); color: white; border: none; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+                            onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                            onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 6px rgba(0,0,0,0.2)'"
+                            @click="showEditProfile = false">
+                      <i class="fa fa-times me-1"></i> Cancel
+                    </button>
+                  </div>
                 </form>
               </div>
             </div>

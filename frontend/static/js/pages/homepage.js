@@ -66,7 +66,7 @@ Vue.component("homepage-component", {
               Know More
             </router-link>
             <router-link to="/terms" class="btn btn-lg fw-semibold px-4"
-              style="background: linear-gradient(45deg, #ff9a9e, #fad0c4); color: white; border: none; border-radius: 12px; box-shadow: 0 8px 25px rgba(255,154,158,0.4); transition: 0.3s;">
+              style="background: linear-gradient(45deg,rgb(234, 101, 105),rgb(241, 163, 141)); color: white; border: none; border-radius: 12px; box-shadow: 0 8px 25px rgba(255,154,158,0.4); transition: 0.3s;">
               Terms & Conditions
             </router-link>
           </div>

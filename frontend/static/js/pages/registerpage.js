@@ -84,48 +84,47 @@ Vue.component("registerpage-component", {
   template: `
     <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); display: flex; align-items: center; justify-content: center;">
       <div class="p-5 shadow-lg text-center"
-           style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.15); max-width: 500px; width: 90%;">
+          style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.15); max-width: 900px; width: 95%;">
         <h2 class="fw-bold text-dark mb-4">Register</h2>
         <form @submit.prevent="register" enctype="multipart/form-data">
-          
-          <div class="form-group text-left">
-            <label for="username" class="fw-semibold">Username</label>
-            <input v-model="username" type="text" class="form-control" id="username" required>
+          <div class="row">
+            <div class="col-md-6 text-left">
+              <label class="fw-semibold">Username</label>
+              <input v-model="username" type="text" class="form-control" required>
+            </div>
+            <div class="col-md-6 text-left mt-3 mt-md-0">
+              <label class="fw-semibold">Email Address</label>
+              <input v-model="email" type="email" class="form-control" required>
+            </div>
+
+            <div class="col-md-6 text-left mt-3">
+              <label class="fw-semibold">Password</label>
+              <input v-model="password" type="password" class="form-control" required>
+            </div>
+            <div class="col-md-6 text-left mt-3">
+              <label class="fw-semibold">Confirm Password</label>
+              <input v-model="confirmPassword" type="password" class="form-control" required>
+            </div>
+
+            <div class="col-md-6 text-left mt-3">
+              <label class="fw-semibold">Select Role</label>
+              <select v-model="role" class="form-control" required>
+                <option value="">Choose...</option>
+                <option value="caregiver">Caregiver</option>
+                <option value="senior">Senior</option>
+                <option value="family">Family Member</option>
+              </select>
+            </div>
+            <div class="col-md-6 text-left mt-3">
+              <label class="fw-semibold">Contact Number</label>
+              <input v-model="contactNumber" type="text" class="form-control" required>
+            </div>
           </div>
 
-          <div class="form-group text-left mt-3">
-            <label for="email" class="fw-semibold">Email Address</label>
-            <input v-model="email" type="email" class="form-control" id="email" required>
-          </div>
-
-          <div class="form-group text-left mt-3">
-            <label for="password" class="fw-semibold">Password</label>
-            <input v-model="password" type="password" class="form-control" id="password" required>
-          </div>
-
-          <div class="form-group text-left mt-3">
-            <label for="confirmPassword" class="fw-semibold">Confirm Password</label>
-            <input v-model="confirmPassword" type="password" class="form-control" id="confirmPassword" required>
-          </div>
-
-          <div class="form-group text-left mt-3">
-            <label for="role" class="fw-semibold">Select Role</label>
-            <select v-model="role" class="form-control" id="role" required>
-              <option value="">Choose...</option>
-              <option value="caregiver">Caregiver</option>
-              <option value="senior">Senior</option>
-              <option value="family">Family Member</option>
-            </select>
-          </div>
-
-          <div class="form-group text-left mt-3">
-            <label for="contactNumber" class="fw-semibold">Contact Number</label>
-            <input v-model="contactNumber" type="text" class="form-control" id="contactNumber" required>
-          </div>
-
-          <div class="form-group text-left mt-3">
-            <label for="profilePicture" class="fw-semibold">Profile Picture</label>
-            <input @change="handleProfilePictureUpload" type="file" class="form-control" id="profilePicture" accept="image/*">
+          <!-- Profile Picture (Full Width) -->
+          <div class="form-group text-left mt-4">
+            <label class="fw-semibold">Profile Picture</label>
+            <input @change="handleProfilePictureUpload" type="file" class="form-control" accept="image/*">
             <small class="text-muted">Upload your profile picture (optional)</small>
 
             <div v-if="profilePicturePreview" class="mt-3 text-center">
