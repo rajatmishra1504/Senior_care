@@ -7,6 +7,9 @@ const SeniorDashboard = { template: "<senior-dashboard></senior-dashboard>" };
 
 const SeniorProfile = { template: "<senior-profile :id='$route.params.id'></senior-profile>" };
 const MedicineManager = { template: "<medicine-manager :senior-id='$route.params.id'></medicine-manager>" };
+const CallScheduler = { template: "<call-scheduler :senior-id='$route.params.id'></call-scheduler>" };
+const EmergencyManagement = { template: "<emergency-management :emergency-id='$route.params.id'></emergency-management>" };
+const ScheduleReminder = { template: "<schedule-reminder :senior-id='$route.params.id'></schedule-reminder>" };
 
 const ExplorePage = { template: "<explore-page></explore-page>" };
 const TutorialPage = { template: "<tutorial-page></tutorial-page>" };
@@ -31,6 +34,11 @@ const routes = [
   { path: "/caregiver/settings", component: SettingsPage, meta: { requiresAuth: true } },
   { path: "/senior/:id", component: SeniorProfile, meta: { requiresAuth: true } },
   { path: "/senior/:id/medicine", component: MedicineManager, meta: { requiresAuth: true } },
+  { path: "/caregiver/medicine-manager/:id", component: MedicineManager, meta: { requiresAuth: true } },
+  { path: "/senior/:id/call-scheduler", component: CallScheduler, meta: { requiresAuth: true } },
+  { path: "/caregiver/call-scheduler/:id", component: CallScheduler, meta: { requiresAuth: true } },
+  { path: "/caregiver/emergency-management/:id", component: EmergencyManagement, meta: { requiresAuth: true } },
+  { path: "/caregiver/schedule-reminder/:id", component: ScheduleReminder, meta: { requiresAuth: true } },
 ];
 
 const router = new VueRouter({

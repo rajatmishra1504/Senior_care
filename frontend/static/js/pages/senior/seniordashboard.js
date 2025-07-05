@@ -157,7 +157,7 @@
         </div>
 
         <!-- Edit Profile Modal -->
-        <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1">
+        <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1" >
           <div class="modal-dialog">
             <div class="modal-content">
               <div class="modal-header">

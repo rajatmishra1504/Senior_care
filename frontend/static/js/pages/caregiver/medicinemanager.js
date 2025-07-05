@@ -35,13 +35,32 @@ Vue.component("medicine-manager", {
     // Load senior information
     loadSeniorData() {
       const id = this.$route.params.id || this.seniorId;
+      console.log('Loading senior data for Medicine Manager, ID:', id);
       
-      // Demo data based on senior ID
-      this.senior = {
-        id: id,
-        name: id == "1" ? "Michael" : id == "2" ? "Sarah" : "John",
-        profile_pic: id == "1" ? "/static/senior1.jpeg" : id == "2" ? "/static/senior2.jpeg" : "/static/profile-placeholder.png"
-      };
+      // Try to get from localStorage first
+      try {
+        const storedSeniors = JSON.parse(localStorage.getItem('seniors') || '[]');
+        this.senior = storedSeniors.find(s => s.id == id);
+        
+        // If not found, create demo data based on ID
+        if (!this.senior) {
+          this.senior = {
+            id: id,
+            name: id == "1" ? "Michael" : id == "2" ? "Sarah" : "John",
+            profile_pic: id == "1" ? "/static/senior1.jpeg" : id == "2" ? "/static/senior2.jpeg" : "/static/profile-placeholder.png"
+          };
+        }
+        
+        console.log('Senior data loaded for Medicine Manager:', this.senior);
+      } catch (error) {
+        console.error('Error loading senior data for Medicine Manager:', error);
+        // Fallback to demo data
+        this.senior = {
+          id: id,
+          name: `Senior ${id}`,
+          profile_pic: "/static/profile-placeholder.png"
+        };
+      }
     },
 
     // Load existing medicine schedule
@@ -345,7 +364,7 @@ Vue.component("medicine-manager", {
                        @change="handleFileUpload"
                        class="form-control me-3"
                        accept="image/*">
-                <button type="button" class="btn btn-outline-secondary">
+                <button type="button" class="btn btn-outline-secondary" >
                   <i class="fa fa-upload me-1"></i> Upload
                 </button>
               </div>
@@ -357,6 +376,7 @@ Vue.component("medicine-manager", {
               <button type="submit" class="btn btn-success">
                 <i class="fa fa-save me-2"></i> Add Medicine
               </button>
+              <p style="width: 40px;"></p>
               <button type="button" @click="toggleAddForm" class="btn btn-secondary">
                 <i class="fa fa-times me-2"></i> Cancel
               </button>

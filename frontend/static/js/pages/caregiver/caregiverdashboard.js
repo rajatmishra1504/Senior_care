@@ -112,6 +112,13 @@
       this.$router.push("/caregiver/settings");
     },
 
+    // Method to handle emergency alerts click
+    handleEmergencyAlerts() {
+      // For demo purposes, navigate to emergency management with a sample emergency ID
+      const demoEmergencyId = 1;
+      this.$router.push(`/caregiver/emergency-management/${demoEmergencyId}?senior_id=1`);
+    },
+
     // Method to toggle Message Alerts panel visibility
     toggleMessageAlerts() {
       this.showMessageAlerts = !this.showMessageAlerts;
@@ -177,21 +184,49 @@
         id: 1,
         name: "Michael",
         email: "senior1@email.com",
-        profile_pic: "/static/senior1.jpeg" 
+        health: "Good",
+        profile_pic: "/static/senior1.jpeg",
+        daily_summary: {
+          medications: "2/3 taken",
+          meals: "3/3 completed",
+          water: "6/8 glasses", 
+          steps: "2,500 steps",
+          appointments: "1 today"
+        }
       },
       {
         id: 2,
         name: "Sarah",
         email: "senior2@email.com",
-        profile_pic: "/static/senior2.jpeg" 
+        health: "Excellent",
+        profile_pic: "/static/senior2.jpeg",
+        daily_summary: {
+          medications: "3/3 taken",
+          meals: "2/3 completed",
+          water: "7/8 glasses",
+          steps: "3,200 steps", 
+          appointments: "None today"
+        }
       },
       {
         id: 3,
         name: "John",
-        email: "senior2@email.com",
-        profile_pic: "" // Will show placeholder
+        email: "senior3@email.com",
+        health: "Fair",
+        profile_pic: "/static/profile-placeholder.png",
+        daily_summary: {
+          medications: "1/2 taken",
+          meals: "3/3 completed",
+          water: "4/8 glasses",
+          steps: "1,800 steps",
+          appointments: "2 today"
+        }
       }
     ];
+    
+    // Save seniors data to localStorage for other components to use
+    localStorage.setItem('seniors', JSON.stringify(this.seniors));
+    console.log('Seniors data saved to localStorage:', this.seniors);
     this.selectedSenior = null;
 
     // Demo message alerts
@@ -272,7 +307,8 @@
           <button class="btn position-relative" 
                   style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
+                  @click="handleEmergencyAlerts">
             <i class="fa fa-exclamation-triangle me-2"></i> Emergency Alerts
             <span v-if="emergencyCount > 0"
                   class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning">

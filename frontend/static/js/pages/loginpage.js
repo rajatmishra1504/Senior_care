@@ -44,30 +44,74 @@ Vue.component("loginpage-component", {
     },
   },
   template: `
-    <div class="container mt-5 text-center fade-in">
-      <div class="row justify-content-center mt-4">
-        <div class="col-md-5">
-          <div class="card shadow-lg p-4 rounded border-0 bg-white">
-            <h2 class="text-center text-dark mb-4">Login</h2>
-            <form @submit.prevent="login">
-              <div class="form-group text-left">
-                <label for="email" class="font-weight-bold">Email Address</label>
-                <input v-model="email" type="email" class="form-control" id="email" required>
+    <!-- Simple Login Page with Basic Gradient -->
+    <div style="min-height: 100vh; background: linear-gradient(135deg, #4A90E2,rgb(166, 239, 22)); display: flex; align-items: center; justify-content: center;">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-md-6 col-lg-4">
+            <div class="card shadow" style="border-radius: 10px;">
+              <div class="card-body p-4">
+                
+                <!-- Header -->
+                <div class="text-center mb-4">
+                  <h2 class="text-dark mb-2">Login</h2>
+                  <p class="text-muted">Sign in to your account</p>
+                </div>
+
+                <!-- Login Form -->
+                <form @submit.prevent="login">
+                  <!-- Email Field -->
+                  <div class="form-group mb-3">
+                    <label for="email" class="form-label">Email Address</label>
+                    <input 
+                      v-model="email" 
+                      type="email" 
+                      class="form-control" 
+                      id="email" 
+                      placeholder="Enter your email"
+                      required
+                      style="border-radius: 5px;"
+                    >
+                  </div>
+
+                  <!-- Password Field -->
+                  <div class="form-group mb-3">
+                    <label for="password" class="form-label">Password</label>
+                    <input 
+                      v-model="password" 
+                      type="password" 
+                      class="form-control" 
+                      id="password" 
+                      placeholder="Enter your password"
+                      required
+                      style="border-radius: 5px;"
+                    >
+                  </div>
+
+                  <!-- Error Message -->
+                  <div v-if="errorMessage" class="alert alert-danger text-center" style="border-radius: 5px;">
+                    {{ errorMessage }}
+                  </div>
+
+                  <!-- Login Button -->
+                  <button 
+                    type="submit" 
+                    class="btn btn-primary btn-lg w-100 mb-3" 
+                    style="background: linear-gradient(45deg, #4A90E2, #7B68EE); border: none; border-radius: 5px;"
+                  >
+                    Sign In
+                  </button>
+                </form>
+
+                <!-- Register Link -->
+                <div class="text-center">
+                  <p class="text-muted mb-0">Don't have an account?</p>
+                  <router-link to="/register" class="text-primary">Create Account</router-link>
+                </div>
               </div>
-              <div class="form-group text-left">
-                <label for="password" class="font-weight-bold">Password</label>
-                <input v-model="password" type="password" class="form-control" id="password" required>
-              </div>
-              <p class="text-danger text-center">{{ errorMessage }}</p>
-              <button type="submit" class="btn btn-outline-secondary btn-block animate-hover">Login</button>
-            </form>
+            </div>
           </div>
         </div>
-      </div>
-
-      <!-- Footer Section -->
-      <div class="text-center mt-5 pb-3 text-dark">
-        &copy; 2025 Saathi. All rights reserved.
       </div>
     </div>
   `,

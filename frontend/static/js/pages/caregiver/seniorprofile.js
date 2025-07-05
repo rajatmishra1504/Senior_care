@@ -1,186 +1,335 @@
+
 Vue.component("senior-profile", {
   props: ["id"],
   data() {
     return {
-      senior: null,
       loading: true,
       error: null,
-      
-      // Messaging functionality
-      showMessageForm: false,
-      messageForm: {
-        subject: "",
-        message: "",
-        priority: "medium", // low, medium, high
-        type: "reminder" // reminder, medication, appointment, general
-      },
-      
-      // Alerts related to this senior
+      senior: {},
       seniorAlerts: [],
-      
-      // Message history
-      messageHistory: []
-    };
-  },
-  created() {
-    // Get the senior ID from route params
-    const seniorId = this.$route.params.id || this.id;
-    
-    // Dummy data for demo - in real app, fetch based on seniorId
-    this.senior = {
-      id: seniorId,
-      name: seniorId == "1" ? "Michael" : seniorId == "2" ? "Sarah" : "John",
-      email: "demo.senior@email.com",
-      profile_pic: seniorId == "1" ? "/static/senior1.jpeg" : seniorId == "2" ? "/static/senior2.jpeg" : "/static/profile-placeholder.png",
-      health: "Good",
-      daily_summary: {
-        medications: "Morning, Afternoon",
-        meals: "Breakfast, Lunch, Dinner",
-        water: "5 glasses",
-        steps: "3,200",
-        appointments: "Dentist at 3:00 PM"
+      messageHistory: [],
+      upcomingMeetings: [],
+      showMessageForm: false,
+      showSidebar: false,
+      showMeetingsModal: false,
+      messageForm: {
+        type: 'general',
+        priority: 'medium',
+        subject: '',
+        message: ''
       }
     };
-
-    // Demo alerts related to this specific senior
-    this.seniorAlerts = this.getSeniorAlertsDemo(seniorId);
-    
-    // Demo message history
-    this.messageHistory = [
-      {
-        id: 1,
-        subject: "Medication Reminder",
-        message: "Please remember to take your evening medication.",
-        timestamp: "2025-06-27 10:30 AM",
-        status: "sent"
-      }
-    ];
-    
-    this.loading = false;
   },
+  
+  watch: {
+    '$route'(to, from) {
+      // Refresh meetings when route changes (e.g., returning from call scheduler)
+      if (to.params.id) {
+        this.loadUpcomingMeetings();
+      }
+    }
+  },
+  
+  mounted() {
+    this.initializeDemoData(); // Add demo data if not exists
+    this.loadSeniorData();
+    this.loadMessageHistory();
+    this.loadUpcomingMeetings();
+    
+    // Listen for storage changes to refresh meetings
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'scheduledCalls') {
+        this.loadUpcomingMeetings();
+      }
+    });
+  },
+  
   methods: {
-    // Get alerts specific to this senior
-    getSeniorAlertsDemo(seniorId) {
-      const allAlerts = [
-        { id: 1, seniorId: "1", seniorName: "Michael", message: "Michael missed today's breakfast", type: "meal" },
-        { id: 2, seniorId: "2", seniorName: "Sarah", message: "Sarah hasn't taken her evening medication", type: "medication" },
-        { id: 3, seniorId: "3", seniorName: "John", message: "John's blood pressure reading is unusually high", type: "health" }
-      ];
-      return allAlerts.filter(alert => alert.seniorId === seniorId);
+    initializeDemoData() {
+      // Check if seniors data exists in localStorage
+      const existingSeniors = localStorage.getItem('seniors');
+      if (!existingSeniors || JSON.parse(existingSeniors).length === 0) {
+        console.log('No seniors data found, initializing demo data...');
+        const demoSeniors = [
+          {
+            id: 1,
+            name: "Michael",
+            email: "senior1@email.com",
+            health: "Good",
+            profile_pic: "/static/senior1.jpeg",
+            daily_summary: {
+              medications: "2/3 taken",
+              meals: "3/3 completed", 
+              water: "6/8 glasses",
+              steps: "2,500 steps",
+              appointments: "1 today"
+            }
+          },
+          {
+            id: 2,
+            name: "Sarah",
+            email: "senior2@email.com",
+            health: "Excellent",
+            profile_pic: "/static/senior2.jpeg",
+            daily_summary: {
+              medications: "3/3 taken",
+              meals: "2/3 completed",
+              water: "7/8 glasses", 
+              steps: "3,200 steps",
+              appointments: "None today"
+            }
+          },
+          {
+            id: 3,
+            name: "John",
+            email: "senior3@email.com",
+            health: "Fair",
+            profile_pic: "/static/profile-placeholder.png",
+            daily_summary: {
+              medications: "1/2 taken",
+              meals: "3/3 completed",
+              water: "4/8 glasses",
+              steps: "1,800 steps", 
+              appointments: "2 today"
+            }
+          }
+        ];
+        localStorage.setItem('seniors', JSON.stringify(demoSeniors));
+        console.log('Demo seniors data initialized:', demoSeniors);
+      }
     },
-
-    // Toggle message form visibility
+    loadSeniorData() {
+      this.loading = true;
+      console.log('Loading senior data for ID:', this.id);
+      
+      try {
+        const storedSeniors = JSON.parse(localStorage.getItem('seniors') || '[]');
+        console.log('Stored seniors:', storedSeniors);
+        
+        this.senior = storedSeniors.find(s => s.id == this.id);
+        console.log('Found senior:', this.senior);
+        
+        // If no senior found, create a default one for testing
+        if (!this.senior) {
+          console.log('No senior found, creating default senior');
+          this.senior = {
+            id: this.id,
+            name: `Senior ${this.id}`,
+            email: `senior${this.id}@example.com`,
+            health: 'Good',
+            profile_pic: '/static/profile-placeholder.png',
+            daily_summary: {
+              medications: '2/3 taken',
+              meals: '3/3 completed',
+              water: '6/8 glasses',
+              steps: '2,500 steps',
+              appointments: '1 today'
+            }
+          };
+        }
+        
+        // Ensure daily_summary exists
+        if (!this.senior.daily_summary) {
+          this.senior.daily_summary = {
+            medications: 'Not tracked',
+            meals: 'Not tracked', 
+            water: 'Not tracked',
+            steps: 'Not tracked',
+            appointments: 'None today'
+          };
+        }
+        
+        this.loading = false;
+        console.log('Senior data loaded successfully:', this.senior);
+      } catch (error) {
+        console.error('Error loading senior data:', error);
+        this.error = 'Failed to load senior data';
+        this.loading = false;
+      }
+    },
+    
+    loadMessageHistory() {
+      try {
+        const messages = JSON.parse(localStorage.getItem('messages') || '[]');
+        this.messageHistory = messages.filter(msg => msg.recipient_id == this.id);
+      } catch (error) {
+        console.error('Failed to load message history:', error);
+      }
+    },
+    
+    loadUpcomingMeetings() {
+      try {
+        const storedCalls = JSON.parse(localStorage.getItem('scheduledCalls') || '[]');
+        console.log('All stored calls:', storedCalls);
+        console.log('Current senior ID:', this.id);
+        
+        this.upcomingMeetings = storedCalls.filter(call => {
+          console.log('Checking call:', call);
+          console.log('Call seniorId:', call.seniorId, 'Current ID:', this.id);
+          
+          const isSameSenior = call.seniorId == this.id;
+          const callDateTime = new Date(call.date + ' ' + call.time);
+          const isFuture = callDateTime > new Date();
+          
+          console.log('Is same senior:', isSameSenior, 'Is future:', isFuture);
+          
+          return isSameSenior && isFuture;
+        });
+        
+        console.log('Filtered upcoming meetings:', this.upcomingMeetings);
+      } catch (error) {
+        console.error('Failed to load upcoming meetings:', error);
+      }
+    },
+    
     toggleMessageForm() {
       this.showMessageForm = !this.showMessageForm;
-      if (this.showMessageForm) {
-        // Pre-fill form based on alerts
-        this.prefillMessageForm();
-      }
     },
-
-    // Pre-fill message form based on current alerts
-    prefillMessageForm() {
-      if (this.seniorAlerts.length > 0) {
-        const alert = this.seniorAlerts[0];
-        
-        if (alert.type === "medication") {
-          this.messageForm.subject = "Medication Reminder";
-          this.messageForm.message = `Hi ${this.senior.name}, this is a friendly reminder to take your medication. Please ensure you follow your prescribed schedule.`;
-          this.messageForm.type = "medication";
-          this.messageForm.priority = "high";
-        } else if (alert.type === "meal") {
-          this.messageForm.subject = "Meal Reminder";
-          this.messageForm.message = `Hi ${this.senior.name}, I noticed you missed a meal today. Please make sure to eat regularly for your health.`;
-          this.messageForm.type = "reminder";
-          this.messageForm.priority = "medium";
-        } else if (alert.type === "health") {
-          this.messageForm.subject = "Health Check Required";
-          this.messageForm.message = `Hi ${this.senior.name}, I noticed some concerning health readings. Please check with your doctor or contact me immediately.`;
-          this.messageForm.type = "reminder";
-          this.messageForm.priority = "high";
-        } else {
-          this.messageForm.subject = "General Reminder";
-          this.messageForm.message = `Hi ${this.senior.name}, `;
-          this.messageForm.type = "general";
-          this.messageForm.priority = "medium";
-        }
-      }
+    
+    cancelMessage() {
+      this.showMessageForm = false;
+      this.messageForm = {
+        type: 'general',
+        priority: 'medium',
+        subject: '',
+        message: ''
+      };
     },
-
-    // Send message to senior
+    
     sendMessage() {
-      if (!this.messageForm.subject.trim() || !this.messageForm.message.trim()) {
-        alert("Please fill in both subject and message fields.");
+      if (!this.messageForm.subject || !this.messageForm.message) {
+        alert('Please fill in all required fields');
         return;
       }
-
-      // In real app, this would send to backend
-      // For demo, just add to message history
-      const newMessage = {
-        id: this.messageHistory.length + 1,
+      
+      const messageData = {
+        id: Date.now(),
+        recipient_id: this.senior.id,
+        sender_name: 'Caregiver',
         subject: this.messageForm.subject,
         message: this.messageForm.message,
-        timestamp: new Date().toLocaleString(),
-        status: "sent",
+        type: this.messageForm.type,
         priority: this.messageForm.priority,
-        type: this.messageForm.type
+        timestamp: new Date().toISOString(),
+        status: 'sent'
       };
-
-      this.messageHistory.unshift(newMessage);
-
-      // Show success message
-      alert(`Message sent to ${this.senior.name} successfully!`);
-
-      // Reset form
-      this.messageForm = {
-        subject: "",
-        message: "",
-        priority: "medium",
-        type: "reminder"
-      };
-
-      this.showMessageForm = false;
+      
+      try {
+        const messages = JSON.parse(localStorage.getItem('messages') || '[]');
+        messages.push(messageData);
+        localStorage.setItem('messages', JSON.stringify(messages));
+        
+        this.messageHistory.push(messageData);
+        this.showMessageForm = false;
+        this.messageForm = {
+          type: 'general',
+          priority: 'medium',
+          subject: '',
+          message: ''
+        };
+        
+        alert('Message sent successfully!');
+      } catch (error) {
+        alert('Failed to send message');
+      }
     },
-
-    // Cancel message form
-    cancelMessage() {
-      this.messageForm = {
-        subject: "",
-        message: "",
-        priority: "medium",
-        type: "reminder"
-      };
-      this.showMessageForm = false;
+    
+    goToCallScheduler() {
+      this.$router.push(`/caregiver/call-scheduler/${this.id}`);
     },
-
-    // Go back to caregiver dashboard
-    goBack() {
-      this.$router.push("/caregiver/dashboard");
-    },
-
-    // Navigate to Medicine Manager
+    
     goToMedicineManager() {
-      this.$router.push(`/senior/${this.senior.id}/medicine`);
+      this.$router.push(`/caregiver/medicine-manager/${this.id}`);
+    },
+    
+    goToScheduleReminder() {
+      this.$router.push(`/caregiver/schedule-reminder/${this.id}`);
+    },
+    
+    toggleSideContainer() {
+      this.showSidebar = !this.showSidebar;
+    },
+    
+    closeSideContainer() {
+      this.showSidebar = false;
+    },
+    
+    showUserInfo() {
+      alert(`User: ${this.senior.name}\nEmail: ${this.senior.email}\nHealth: ${this.senior.health}`);
+    },
+    
+    showMessages() {
+      if (this.messageHistory.length === 0) {
+        alert('No messages found for this senior.');
+      } else {
+        const messageList = this.messageHistory.map(msg => 
+          `${msg.subject} (${msg.priority} priority) - ${new Date(msg.timestamp).toLocaleDateString()}`
+        ).join('\n');
+        alert(`Messages for ${this.senior.name}:\n\n${messageList}`);
+      }
+    },
+    
+    showUpcomingMeets() {
+      this.showMeetingsModal = true;
+    },
+    
+    showMore() {
+      alert('More options coming soon!');
+    },
+    
+    closeMeetingsModal() {
+      this.showMeetingsModal = false;
+    },
+    
+    cancelMeeting(meeting) {
+      if (confirm(`Are you sure you want to cancel the meeting scheduled for ${meeting.date} at ${meeting.time}?`)) {
+        try {
+          let storedCalls = JSON.parse(localStorage.getItem('scheduledCalls') || '[]');
+          storedCalls = storedCalls.filter(call => call.id !== meeting.id);
+          localStorage.setItem('scheduledCalls', JSON.stringify(storedCalls));
+          
+          this.loadUpcomingMeetings();
+          alert('Meeting cancelled successfully!');
+        } catch (error) {
+          alert('Failed to cancel meeting');
+        }
+      }
     }
   },
   template: `
     <div class="container mt-4">
       <div v-if="loading" class="text-center py-5">
         <div class="spinner-border text-primary" role="status">
-          <span class="sr-only">Loading...</span>
+          <span class="sr-only"> Loading...</span>
         </div>
-        <p class="mt-2">Loading senior profile...</p>
+        <p class="mt-2"> Loading senior profile...</p>
       </div>
-      <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
+      <div v-else-if="error" class="alert alert-danger">
+        {{ error }}
+        <br>
+        <small>Senior ID: {{ id }}</small>
+      </div>
+      <div v-else-if="!senior || !senior.name" class="alert alert-warning">
+        No senior data found for ID: {{ id }}
+        <br>
+        <button @click="loadSeniorData" class="btn btn-sm btn-primary mt-2">Retry Loading</button>
+      </div>
       <div v-else>
         <!-- Header with Back Button -->
-        <div class="d-flex justify-content-between align-items-center mb-4">
-          <button @click="goBack" class="btn btn-outline-secondary">
-            <i class="fa fa-arrow-left me-2"></i> Back to Dashboard
+        <div class="d-flex justify-content-between align-items-center mb-4" style="position: relative;">
+
+          <!-- Side Container Toggle Button -->
+          <button @click="toggleSideContainer" class="btn btn-primary">
+            <i class="fas fa-bars"></i>
           </button>
-          <h2 class="text-primary mb-0">
-            <i class="fa fa-user me-2"></i>Senior Profile
+        
+          <h2 class="text-primary mb-0 mx-auto">
+            <i class="fa fa-user me-2"></i> Senior Profile
           </h2>
+          
+          <!-- Empty div for spacing balance -->
+          <div style="width: 40px;"></div>
+          
         </div>
 
         <!-- Senior Profile Header -->
@@ -193,7 +342,7 @@ Vue.component("senior-profile", {
               <div class="flex-grow-1">
                 <h3 class="mb-2">{{ senior.name }}</h3>
                 <p class="mb-1 text-muted">
-                  <i class="fa fa-envelope me-2"></i>{{ senior.email }}
+                  <i class="fa fa-envelope me-3"></i>{{ senior.email }}
                 </p>
                 <span class="badge bg-success fs-6">
                   <i class="fa fa-heart me-1"></i>Health: {{ senior.health }}
@@ -203,15 +352,32 @@ Vue.component("senior-profile", {
                 <button @click="toggleMessageForm" 
                         class="btn btn-primary"
                         style="min-width: 150px;">
-                  <i class="fa fa-paper-plane me-2"></i>Send Message
-                </button>
-                <button class="btn btn-outline-danger">
-                  <i class="fa fa-exclamation-triangle me-2"></i>Emergency Alert
+                  <i class="fa fa-paper-plane me-2"></i> Send Message
                 </button>
               </div>
             </div>
           </div>
         </div>
+
+        <!-- Action Buttons -->
+        <div class="row mb-4">
+          <div class="col-md-4 mb-2">
+            <button class="btn btn-info w-100" @click="goToCallScheduler">
+              <i class="fa fa-phone me-2"></i> Call Scheduler
+            </button>
+          </div>
+          <div class="col-md-4 mb-2">
+            <button class="btn btn-success w-100" @click="goToMedicineManager">
+              <i class="fa fa-pills me-2"></i> Medication Manager
+            </button>
+          </div>
+          <div class="col-md-4 mb-2">
+            <button class="btn btn-warning w-100" @click="goToScheduleReminder" style="color: white;">
+              <i class="fa fa-calendar-check me-2"></i> Schedule Reminder
+            </button>
+          </div>
+        </div>
+
 
         <!-- Current Alerts for This Senior -->
         <div v-if="seniorAlerts.length > 0" class="card mb-4 border-warning">
@@ -227,12 +393,12 @@ Vue.component("senior-profile", {
               <div class="d-flex justify-content-between align-items-center">
                 <div>
                   <strong class="text-warning">
-                    <i class="fa fa-bell me-2"></i>{{ alert.type.toUpperCase() }} ALERT
+                    <i class="fa fa-bell me-2"></i>  {{ alert.type.toUpperCase() }} ALERT
                   </strong>
                   <p class="mb-0 mt-1">{{ alert.message }}</p>
                 </div>
                 <button @click="toggleMessageForm" class="btn btn-sm btn-outline-primary">
-                  <i class="fa fa-reply me-1"></i>Respond
+                  <i class="fa fa-reply me-1"></i> Respond
                 </button>
               </div>
             </div>
@@ -243,27 +409,27 @@ Vue.component("senior-profile", {
         <div v-if="showMessageForm" class="card mb-4 border-primary">
           <div class="card-header bg-primary text-white">
             <h5 class="mb-0">
-              <i class="fa fa-paper-plane me-2"></i>Send Message to {{ senior.name }}
+              <i class="fa fa-paper-plane me-2"></i> Send Message to {{ senior.name }}
             </h5>
           </div>
           <div class="card-body">
             <form @submit.prevent="sendMessage">
               <div class="row">
                 <div class="col-md-6 mb-3">
-                  <label class="form-label">Message Type</label>
+                  <label class="form-label"> Message Type</label>
                   <select v-model="messageForm.type" class="form-select">
-                    <option value="medication">Medication Reminder</option>
-                    <option value="reminder">General Reminder</option>
-                    <option value="appointment">Appointment</option>
-                    <option value="general">General Message</option>
+                    <option value="medication"> Medication Reminder</option>
+                    <option value="reminder"> General Reminder</option>
+                    <option value="appointment"> Appointment</option>
+                    <option value="general"> General Message</option>
                   </select>
                 </div>
                 <div class="col-md-6 mb-3">
-                  <label class="form-label">Priority</label>
+                  <label class="form-label"> Priority</label>
                   <select v-model="messageForm.priority" class="form-select">
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
+                    <option value="low"> Low</option>
+                    <option value="medium"> Medium</option>
+                    <option value="high"> High</option>
                   </select>
                 </div>
               </div>
@@ -284,10 +450,11 @@ Vue.component("senior-profile", {
               </div>
               <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-success">
-                  <i class="fa fa-paper-plane me-2"></i>Send Message
+                  <i class="fa fa-paper-plane me-2"></i> Send Message
                 </button>
-                <button type="button" @click="cancelMessage" class="btn btn-outline-secondary">
-                  <i class="fa fa-times me-2"></i>Cancel
+                <p style="width: 40px;"></p>
+                <button type="button" @click="cancelMessage" class="btn btn-outline-secondary ms-auto">
+                  <i class="fa fa-times me-2"></i> Cancel
                 </button>
               </div>
             </form>
@@ -298,32 +465,32 @@ Vue.component("senior-profile", {
         <div class="card mb-4">
           <div class="card-header">
             <h5 class="mb-0">
-              <i class="fa fa-chart-line me-2"></i>Daily Activity Summary
+              <i class="fa fa-chart-line me-2"></i> Daily Activity Summary
             </h5>
           </div>
           <div class="card-body">
             <div class="row">
               <div class="col-md-6">
                 <p class="mb-2">
-                  <strong><i class="fa fa-pills me-2 text-primary"></i>Medications:</strong> 
+                  <strong><i class="fa fa-pills me-5 text-primary"></i> Medications:</strong> 
                   {{ senior.daily_summary.medications }}
                 </p>
                 <p class="mb-2">
-                  <strong><i class="fa fa-utensils me-2 text-success"></i>Meals:</strong> 
+                  <strong><i class="fa fa-utensils me-5 text-success"></i> Meals:</strong> 
                   {{ senior.daily_summary.meals }}
                 </p>
                 <p class="mb-2">
-                  <strong><i class="fa fa-tint me-2 text-info"></i>Water Intake:</strong> 
+                  <strong><i class="fa fa-tint me-5 text-info"></i> Water Intake:</strong> 
                   {{ senior.daily_summary.water }}
                 </p>
               </div>
               <div class="col-md-6">
                 <p class="mb-2">
-                  <strong><i class="fa fa-walking me-2 text-warning"></i>Steps Walked:</strong> 
+                  <strong><i class="fa fa-walking me-5 text-warning"></i> Steps Walked:</strong> 
                   {{ senior.daily_summary.steps }}
                 </p>
                 <p class="mb-2">
-                  <strong><i class="fa fa-calendar me-2 text-danger"></i>Appointments:</strong> 
+                  <strong><i class="fa fa-calendar me-5 text-danger"></i> Appointments:</strong> 
                   {{ senior.daily_summary.appointments }}
                 </p>
               </div>
@@ -335,49 +502,128 @@ Vue.component("senior-profile", {
         <div class="card mb-4">
           <div class="card-header">
             <h5 class="mb-0">
-              <i class="fa fa-history me-2"></i>Recent Messages
+              <i class="fa fa-history me-2"></i> Recent Messages
             </h5>
           </div>
           <div class="card-body">
             <div v-if="messageHistory.length === 0" class="text-center text-muted py-3">
               <i class="fa fa-inbox fa-2x mb-2"></i>
-              <p class="mb-0">No messages sent yet</p>
+              <p class="mb-0"> No messages sent yet </p>
             </div>
             <div v-else>
               <div v-for="msg in messageHistory" :key="msg.id" 
                    class="border-bottom pb-3 mb-3">
                 <div class="d-flex justify-content-between align-items-start">
                   <div>
-                    <h6 class="mb-1">{{ msg.subject }}</h6>
-                    <p class="mb-2 text-muted">{{ msg.message }}</p>
+                    <h6 class="mb-1"> {{ msg.subject }}</h6>
+                    <p class="mb-2 text-muted"> {{ msg.message }}</p>
                     <small class="text-muted">
-                      <i class="fa fa-clock me-1"></i>{{ msg.timestamp }}
+                      <i class="fa fa-clock me-1"></i> {{ msg.timestamp }}
                     </small>
                   </div>
-                  <span class="badge bg-success">{{ msg.status }}</span>
+                  <span class="badge bg-success"> {{ msg.status }}</span>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Action Buttons -->
-        <div class="row mb-4">
-          <div class="col-md-4 mb-2">
-            <button class="btn btn-info w-100">
-              <i class="fa fa-phone me-2"></i>Call Scheduler
+      </div>
+      
+      <!-- Upcoming Meetings Modal -->
+      <div v-if="showMeetingsModal" class="modal-overlay position-fixed w-100 h-100" 
+           style="top: 0; left: 0; background: rgba(0,0,0,0.5); z-index: 1055;"
+           @click="closeMeetingsModal">
+        <div class="modal-content position-absolute bg-white rounded border" 
+             style="top: 50%; left: 50%; transform: translate(-50%, -50%); width: 90%; max-width: 500px; max-height: 70vh; overflow-y: auto;"
+             @click.stop>
+          
+          <!-- Modal Header -->
+          <div class="p-3 border-bottom">
+            <div class="d-flex justify-content-between align-items-center">
+              <h6 class="mb-0">Upcoming Meetings - {{ senior.name }}</h6>
+              <button @click="closeMeetingsModal" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+          </div>
+          
+          <!-- Modal Body -->
+          <div class="p-3">
+            <div v-if="upcomingMeetings.length === 0" class="text-center py-4">
+              <img src="/static/nothing_here.jpeg" alt="No meetings" style="width: 100%; height: 300px; object-fit: cover;" class="mb-3">
+              <p class="text-muted">No upcoming meetings scheduled</p>
+            </div>
+            
+            <div v-else>
+              <div v-for="meeting in upcomingMeetings" :key="meeting.id" 
+                   class="border rounded p-3 mb-3">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <h6 class="mb-1">{{ meeting.purpose || meeting.title || 'Meeting' }}</h6>
+                    <p class="mb-1 text-muted">{{ meeting.date }} at {{ meeting.time }}</p>
+                    <p v-if="meeting.callType" class="mb-1 small text-muted">Type: {{ meeting.callType }}</p>
+                    <small class="text-info">{{ meeting.scheduleType || 'Scheduled Call' }}</small>
+                  </div>
+                  <button @click="cancelMeeting(meeting)" 
+                          class="btn btn-sm btn-outline-danger">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+              
+              <div class="text-center">
+                <button @click="goToCallScheduler" class="btn btn-outline-primary btn-sm">
+                  Schedule Another Meeting
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Basic Side Container -->
+      <div v-if="showSidebar" 
+           class="basic-side-container position-fixed bg-white border shadow"
+           style="top: 80px; left: 20px; width: 200px; z-index: 1050; border-radius: 8px;">
+        
+        <!-- Header -->
+        <div class="p-3 border-bottom bg-light">
+          <div class="d-flex justify-content-between align-items-center">
+            <h6 class="mb-0 text-primary">Quick Actions</h6>
+            <button @click="closeSideContainer" class="btn btn-sm btn-outline-secondary">
+              <i class="fas fa-times"></i>
             </button>
           </div>
-          <div class="col-md-4 mb-2">
-            <button class="btn btn-success w-100" @click="goToMedicineManager">
-              <i class="fa fa-pills me-2"></i>Medication Manager
-            </button>
-          </div>
-          <div class="col-md-4 mb-2">
-            <button class="btn btn-primary w-100">
-              <i class="fa fa-clock me-2"></i>Schedule Reminder
-            </button>
-          </div>
+        </div>
+        
+        <!-- Menu Items -->
+        <div class="p-2">
+          <!-- User Info -->
+          <button @click="showUserInfo" class="btn btn-light w-100 text-start mb-2 p-2" style="text-align: left !important;">
+            <i class="fas fa-user-circle text-primary me-2"></i>
+            User Info
+          </button>
+          
+          <!-- Messages -->
+          <button @click="showMessages" class="btn btn-light w-100 text-start mb-2 p-2" style="text-align: left !important;">
+            <i class="fas fa-envelope text-success me-2"></i>
+            Messages
+            <span v-if="messageHistory.length > 0" class="badge bg-success ms-auto">{{ messageHistory.length }}</span>
+          </button>
+          
+          <!-- Upcoming Meets -->
+          <button @click="showUpcomingMeets" class="btn btn-light w-100 text-start mb-2 p-2" style="text-align: left !important;">
+            <i class="fas fa-calendar-alt text-warning me-2"></i>
+            Upcoming Meets
+            <span class="badge bg-warning text-dark ms-auto">{{ upcomingMeetings.length }}</span>
+          </button>
+          
+          <!-- More Options -->
+          <button @click="showMore" class="btn btn-light w-100 text-start mb-2 p-2" style="text-align: left !important;">
+            <i class="fas fa-ellipsis-h text-secondary me-2"></i>
+            More Options
+          </button>
         </div>
       </div>
     </div>

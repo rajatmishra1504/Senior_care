@@ -10,50 +10,50 @@ Vue.component("settings-page", {
     }
   },
   template: `
-    <div class="container mt-4 text-center">
+    <div class="container mt-4 text-center" style="background: linear-gradient(135deg, rgb(231, 148, 240) 0%, #e3f2fd 100%);">
       <!-- Settings Header -->
-      <div class="bg-light p-4 rounded shadow-sm border">
+      <div class="bg-light p-4 rounded shadow-sm border" style="background: linear-gradient(135deg, rgb(231, 148, 240) 0%, #e3f2fd 100%);">
         <h2 class="text-dark mb-3">Welcome to the Settings Page!</h2>
         <p>Here you can adjust your preferences, privacy options, and account settings.</p>
       </div>
 
-      <div class="row">
+      <div class="row" style="background: linear-gradient(135deg, #e3f2fd 0%,rgb(228, 36, 249) 100%);">
         <!-- Sidebar -->
-        <div class="col-md-4">
+        <div class="col-md-4" style="background: linear-gradient(135deg, #e3f2fd 0%,rgb(231, 148, 240) 100%);">
           <ul class="list-group">
             <li 
               class="list-group-item"
               :class="{ active: activeCategory === 'Account' }"
               @click="setCategory('Account')"
-              style="cursor: pointer;"
+              style="cursor: pointer; background: linear-gradient(135deg, #e3f2fd 0%,rgb(231, 148, 240) 100%);"
             >Account</li>
 
             <li 
               class="list-group-item"
               :class="{ active: activeCategory === 'Display & Appearance' }"
               @click="setCategory('Display & Appearance')"
-              style="cursor: pointer;"
+              style="cursor: pointer; background: linear-gradient(135deg, #e3f2fd 0%,rgb(231, 148, 240) 100%);"
             >Display & Appearance</li>
 
             <li 
               class="list-group-item"
               :class="{ active: activeCategory === 'Notifications' }"
               @click="setCategory('Notifications')"
-              style="cursor: pointer;"
+              style="cursor: pointer; background: linear-gradient(135deg, #e3f2fd 0%,rgb(231, 148, 240) 100%);"
             >Notifications</li>
 
             <li 
               class="list-group-item"
               :class="{ active: activeCategory === 'Privacy' }"
               @click="setCategory('Privacy')"
-              style="cursor: pointer;"
+              style="cursor: pointer; background: linear-gradient(135deg, #e3f2fd 0%,rgb(231, 148, 240) 100%);"
             >Privacy</li>
 
             <li 
               class="list-group-item"
               :class="{ active: activeCategory === 'App Tutorial' }"
               @click="setCategory('App Tutorial')"
-              style="cursor: pointer;"
+              style="cursor: pointer; background: linear-gradient(135deg, #e3f2fd 0%,rgb(231, 148, 240) 100%);"
             >App Tutorial</li>
           </ul>
         </div>
