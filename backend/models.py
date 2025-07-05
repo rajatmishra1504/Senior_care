@@ -1,19 +1,25 @@
 from flask_sqlalchemy import SQLAlchemy
 from flask_security import UserMixin, RoleMixin
 import uuid
-from datetime import datetime
+from datetime import datetime,timezone
 
 db = SQLAlchemy()
 
+senior_association = db.Table(
+    #many to many relationship for both caregivers and family. Might not be strictly be needed for caregivers, but it's more uniform in my opinion
+    'senior_association',
+    db.Column('senior_id', db.Integer, db.ForeignKey('user.id'), primary_key=True),
+    db.Column('related_id', db.Integer, db.ForeignKey('user.id'), primary_key=True),
+    db.Column('relation_type', db.String(20), nullable=False)
+)
 
-# Role table
 class Role(db.Model, RoleMixin):
+    #three roles:seniors, caregivers and family
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(80), unique=True)
     description = db.Column(db.String(255))
 
 
-# User table
 class User(db.Model, UserMixin):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(100), unique=True, nullable=False)
@@ -21,27 +27,110 @@ class User(db.Model, UserMixin):
     password = db.Column(db.String(255), nullable=False)
     contact_number = db.Column(db.String(15), nullable=True)
     flagged = db.Column(db.Boolean, default=False)
+    location = db.Column(db.String(255), nullable=True)
+    profile_pic = db.Column(db.String(255), nullable=True, default='/static/profile-placeholder.png')
     role_id = db.Column(db.Integer, db.ForeignKey("role.id"), nullable=False)
-
-    profile_pic = db.Column(db.String(255), nullable=True, default='/static/profile-placeholder.png')  # URL to the profile picture
-    caregiver_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)  # For one-to-many caregiver-senior
+    role = db.relationship("Role", backref="users", lazy=True)
 
     fs_uniquifier = db.Column(
         db.String(64), unique=True, nullable=False, default=lambda: str(uuid.uuid4())
     )
-    role = db.relationship("Role", backref="users", lazy=True)
 
-    # Relationship for caregiver to seniors
-    seniors = db.relationship('User', backref=db.backref('caregiver', remote_side=[id]), lazy='dynamic')
+    related_seniors = db.relationship(
+        'User',
+        secondary=senior_association,
+        primaryjoin=id == senior_association.c.related_id,
+        secondaryjoin=id == senior_association.c.senior_id,
+        backref='related_users'
+    )
+    def get_caregivers(self): #senior.get_caregivers() will get all caregivers for the senior. Similar for family members
+        from sqlalchemy import and_
+        return db.session.query(User).join(
+            senior_association,
+            and_(
+                senior_association.c.related_id == User.id,
+                senior_association.c.senior_id == self.id,
+                senior_association.c.relation_type == 'caregiver'
+            )
+        ).all()
+
+    def get_family_members(self):
+        from sqlalchemy import and_
+        return db.session.query(User).join(
+            senior_association,
+            and_(
+                senior_association.c.related_id == User.id,
+                senior_association.c.senior_id == self.id,
+                senior_association.c.relation_type == 'family'
+            )
+        ).all()
+
+class Reminder(db.Model):
+    #for the reminders feature. If events or appointments are accepted, they will get added as a type of reminder
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    title = db.Column(db.String(255), nullable=False)
+    message = db.Column(db.String(255))
+    time = db.Column(db.Time, nullable=False)
+    #only if it is an event
+    is_event = db.Column(db.Boolean, default=False)
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=True)
+    event = db.relationship('Events', backref='linked_reminders')
+    #only if it is an appointment
+    is_appointment = db.Column(db.Boolean, default=False)
+    appointment_id = db.Column(db.Integer, db.ForeignKey('appointments.id'), nullable=True)
+    appointment = db.relationship('Appointments', backref='linked_reminders')
+
+    frequency = db.Column(db.String(20), default='daily')
+    is_active = db.Column(db.Boolean, default=True)
+
+    senior = db.relationship('User', backref=db.backref('reminders', lazy=True))
 
 
-# for storing Revoked tokens
+class Message(db.Model):
+    #for messaging  
+    id = db.Column(db.Integer, primary_key=True)
+    
+    sender_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    receiver_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    
+    content = db.Column(db.Text, nullable=False)
+    timestamp = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    is_read = db.Column(db.Boolean, default=False)
+
+    sender = db.relationship('User', foreign_keys=[sender_id], backref='sent_messages')
+    receiver = db.relationship('User', foreign_keys=[receiver_id], backref='received_messages')
+
+class Events(db.Model):
+    #Events model. When an event is accepted it can be added to the reminder class
+    id = db.Column(db.Integer, primary_key=True)
+    city=db.Column(db.String(255), nullable=False)
+    location = db.Column(db.String(255), nullable=True)
+    title = db.Column(db.String(255), nullable=False)
+    description = db.Column(db.String(255))
+    timestamp = db.Column(db.DateTime,nullable=False)
+    link = db.Column(db.String(255), nullable=True)
+
+class Appointments(db.Model):
+    #for appointments- same as events
+    id = db.Column(db.Integer, primary_key=True) 
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    related_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    timestamp = db.Column(db.DateTime, nullable=False) 
+    location = db.Column(db.String(255), nullable=True)
+    description = db.Column(db.String(255), nullable=True)
+    title = db.Column(db.String(255), nullable=False)
+    link = db.Column(db.String(255), nullable=True)
+
+    senior = db.relationship('User', foreign_keys=[senior_id], backref='appointments_as_senior')
+    related_user = db.relationship('User', foreign_keys=[related_user_id], backref='appointments_as_related_user')
+
+
 class RevokedToken(db.Model):
     """Model to store revoked JWT tokens"""
-
     id = db.Column(db.Integer, primary_key=True)
     jti = db.Column(db.String(36), unique=True, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     @classmethod
     def is_revoked(cls, jti):

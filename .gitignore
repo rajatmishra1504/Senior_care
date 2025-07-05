@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Python virtual environment
 venv/
 env/
@@ -27,12 +28,34 @@ instance/
 *~
 
 # OS
+=======
+backend/__pycache__
+instance/
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+venv/
+ENV/
+env/
+.venv/
+
+# Flask instance and config files
+instance/
+*.cfg
+*.env
+
+# OS-specific
+>>>>>>> c3e95d06a4d6632b9d8f0d39b74089c364817a20
 .DS_Store
 Thumbs.db
 
 # Logs
 *.log
 
+<<<<<<< HEAD
 # Dependencies
 node_modules/
 
@@ -43,3 +66,29 @@ build/
 
 # Flask
 .flaskenv
+=======
+# IDEs/editors
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Testing
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+*.py,cover
+.cache
+.pytest_cache/
+
+
+
+# Compiled shared libraries
+*.so
+
+# Jupyter Notebooks
+*.ipynb_checkpoints
+
+>>>>>>> c3e95d06a4d6632b9d8f0d39b74089c364817a20

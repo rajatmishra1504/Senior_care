@@ -4,7 +4,8 @@ from flask_migrate import Migrate
 from backend.config import Config
 from backend.models import db, User, Role
 from backend.create_initial_data import create_initial_data
-from backend.routes import auth_bp, main_bp, init_jwt
+from backend.routes import auth_bp
+from backend.routes.auth import init_jwt, main_bp
 
 app = Flask(
     __name__, static_folder="frontend/static", template_folder="frontend/templates"

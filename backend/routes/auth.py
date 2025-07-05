@@ -9,13 +9,11 @@ from flask_jwt_extended import (
     get_jwt_identity,
 )
 
-auth_bp = Blueprint("auth", __name__)
-main_bp = Blueprint("main", __name__)
 
 
-@main_bp.route("/")
-def index():
-    return render_template("index.html")
+# @main_bp.route("/")
+# def index():
+#     return render_template("index.html")
 
 
 # jwt management
@@ -31,6 +29,13 @@ def init_jwt(app):
         return RevokedToken.is_revoked(jti)
 
     return jwt
+auth_bp = Blueprint("auth", __name__)
+main_bp = Blueprint("main", __name__)
+
+@main_bp.route("/")
+def index():
+    return render_template("index.html")
+
 
 
 @auth_bp.route("/login", methods=["POST"])
