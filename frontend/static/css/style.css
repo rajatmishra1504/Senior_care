@@ -88,3 +88,9 @@ body {
 .start-100 { left: 100%; }
 .translate-middle { transform: translate(-50%, -50%); }
 .badge { font-size: 0.75em; }
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}

@@ -112,6 +112,13 @@
       this.$router.push("/caregiver/settings");
     },
 
+    // Method to handle emergency alerts click
+    handleEmergencyAlerts() {
+      // For demo purposes, navigate to emergency management with a sample emergency ID
+      const demoEmergencyId = 1;
+      this.$router.push(`/caregiver/emergency-management/${demoEmergencyId}?senior_id=1`);
+    },
+
     // Method to toggle Message Alerts panel visibility
     toggleMessageAlerts() {
       this.showMessageAlerts = !this.showMessageAlerts;
@@ -177,21 +184,49 @@
         id: 1,
         name: "Michael",
         email: "senior1@email.com",
-        profile_pic: "/static/senior1.jpeg" 
+        health: "Good",
+        profile_pic: "/static/senior1.jpeg",
+        daily_summary: {
+          medications: "2/3 taken",
+          meals: "3/3 completed",
+          water: "6/8 glasses", 
+          steps: "2,500 steps",
+          appointments: "1 today"
+        }
       },
       {
         id: 2,
         name: "Sarah",
         email: "senior2@email.com",
-        profile_pic: "/static/senior2.jpeg" 
+        health: "Excellent",
+        profile_pic: "/static/senior2.jpeg",
+        daily_summary: {
+          medications: "3/3 taken",
+          meals: "2/3 completed",
+          water: "7/8 glasses",
+          steps: "3,200 steps", 
+          appointments: "None today"
+        }
       },
       {
         id: 3,
         name: "John",
-        email: "senior2@email.com",
-        profile_pic: "" // Will show placeholder
+        email: "senior3@email.com",
+        health: "Fair",
+        profile_pic: "/static/profile-placeholder.png",
+        daily_summary: {
+          medications: "1/2 taken",
+          meals: "3/3 completed",
+          water: "4/8 glasses",
+          steps: "1,800 steps",
+          appointments: "2 today"
+        }
       }
     ];
+    
+    // Save seniors data to localStorage for other components to use
+    localStorage.setItem('seniors', JSON.stringify(this.seniors));
+    console.log('Seniors data saved to localStorage:', this.seniors);
     this.selectedSenior = null;
 
     // Demo message alerts
@@ -231,10 +266,10 @@
 
   },
   template: `
-    <div>
+    <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
       <!-- Welcome Message -->
       <div class="container mt-4">
-        <div class="bg-light p-4 rounded shadow-sm border" style="min-height: 120px;">
+        <div class="bg-light p-4 rounded shadow-sm border" style="min-height: 120px; background: linear-gradient(120deg,rgb(237, 180, 240) 0%,rgb(115, 155, 211) 100%);">
           <div class="d-flex">
             <!-- Profile Image on the Left (Enlarged) -->
             <div class="me-4">
@@ -252,7 +287,7 @@
                   <i class="fa fa-edit me-1"></i> Edit Profile
                 </button>
                 <!-- White spacer between buttons -->
-                <div style="width: 20px; height: 40px; background-color: white; border-radius: 4px;"></div>
+                <div style="width: 20px; height: 40px; linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);"></div>
                 <button class="btn btn-sm" 
                         style="background: linear-gradient(45deg, #17a2b8, #138496); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
                         onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
@@ -267,12 +302,14 @@
       </div>
 
       <!-- Alert Buttons -->
+      
       <div class="container mt-4">
         <div class="d-flex justify-content-center gap-3">
           <button class="btn position-relative" 
                   style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
+                  @click="handleEmergencyAlerts">
             <i class="fa fa-exclamation-triangle me-2"></i> Emergency Alerts
             <span v-if="emergencyCount > 0"
                   class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning">
@@ -280,7 +317,7 @@
             </span>
           </button>
           <!-- White spacer between buttons -->
-          <div style="width: 20px; height: 40px; background-color: white; border-radius: 4px; border: 0px;"></div>
+          <div style="width: 20px; height: 40px; linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);"></div>
           <button class="btn position-relative" 
                   style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
@@ -353,11 +390,11 @@
       </div>
 
       <!-- Seniors Grid -->
-      <div class="container mt-4">
+      <div class="container mt-4" >
         <h5 class="mb-3">Seniors you are managing:</h5>
         <div class="row justify-content-center">
-          <div v-for="senior in seniors" :key="senior.id" class="col-6 col-md-3 mb-4">
-            <div class="card p-2 align-items-center">
+          <div v-for="senior in seniors" :key="senior.id" class="col-6 col-md-3 mb-4" >
+            <div class="card p-2 align-items-center" style="background: linear-gradient(120deg,rgb(237, 180, 240) 0%,rgb(115, 155, 211) 100%);">
               <img :src="senior.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle mb-2" width="80" height="80" :alt="senior.name">
               <router-link :to="'/senior/' + senior.id" class="fw-semibold">{{ senior.name }}</router-link>
             </div>

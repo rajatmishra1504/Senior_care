@@ -1,3 +1,5 @@
+Vue.use(VueRouter);  // This enables VueRouter globally
+
 const LoginPage = { template: "<loginpage-component></loginpage-component>" };
 const RegisterPage = { template: "<registerpage-component></registerpage-component>" };
 const HomePage = { template: "<homepage-component></homepage-component>" };
@@ -7,14 +9,39 @@ const SeniorDashboard = { template: "<senior-dashboard></senior-dashboard>" };
 
 const SeniorProfile = { template: "<senior-profile :id='$route.params.id'></senior-profile>" };
 const MedicineManager = { template: "<medicine-manager :senior-id='$route.params.id'></medicine-manager>" };
+const CallScheduler = { template: "<call-scheduler :senior-id='$route.params.id'></call-scheduler>" };
+const EmergencyManagement = { template: "<emergency-management :emergency-id='$route.params.id'></emergency-management>" };
+const ScheduleReminder = { template: "<schedule-reminder :senior-id='$route.params.id'></schedule-reminder>" };
 
 const ExplorePage = { template: "<explore-page></explore-page>" };
 const TutorialPage = { template: "<tutorial-page></tutorial-page>" };
 const SettingsPage = { template: "<settings-page></settings-page>" };
 
-// Placeholder components for Know More & Terms
-const KnowMore = { template: "<div class='container mt-3 text-center'><div class='bg-light p-3 rounded shadow-sm border'><h3 class='font-weight-bold text-dark'>No More :)</h3></div>" };
-const Terms = { template: "<div class='container mt-3 text-center'><div class='bg-light p-3 rounded shadow-sm border'><h3 class='font-weight-bold text-dark'>Terms and Conditions</h3></div>" };
+// Know More Component (Fixed Full Width)
+const KnowMore = {
+  template: `
+    <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); display: flex; align-items: center; justify-content: center;">
+      <div class="p-5 shadow text-center"
+           style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.2); max-width: 600px;">
+        <h2 class="fw-bold text-dark mb-3">Know More :)</h2>
+        <p class="text-muted">More content will be available soon.</p>
+      </div>
+    </div>
+  `
+};
+
+// Terms and Conditions Component (Fixed Full Width)
+const Terms = {
+  template: `
+    <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); display: flex; align-items: center; justify-content: center;">
+      <div class="p-5 shadow text-center"
+           style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.2); max-width: 600px;">
+        <h2 class="fw-bold text-dark mb-3">Terms and Conditions</h2>
+        <p class="text-muted">Please read our terms carefully before using the service.</p>
+      </div>
+    </div>
+  `
+};
 
 const routes = [
   { path: "/", component: HomePage },
@@ -31,6 +58,11 @@ const routes = [
   { path: "/caregiver/settings", component: SettingsPage, meta: { requiresAuth: true } },
   { path: "/senior/:id", component: SeniorProfile, meta: { requiresAuth: true } },
   { path: "/senior/:id/medicine", component: MedicineManager, meta: { requiresAuth: true } },
+  { path: "/caregiver/medicine-manager/:id", component: MedicineManager, meta: { requiresAuth: true } },
+  { path: "/senior/:id/call-scheduler", component: CallScheduler, meta: { requiresAuth: true } },
+  { path: "/caregiver/call-scheduler/:id", component: CallScheduler, meta: { requiresAuth: true } },
+  { path: "/caregiver/emergency-management/:id", component: EmergencyManagement, meta: { requiresAuth: true } },
+  { path: "/caregiver/schedule-reminder/:id", component: ScheduleReminder, meta: { requiresAuth: true } },
 ];
 
 const router = new VueRouter({

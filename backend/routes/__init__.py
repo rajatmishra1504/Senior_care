@@ -8,9 +8,10 @@ from flask_jwt_extended import (
     get_jwt,
     get_jwt_identity,
 )
-from routes.auth import auth_bp
-from routes.api import reminder_bp
-from routes.AI_Voice_Assistant import VoiceAssistant
+from backend.routes.auth import auth_bp
+from backend.routes.api import reminder_bp
+from backend.routes.AI_Voice_Assistant import VoiceAssistant
+
 
 def register_blueprints(app):
     app.register_blueprint(auth_bp)
