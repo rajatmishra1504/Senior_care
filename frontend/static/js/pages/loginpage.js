@@ -44,30 +44,25 @@ Vue.component("loginpage-component", {
     },
   },
   template: `
-    <div class="container mt-5 text-center fade-in">
-      <div class="row justify-content-center mt-4">
-        <div class="col-md-5">
-          <div class="card shadow-lg p-4 rounded border-0 bg-white">
-            <h2 class="text-center text-dark mb-4">Login</h2>
-            <form @submit.prevent="login">
-              <div class="form-group text-left">
-                <label for="email" class="font-weight-bold">Email Address</label>
-                <input v-model="email" type="email" class="form-control" id="email" required>
-              </div>
-              <div class="form-group text-left">
-                <label for="password" class="font-weight-bold">Password</label>
-                <input v-model="password" type="password" class="form-control" id="password" required>
-              </div>
-              <p class="text-danger text-center">{{ errorMessage }}</p>
-              <button type="submit" class="btn btn-outline-secondary btn-block animate-hover">Login</button>
-            </form>
+    <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); display: flex; align-items: center; justify-content: center;">
+      <div class="p-5 shadow-lg text-center"
+           style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.15); max-width: 400px; width: 90%;">
+        <h2 class="fw-bold text-dark mb-4">Login</h2>
+        <form @submit.prevent="login">
+          <div class="form-group text-left">
+            <label for="email" class="fw-semibold">Email Address</label>
+            <input v-model="email" type="email" class="form-control" id="email" required>
           </div>
-        </div>
-      </div>
-
-      <!-- Footer Section -->
-      <div class="text-center mt-5 pb-3 text-dark">
-        &copy; 2025 Saathi. All rights reserved.
+          <div class="form-group text-left mt-3">
+            <label for="password" class="fw-semibold">Password</label>
+            <input v-model="password" type="password" class="form-control" id="password" required>
+          </div>
+          <p class="text-danger text-center mt-3">{{ errorMessage }}</p>
+          <button type="submit" class="btn btn-lg fw-semibold w-100 mt-3"
+                  style="background: linear-gradient(45deg, #6a11cb, #2575fc); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+            Login
+          </button>
+        </form>
       </div>
     </div>
   `,

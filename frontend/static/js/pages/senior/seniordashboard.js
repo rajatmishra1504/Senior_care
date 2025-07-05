@@ -29,8 +29,9 @@
         this.$router.push("/senior/settings");
       },
     },
-    template: `      
-      <div class="container mt-3 text-center">
+    template: `
+    <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); padding: 40px 0;">      
+      <div class="container text-center" style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.15); padding: 30px;">
         <div class="bg-light p-4 rounded shadow-sm border">
           <h3 class="font-weight-bold text-dark mb-3">Welcome, {{ user.username }}</h3>
           <div class="d-flex justify-content-center align-items-center mb-3">
@@ -53,10 +54,9 @@
           </div>
           <div class="mt-3 d-flex justify-content-center align-items-center">
             <input type="text" class="form-control w-25 me-2" placeholder="Search..." v-model="searchQuery">
-            <button class="btn" 
-                    style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;"
-                    onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
-                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
+            <button class="btn rounded-pill" 
+                            style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; padding: 10px 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;"
+
                     @click="performSearch">
               <i class="fa fa-search me-1"></i> Search
             </button>
@@ -148,12 +148,10 @@
         <!-- Emergency Button -->
         <div class="mt-4">
           <button class="btn btn-lg rounded-pill px-5 py-3" 
-                  style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 4px 8px rgba(0,0,0,0.3); font-weight: bold; transition: all 0.3s ease;"
-                  onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 8px 16px rgba(0,0,0,0.4)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'">
-            <i class="fa fa-exclamation-triangle me-2" style="font-size: 1.2em;"></i>
-            Emergency Button
-          </button>
+        style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 4px 8px rgba(0,0,0,0.3); font-weight: bold; transition: all 0.3s ease; animation: pulse 2s infinite;">
+  <i class="fa fa-exclamation-triangle me-2" style="font-size: 1.2em;"></i>
+  Emergency Button
+</button>
         </div>
 
         <!-- Edit Profile Modal -->
@@ -207,6 +205,7 @@
           </div>
         </div>
       </div>
+    </div>
     `,
   });
   

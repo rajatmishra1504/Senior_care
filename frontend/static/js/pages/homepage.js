@@ -51,38 +51,41 @@ Vue.component("homepage-component", {
     }
   },
   template: `
-    <div class="video-container" style="background: linear-gradient(135deg,rgb(102, 234, 131) 0%,rgb(162, 107, 75) 100%); min-height: 100vh;">
-      <div class="container mt-4 text-center">
+    <div class="video-container" style="background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); min-height: 100vh;">
+      <div class="container py-5 text-center">
         <!-- Hero Section -->
-        <div class="jumbotron p-5 shadow-lg fade-in" style="background: linear-gradient(45deg,rgb(196, 235, 68) 0%, #f5576c 100%); border: none; border-radius: 30px; margin: 20px auto; max-width: 90%; box-shadow: 0 15px 35px rgba(0,0,0,0.1);">
-          <h1 class="display-4 font-weight-bold text-white">Welcome to SAATHI</h1>
-          <p class="lead text-white typewriter">{{ subheadline }}</p>
+        <div class="jumbotron p-5 shadow fade-in" 
+             style="background: rgba(255, 255, 255, 0.15); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 10px 30px rgba(0,0,0,0.2); max-width: 800px; margin: 0 auto;">
+          <h1 class="display-4 fw-bold text-dark mb-3">Welcome to <span style="color: #f0932b;">SAATHI</span></h1>
+          <p class="lead text-dark typewriter" style="font-size: 1.25rem;">{{ subheadline }}</p>
           <hr class="my-4">
-          
-          <div class="mt-4">
-            <router-link to="/know-more" class="btn btn-lg mx-3 text-white" style="background: linear-gradient(45deg, #00b894 0%,rgb(206, 113, 0) 100%); border: none; border-radius: 30px; padding: 12px 30px; font-weight: 600; box-shadow: 0 8px 25px rgba(0,184,148,0.3); transition: all 0.3s ease;">Know More</router-link>
-            <router-link to="/terms" class="btn btn-lg mx-3 text-white" style="background: linear-gradient(45deg, #e17055 0%, #fdcb6e 100%); border: none; border-radius: 30px; padding: 12px 30px; font-weight: 600; box-shadow: 0 8px 25px rgba(225,112,85,0.3); transition: all 0.3s ease;">Terms & Conditions</router-link>
+
+          <div class="mt-4 d-flex justify-content-center gap-3">
+            <router-link to="/know-more" class="btn btn-lg fw-semibold px-4"
+              style="background: linear-gradient(45deg, #6a11cb, #2575fc); color: white; border: none; border-radius: 12px; box-shadow: 0 8px 25px rgba(106,17,203,0.4); transition: 0.3s;">
+              Know More
+            </router-link>
+            <router-link to="/terms" class="btn btn-lg fw-semibold px-4"
+              style="background: linear-gradient(45deg, #ff9a9e, #fad0c4); color: white; border: none; border-radius: 12px; box-shadow: 0 8px 25px rgba(255,154,158,0.4); transition: 0.3s;">
+              Terms & Conditions
+            </router-link>
           </div>
         </div>
 
         <!-- Testimonials Section -->
         <div class="mt-5 fade-in">
-          <h3 class="text-dark mb-2">What Our Users Say</h3>
+          <h3 class="text-dark mb-4 fw-semibold">What Our Users Say</h3>
           <div class="row justify-content-center">
-            <div class="col-md-6">
-              <div class="card py-2 px-3 shadow-sm testimonial-card text-center" style="clip-path: ellipse(80% 60% at 50% 40%); border: none; box-shadow: 0 10px 30px rgb(42, 8, 236); background: linear-gradient(145deg,rgb(213, 223, 23) 0%,rgb(103, 119, 12) 100%); transition: all 0.3s ease;">
-                <p style="color: black; font-size: 0.9rem; margin-bottom: 0.5rem;">"{{ testimonials[currentTestimonialIndex].text }}"</p>
-                <h6 style="color: black; font-size: 0.8rem; margin-bottom: 0;">- {{ testimonials[currentTestimonialIndex].author }}</h6>
+            <div class="col-md-8">
+              <div class="testimonial-card text-center p-4 shadow-sm" 
+                style="background: rgba(255, 255, 255, 0.15); border-radius: 16px; backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.2); transition: all 0.3s ease;">
+                <p class="fs-6 text-dark mb-3 fw-normal">"{{ testimonials[currentTestimonialIndex].text }}"</p>
+                <h6 class="text-dark fw-semibold mb-0">- {{ testimonials[currentTestimonialIndex].author }}</h6>
               </div>
             </div>
           </div>
         </div>
-          
-        <!-- Footer Section -->
-        <div class="text-center mt-5 pb-3 text-dark">
-          &copy; 2025 Saathi. All rights reserved.
-        </div>
       </div>
     </div>
-  `
+  `,
 });
