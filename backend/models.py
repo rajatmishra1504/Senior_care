@@ -13,6 +13,12 @@ senior_association = db.Table(
     db.Column('relation_type', db.String(20), nullable=False)
 )
 
+appointment_participants = db.Table(
+    'appointment_participants',
+    db.Column('appointment_id', db.Integer, db.ForeignKey('appointments.id'), primary_key=True),
+    db.Column('user_id', db.Integer, db.ForeignKey('user.id'), primary_key=True)
+)
+
 class Role(db.Model, RoleMixin):
     #three roles:seniors, caregivers and family
     id = db.Column(db.Integer, primary_key=True)
@@ -83,6 +89,7 @@ class Reminder(db.Model):
 
     frequency = db.Column(db.String(20), default='daily')
     is_active = db.Column(db.Boolean, default=True)
+    start_date = db.Column(db.Date, default=lambda: datetime.now(timezone.utc))
 
     senior = db.relationship('User', backref=db.backref('reminders', lazy=True))
 
@@ -114,16 +121,26 @@ class Events(db.Model):
 class Appointments(db.Model):
     #for appointments- same as events
     id = db.Column(db.Integer, primary_key=True) 
-    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    related_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     timestamp = db.Column(db.DateTime, nullable=False) 
     location = db.Column(db.String(255), nullable=True)
     description = db.Column(db.String(255), nullable=True)
     title = db.Column(db.String(255), nullable=False)
     link = db.Column(db.String(255), nullable=True)
+    participants = db.relationship('User', secondary=appointment_participants, backref='appointments')
 
-    senior = db.relationship('User', foreign_keys=[senior_id], backref='appointments_as_senior')
-    related_user = db.relationship('User', foreign_keys=[related_user_id], backref='appointments_as_related_user')
+
+class MedicineManager(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    caregiver_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    name = db.Column(db.String(255), nullable=False)
+    description = db.Column(db.String(255))
+    no_of_days = db.Column(db.Integer, nullable=False)
+    purpose = db.Column(db.String(255))
+    image = db.Column(db.String(255), nullable=True)
+
+    senior = db.relationship('User', foreign_keys=[senior_id], backref='medications')
+    caregiver = db.relationship('User', foreign_keys=[caregiver_id])
 
 
 class RevokedToken(db.Model):
