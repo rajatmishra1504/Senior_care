@@ -154,12 +154,21 @@
           </button>
         </div>
 
+<<<<<<< HEAD
         <!-- Themed Edit Profile Modal (Bluish, Clear, No Blur) -->
         <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1" style="background: rgba(248, 248, 248, 1); backdrop-filter: blur(6px);">
           <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content" style="background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
               <div class="modal-header border-0">
                 <h5 class="modal-title text-dark fw-bold">Edit Profile</h5>
+=======
+        <!-- Edit Profile Modal -->
+        <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1" >
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">Edit Profile</h5>
+>>>>>>> caregiver_dashboard
               </div>
 
               <div class="modal-body">
