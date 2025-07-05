@@ -9,7 +9,7 @@ import threading
 
 VoiceAssistant = Blueprint("VoiceAssistant", __name__, url_prefix="/voice_assistant")
 AI_response_dict={}
-AUDIO_FOLDER = "static/voice_assistant_files/Audio"
+AUDIO_FOLDER = "static/voice_assistant_files"
 aai.settings.api_key ="1fe5bd20a1be4a3db417f24463c66be5" #get from env
 OPEN_AI_API_KEY="REMOVED_OPENROUTER_KEY" #get from env
 transcribe_config = aai.TranscriptionConfig(speech_model=aai.SpeechModel.universal)

@@ -13,7 +13,7 @@ from backend.routes.api import reminder_bp
 from backend.routes.AI_Voice_Assistant import VoiceAssistant
 
 
-def register_blueprints(app):
+def register_all_blueprints(app):
     app.register_blueprint(auth_bp)
     app.register_blueprint(VoiceAssistant)
     app.register_blueprint(reminder_bp)

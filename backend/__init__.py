@@ -6,6 +6,7 @@ from backend.models import db, User, Role
 from backend.routes import auth_bp
 from backend.routes.auth import init_jwt, main_bp
 from backend.create_initial_data import create_initial_data
+from backend.routes import register_all_blueprints
 
 def create_app():
     app = Flask(
@@ -23,8 +24,8 @@ def create_app():
     init_jwt(app)
 
     # Register blueprints
-    app.register_blueprint(auth_bp, url_prefix="/auth")
-    app.register_blueprint(main_bp)
+    register_all_blueprints(app)
+
 
     with app.app_context():
         db.create_all()
