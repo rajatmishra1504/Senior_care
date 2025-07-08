@@ -7,6 +7,7 @@ from backend.routes import auth_bp
 from backend.routes.auth import init_jwt, main_bp
 from backend.create_initial_data import create_initial_data
 from backend.routes import register_all_blueprints
+from backend.celery import make_celery
 
 def create_app():
     app = Flask(
@@ -15,15 +16,15 @@ def create_app():
         template_folder="../frontend/templates",
     )
     app.config.from_object(Config)
+    make_celery(app)  
 
-    # Init extensions
     db.init_app(app)
     migrate = Migrate(app, db)
     user_datastore = SQLAlchemyUserDatastore(db, User, Role)
     Security(app, user_datastore)
     init_jwt(app)
 
-    # Register blueprints
+    
     register_all_blueprints(app)
 
 

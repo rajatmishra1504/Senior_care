@@ -90,23 +90,22 @@ class Reminder(db.Model):
     frequency = db.Column(db.String(20), default='daily')
     is_active = db.Column(db.Boolean, default=True)
     start_date = db.Column(db.Date, default=lambda: datetime.now(timezone.utc))
-
+    last_triggered = db.Column(db.DateTime, nullable=True)
+    missed_count = db.Column(db.Integer, default=0)
     senior = db.relationship('User', backref=db.backref('reminders', lazy=True))
 
 
 class Message(db.Model):
-    #for messaging  
     id = db.Column(db.Integer, primary_key=True)
-    
-    sender_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+
+    sender_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     receiver_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    
+
     content = db.Column(db.Text, nullable=False)
     timestamp = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     is_read = db.Column(db.Boolean, default=False)
 
-    sender = db.relationship('User', foreign_keys=[sender_id], backref='sent_messages')
-    receiver = db.relationship('User', foreign_keys=[receiver_id], backref='received_messages')
+    message_type = db.Column(db.String(20), default='user')  
 
 class Events(db.Model):
     #Events model. When an event is accepted it can be added to the reminder class

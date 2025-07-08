@@ -11,10 +11,6 @@ from flask_jwt_extended import (
 
 
 
-# @main_bp.route("/")
-# def index():
-#     return render_template("index.html")
-
 
 # jwt management
 def init_jwt(app):
