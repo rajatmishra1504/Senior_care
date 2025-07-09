@@ -10,8 +10,6 @@ from flask_jwt_extended import (
 )
 
 
-
-
 # jwt management
 def init_jwt(app):
     app.config["JWT_SECRET_KEY"] = "your_jwt_secret_key"
@@ -25,13 +23,16 @@ def init_jwt(app):
         return RevokedToken.is_revoked(jti)
 
     return jwt
+
+
 auth_bp = Blueprint("auth", __name__)
 main_bp = Blueprint("main", __name__)
 
-@main_bp.route("/")
-def index():
-    return render_template("index.html")
 
+@main_bp.route("/", defaults={"path": ""})
+@main_bp.route("/<path:path>")
+def catch_all(path):
+    return render_template("index.html")
 
 
 @auth_bp.route("/login", methods=["POST"])
@@ -102,6 +103,7 @@ def register():
     # invalid cache after registering new user
     return jsonify({"message": "User registered successfully"}), 201
 
+
 @auth_bp.route("/user-profile", methods=["GET"])
 @jwt_required()
 def user_profile():
@@ -109,8 +111,10 @@ def user_profile():
     user = User.query.get(user_id)
     if not user:
         return jsonify({"error": "User not found"}), 404
-    return jsonify({
-        "username": user.username,
-        "email": user.email,
-        "profile_pic": user.profile_pic
-    })
+    return jsonify(
+        {
+            "username": user.username,
+            "email": user.email,
+            "profile_pic": user.profile_pic,
+        }
+    )
