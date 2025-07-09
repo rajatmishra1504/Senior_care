@@ -15,8 +15,9 @@ from backend.routes.AI_Voice_Assistant import VoiceAssistant
 from backend.routes.events import events
 from backend.routes.fetch import fetch
 
+
 def register_all_blueprints(app):
-    app.register_blueprint(auth_bp)
+    app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(VoiceAssistant)
     app.register_blueprint(reminder_bp)
     app.register_blueprint(main_bp)
