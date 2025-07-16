@@ -1,6 +1,7 @@
-from backend import create_app
+import eventlet
+eventlet.monkey_patch()
+from backend import create_app,socketio
 from flask import send_from_directory
-
 app = create_app()
 
 @app.route("/static/<path:filename>")
@@ -15,4 +16,4 @@ def serve_vue(path):
     return send_from_directory("frontend/templates", "index.html")
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    socketio.run(app, debug=True)

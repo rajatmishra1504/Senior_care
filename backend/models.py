@@ -151,3 +151,14 @@ class RevokedToken(db.Model):
     @classmethod
     def is_revoked(cls, jti):
         return db.session.query(cls.id).filter_by(jti=jti).scalar() is not None
+
+class RelationshipInvitation(db.Model):
+    __tablename__ = 'relationship_invitation'
+    id = db.Column(db.Integer, primary_key=True)
+    from_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    to_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    relation_type = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='pending')
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    from_user = db.relationship('User', foreign_keys=[from_user_id], backref='sent_relationship_invitations')
+    to_user = db.relationship('User', foreign_keys=[to_user_id], backref='received_relationship_invitations')

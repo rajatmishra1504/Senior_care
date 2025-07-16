@@ -7,7 +7,7 @@ from openai import OpenAI
 import threading
 
 
-VoiceAssistant = Blueprint("VoiceAssistant", __name__, url_prefix="/voice_assistant")
+voiceassistant = Blueprint("VoiceAssistant", __name__, url_prefix="/voice_assistant")
 AI_response_dict={}
 AUDIO_FOLDER = "static/voice_assistant_files"
 aai.settings.api_key ="1fe5bd20a1be4a3db417f24463c66be5" #get from env
@@ -18,7 +18,7 @@ client = OpenAI(
   api_key=OPEN_AI_API_KEY,
 )
 
-@VoiceAssistant.route("/", methods=["POST"])
+@voiceassistant.route("/", methods=["POST"])
 def transcribe():
     file = request.files.get("audio")
     lang=request.form.get("lang")
@@ -45,7 +45,7 @@ def transcribe():
     finally:
             if os.path.exists(filepath):
                 os.remove(filepath)
-@VoiceAssistant.route("/response", methods=["POST"])
+@voiceassistant.route("/response", methods=["POST"])
 def response(request_id,prompt):
     try:
         completion = client.chat.completions.create(
@@ -62,7 +62,7 @@ def response(request_id,prompt):
         reply = f"[ERROR]: {str(e)}"
     AI_response_dict[request_id]["response"] = reply
 
-@VoiceAssistant.route("/response/<request_id>", methods=["GET"])
+@voiceassistant.route("/response/<request_id>", methods=["GET"])
 def get_response(request_id):
     data = AI_response_dict.get(request_id)
     if not data:

@@ -1,0 +1,41 @@
+from flask import Blueprint, jsonify
+from flask_socketio import join_room
+from flask_jwt_extended import jwt_required, get_jwt_identity
+import time
+from backend import socketio
+from backend.models import db,User
+emergency_bp = Blueprint("emergency", __name__)
+
+@emergency_bp.route("/", methods=["POST"])
+@jwt_required()
+def emergency_call():
+    #Creating the emergency call
+    user_id = get_jwt_identity()
+    senior = User.query.get(user_id)
+    timestamp = int(time.time())
+    room_name = f"senior-{user_id}-emergency-{timestamp}"
+    related_users = senior.related_users
+    user_ids = [user.id for user in related_users]
+    for uid in user_ids:
+        socketio.emit(
+            "emergency_alert",
+            {
+                "room": room_name,
+                "jitsi_url": f"https://meet.jit.si/{room_name}",
+                "senior_id": senior.id,
+                "senior_name": senior.username,
+            },
+            room=f"user_{uid}",
+            namespace="/alerts"
+        )
+
+    return jsonify({
+        "room": room_name,
+        "jitsi_url": f"https://meet.jit.si/{room_name}"
+    }), 200
+
+@socketio.on("join", namespace="/alerts")
+def on_join(data):
+    room = data.get("room")
+    if room:
+        join_room(room)
