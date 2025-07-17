@@ -3,7 +3,9 @@ from flask_socketio import join_room
 from flask_jwt_extended import jwt_required, get_jwt_identity
 import time
 from backend import socketio
-from backend.models import db,User
+from backend.models import db,User,Message
+from datetime import datetime, timezone
+
 emergency_bp = Blueprint("emergency", __name__)
 
 @emergency_bp.route("/", methods=["POST"])
@@ -28,7 +30,13 @@ def emergency_call():
             room=f"user_{uid}",
             namespace="/alerts"
         )
-
+        msg_to_senior = Message(
+        receiver_id=senior.id,
+        content=f"Emergency Call from {senior.username}! Join at https://meet.jit.si/{room_name}",
+        priority="High",
+        timestamp=datetime.now(timezone.utc),
+        message_type="system"
+    )
     return jsonify({
         "room": room_name,
         "jitsi_url": f"https://meet.jit.si/{room_name}"

@@ -89,6 +89,7 @@ class Reminder(db.Model):
 
     frequency = db.Column(db.String(20), default='daily')
     is_active = db.Column(db.Boolean, default=True)
+    is_done = db.Column(db.Boolean, default=False)
     start_date = db.Column(db.Date, default=lambda: datetime.now(timezone.utc))
     last_triggered = db.Column(db.DateTime, nullable=True)
     missed_count = db.Column(db.Integer, default=0)
@@ -104,7 +105,7 @@ class Message(db.Model):
     content = db.Column(db.Text, nullable=False)
     timestamp = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     is_read = db.Column(db.Boolean, default=False)
-
+    priority=db.Column(db.String(20),default="Low")
     message_type = db.Column(db.String(20), default='user')  
 
 class Events(db.Model):
@@ -162,3 +163,28 @@ class RelationshipInvitation(db.Model):
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     from_user = db.relationship('User', foreign_keys=[from_user_id], backref='sent_relationship_invitations')
     to_user = db.relationship('User', foreign_keys=[to_user_id], backref='received_relationship_invitations')
+
+class VoiceAssistantChat(db.Model):
+    """
+    Stores each user-to-voice-assistant conversation exchange.
+    """
+    __tablename__ = 'voice_assistant_chat'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    user_message = db.Column(db.Text, nullable=False)      # What the user said (transcript)
+    ai_response = db.Column(db.Text, nullable=True)        # What the AI replied
+    audio_filename = db.Column(db.String(255), nullable=True)  # Original audio file name, if you want to keep reference
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    user = db.relationship('User', backref=db.backref('voice_assistant_chats', lazy=True))
+
+    def as_dict(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "user_message": self.user_message,
+            "ai_response": self.ai_response,
+            "audio_filename": self.audio_filename,
+            "created_at": self.created_at.isoformat(),
+        }

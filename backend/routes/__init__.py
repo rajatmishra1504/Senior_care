@@ -10,7 +10,6 @@ from flask_jwt_extended import (
 )
 from backend.routes.auth import auth_bp
 from backend.routes.auth import main_bp
-from backend.routes.delete_api import reminder_bp
 from backend.routes.aI_voice_assistant import voiceassistant
 from backend.routes.events import events
 from backend.routes.api import api
@@ -19,7 +18,6 @@ from backend.routes.relationship import relationship
 def register_all_blueprints(app):
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(voiceassistant)
-    app.register_blueprint(reminder_bp)
     app.register_blueprint(main_bp)
     app.register_blueprint(events)
     app.register_blueprint(api)

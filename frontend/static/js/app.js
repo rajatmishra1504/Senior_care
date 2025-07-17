@@ -1,4 +1,4 @@
-// Vue 2 Initialization (C// Fetch current user ID and join their personal roomDN-based)
+// Vue 2 Initialization (CDN-based)
 
 const socket = io("http://localhost:5000/alerts", {
   withCredentials: true,
@@ -19,12 +19,27 @@ fetch("/api/user/me", {
   })
   .catch((err) => console.error("Error getting user info:", err));
 
-// Listen for emergency alerts from backend
+// For emergency alerts
 socket.on("emergency_alert", (data) => {
   const confirmed = confirm(`Emergency from ${data.senior_name} ! Join the call?`);
   if (confirmed && data.jitsi_url) {
     window.open(data.jitsi_url, "_blank");
   }
+});
+
+// For reminders
+socket.on("reminder_notification", (data) => {
+  let msg;
+  if (data.type === "reminder_due") {
+    msg = `It's time for: ${data.title}${data.message ? (" - " + data.message) : ""}`;
+  } else if (data.type === "reminder_missed") {
+    msg = `Missed Reminder: ${data.title}${data.message ? (" - " + data.message) : ""}`;
+  } else {
+    msg = data.message;
+  }
+
+
+  alert(msg);
 });
 
 new Vue({
