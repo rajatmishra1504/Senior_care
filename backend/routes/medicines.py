@@ -1,0 +1,64 @@
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from backend.models import db, User, MedicineManager
+
+medicine_bp = Blueprint("medicines", __name__, url_prefix="/medicines")
+
+def is_caregiver(user):
+    return getattr(user.role, "name", "").lower() == "caregiver"
+
+def is_senior(user):
+    return getattr(user.role, "name", "").lower() == "senior"
+
+@medicine_bp.route("/add", methods=["POST"])
+@jwt_required()
+def add_medicine():
+    user_id = get_jwt_identity()
+    caregiver = User.query.get(user_id)
+    data = request.json
+    senior_id = data.get("senior_id")
+    name = data.get("name")
+    description = data.get("description", "")
+    no_of_days = data.get("no_of_days")
+    purpose = data.get("purpose", "")
+    image = data.get("image")
+
+    if not is_caregiver(caregiver):
+        return jsonify({"error": "Only caregivers can add medicines."}), 403
+
+    senior = User.query.get(senior_id)
+    if not (senior and is_senior(senior)):
+        return jsonify({"error": "Senior not found."}), 404
+
+
+    related_caregivers = senior.get_caregivers()
+    if not any(rel.id == caregiver.id for rel in related_caregivers):
+        return jsonify({"error": "You are not a caregiver for this senior."}), 403
+
+    medicine = MedicineManager(
+        senior_id=senior_id,
+        caregiver_id=user_id,
+        name=name,
+        description=description,
+        no_of_days=no_of_days,
+        purpose=purpose,
+        image=image
+    )
+    db.session.add(medicine)
+    db.session.commit()
+    return jsonify({"message": "Medicine added.", "medicine_id": medicine.id}), 201
+
+@medicine_bp.route("/remove/<int:medicine_id>", methods=["DELETE"])
+@jwt_required()
+def remove_medicine(medicine_id):
+    user_id = get_jwt_identity()
+    medicine = MedicineManager.query.get(medicine_id)
+    if not medicine:
+        return jsonify({"error": "Medicine not found."}), 404
+
+    if medicine.senior_id != user_id and medicine.caregiver_id != user_id:
+        return jsonify({"error": "Not authorized to remove this medicine."}), 403
+
+    db.session.delete(medicine)
+    db.session.commit()
+    return jsonify({"message": "Medicine removed."}), 200

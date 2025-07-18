@@ -2,11 +2,11 @@ from flask import request, jsonify, Blueprint
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User, RelationshipInvitation, senior_association
 
-relationship = Blueprint("relationship", __name__, url_prefix="/relationship")
+relationship_bp = Blueprint("relationship", __name__, url_prefix="/relationship")
 
 VALID_RELATION_TYPES = {"caregiver", "family"}
 
-@relationship.route("/invite", methods=["POST"])
+@relationship_bp.route("/invite", methods=["POST"])
 @jwt_required()
 def send_relationship_invite():
     data = request.get_json()
@@ -44,7 +44,7 @@ def send_relationship_invite():
     return jsonify({"message": "Invitation sent successfully"}), 201
 
 
-@relationship.route("/invitations", methods=["GET"])
+@relationship_bp.route("/invitations", methods=["GET"])
 @jwt_required()
 def get_my_invitations():
 
@@ -69,7 +69,7 @@ def get_my_invitations():
     return jsonify(response), 200
 
 
-@relationship.route("/respond/<int:invite_id>", methods=["POST"])
+@relationship_bp.route("/respond/<int:invite_id>", methods=["POST"])
 @jwt_required()
 def respond_to_invite(invite_id):
 

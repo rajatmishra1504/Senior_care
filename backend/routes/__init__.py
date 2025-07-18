@@ -13,7 +13,9 @@ from backend.routes.auth import main_bp
 from backend.routes.aI_voice_assistant import voiceassistant
 from backend.routes.events import events
 from backend.routes.api import api
-from backend.routes.relationship import relationship
+from backend.routes.emergency import emergency_bp
+from backend.routes.medicines import medicine_bp
+from backend.routes.relationship import relationship_bp
 
 def register_all_blueprints(app):
     app.register_blueprint(auth_bp, url_prefix="/auth")
@@ -21,4 +23,6 @@ def register_all_blueprints(app):
     app.register_blueprint(main_bp)
     app.register_blueprint(events)
     app.register_blueprint(api)
-    app.register_blueprint(relationship)
+    app.register_blueprint(relationship_bp)
+    app.register_blueprint(medicine_bp)
+    app.register_blueprint(emergency_bp)
