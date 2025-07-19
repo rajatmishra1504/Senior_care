@@ -10,12 +10,15 @@ from flask_jwt_extended import (
 )
 from backend.routes.auth import auth_bp
 from backend.routes.auth import main_bp
-from backend.routes.AI_Voice_Assistant import voiceassistant
+from backend.routes.ai_voice_assistant import voiceassistant
 from backend.routes.events import events
 from backend.routes.api import api
 from backend.routes.emergency import emergency_bp
 from backend.routes.medicines import medicine_bp
 from backend.routes.relationship import relationship_bp
+from backend.routes.reminders import reminders
+from backend.routes.settings import settings_bp
+from backend.routes.appointments import appointments
 
 def register_all_blueprints(app):
     app.register_blueprint(auth_bp, url_prefix="/auth")
@@ -26,3 +29,8 @@ def register_all_blueprints(app):
     app.register_blueprint(relationship_bp)
     app.register_blueprint(medicine_bp)
     app.register_blueprint(emergency_bp)
+    app.register_blueprint(appointments)
+    app.register_blueprint(reminders)
+    app.register_blueprint(settings_bp)
+
+
