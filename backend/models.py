@@ -188,3 +188,14 @@ class VoiceAssistantChat(db.Model):
             "audio_filename": self.audio_filename,
             "created_at": self.created_at.isoformat(),
         }
+class UserSettings(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), unique=True, nullable=False)
+
+    font_size = db.Column(db.String(20), default="medium")            
+    color_scheme = db.Column(db.String(20), default="light")          
+    brightness = db.Column(db.Integer, default=100)                   
+    font_family = db.Column(db.String(50), default="Arial")           
+    button_size = db.Column(db.String(10), default="normal")          
+
+    user = db.relationship('User', backref=db.backref('settings', uselist=False))
