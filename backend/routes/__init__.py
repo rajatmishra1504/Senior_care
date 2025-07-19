@@ -10,7 +10,7 @@ from flask_jwt_extended import (
 )
 from backend.routes.auth import auth_bp
 from backend.routes.auth import main_bp
-from backend.routes.ai_voice_assistant import voiceassistant
+from backend.routes.AI_Voice_Assistant import voiceassistant
 from backend.routes.events import events
 from backend.routes.api import api
 from backend.routes.emergency import emergency_bp
