@@ -6,7 +6,7 @@ from backend.socket_io import socketio
 from backend.models import db,User,Message
 from datetime import datetime, timezone
 
-emergency_bp = Blueprint("emergency", __name__)
+emergency_bp = Blueprint("emergency", __name__,url_prefix="/emergency")
 
 @emergency_bp.route("/", methods=["POST"])
 @jwt_required()
