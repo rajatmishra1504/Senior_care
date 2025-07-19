@@ -191,3 +191,26 @@ def cancel_event(event_id):
         db.session.delete(r)
     db.session.commit()
     return jsonify({"message": "Associated reminders deleted."})
+
+@events.route("/", methods=["GET"])
+@jwt_required()
+def get_events():
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"error": "User not found"}), 404
+
+    now = datetime.utcnow()
+    events = Events.query.filter(Events.timestamp > now).all()
+    events_data = [
+        {
+            "id": event.id,
+            "title": event.title,
+            "description": event.description,
+            "timestamp": event.timestamp.isoformat(),
+            "location": event.location,
+            "city": event.city,
+            "link": event.link
+        } for event in events
+    ]
+    return jsonify({"events": events_data}), 200
