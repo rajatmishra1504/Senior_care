@@ -3,15 +3,12 @@ from flask_security import Security, SQLAlchemyUserDatastore
 from flask_migrate import Migrate
 from backend.config import Config
 from backend.models import db, User, Role
-from backend.routes import auth_bp
 from backend.routes.auth import init_jwt, main_bp
 from backend.create_initial_data import create_initial_data
 from backend.routes import register_all_blueprints
 from backend.celery import make_celery
 from flask_socketio import SocketIO
-
-socketio = SocketIO(cors_allowed_origins="*")  # Global object here
-
+from backend.socket_io import socketio
 def create_app():
     app = Flask(
         __name__,

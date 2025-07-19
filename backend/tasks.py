@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from backend.celery import celery
 from backend.models import Reminder, Message, User, db
 from backend.utils import should_trigger
-from backend import socketio
+from backend.socket_io import socketio
 
 def send_due_notification(reminder, now):
     senior = reminder.senior

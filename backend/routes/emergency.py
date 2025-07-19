@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify
 from flask_socketio import join_room
 from flask_jwt_extended import jwt_required, get_jwt_identity
 import time
-from backend import socketio
+from backend.socket_io import socketio
 from backend.models import db,User,Message
 from datetime import datetime, timezone
 
