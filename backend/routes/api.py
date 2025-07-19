@@ -3,6 +3,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
 from backend.models import Appointments, Reminder, User, Message, db, senior_association
 from sqlalchemy import and_
+from flask_security.utils import verify_password, hash_password
 
 api = Blueprint("api", __name__, url_prefix="/api")
 
@@ -178,3 +179,31 @@ def caregiver_dashboard():
             "emergency": emergency_alerts
         }
     }), 200
+
+@api.route("/user/update", methods=["POST"])
+@jwt_required()
+def update_user():
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"error": "User not found"}), 404
+
+    data = request.json
+    username = data.get("username")
+    email = data.get("email")
+    old_password = data.get("old_password")
+    new_password = data.get("new_password")
+
+    if username:
+        user.username = username
+    if email:
+        user.email = email
+    if old_password and new_password:
+        # Assuming password hashing is handled by Flask-Security or similar
+        if user.verify_password(old_password):  # Add password verification logic
+            user.password = hash_password(new_password)  # Replace with actual hashing
+        else:
+            return jsonify({"error": "Incorrect old password"}), 403
+
+    db.session.commit()
+    return jsonify({"message": "Profile updated successfully"}), 200

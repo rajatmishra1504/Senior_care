@@ -16,6 +16,8 @@ const ScheduleReminder = { template: "<schedule-reminder :senior-id='$route.para
 const ExplorePage = { template: "<explore-page></explore-page>" };
 const TutorialPage = { template: "<tutorial-page></tutorial-page>" };
 const SettingsPage = { template: "<settings-page></settings-page>" };
+const MessagesPage = { template: "<messages-page></messages-page>" };
+const EventsPage = { template: "<events-page></events-page>" };
 
 // Know More Component (Fixed Full Width)
 const KnowMore = {
@@ -63,6 +65,7 @@ const routes = [
   { path: "/caregiver/call-scheduler/:id", component: CallScheduler, meta: { requiresAuth: true } },
   { path: "/caregiver/emergency-management/:id", component: EmergencyManagement, meta: { requiresAuth: true } },
   { path: "/caregiver/schedule-reminder/:id", component: ScheduleReminder, meta: { requiresAuth: true } },
+  
 ];
 
 const router = new VueRouter({

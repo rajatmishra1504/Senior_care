@@ -1,5 +1,5 @@
-import eventlet
-eventlet.monkey_patch()
+# import eventlet
+# eventlet.monkey_patch()
 from backend import create_app,socketio
 from flask import send_from_directory
 app = create_app()

@@ -62,3 +62,30 @@ def remove_medicine(medicine_id):
     db.session.delete(medicine)
     db.session.commit()
     return jsonify({"message": "Medicine removed."}), 200
+
+@medicine_bp.route("/", methods=["GET"])
+@jwt_required()
+def get_medicines():
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"error": "User not found"}), 404
+
+    if is_senior(user):
+        medicines = MedicineManager.query.filter_by(senior_id=user_id).all()
+    elif is_caregiver(user):
+        medicines = MedicineManager.query.filter_by(caregiver_id=user_id).all()
+    else:
+        return jsonify({"error": "Unauthorized access"}), 403
+
+    medicines_data = [
+        {
+            "id": med.id,
+            "name": med.name,
+            "description": med.description,
+            "no_of_days": med.no_of_days,
+            "purpose": med.purpose,
+            "image": med.image
+        } for med in medicines
+    ]
+    return jsonify({"medicines": medicines_data}), 200
