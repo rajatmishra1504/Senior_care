@@ -25,7 +25,7 @@ def init_jwt(app):
     return jwt
 
 
-auth_bp = Blueprint("auth", __name__)
+auth_bp = Blueprint("auth", __name__,url_prefix="/api/v1/auth")
 main_bp = Blueprint("main", __name__)
 
 

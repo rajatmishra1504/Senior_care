@@ -10,7 +10,7 @@ Vue.component("events-page", {
   },
   methods: {
     fetchEventsAndAppointments() {
-      fetch("/api/appointments", {
+      fetch("/api/v1/appointments/", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -21,7 +21,7 @@ Vue.component("events-page", {
         })
         .catch((err) => console.error("Error fetching appointments:", err));
 
-      fetch("/events/", {
+      fetch("/api/v1/events/", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -33,7 +33,7 @@ Vue.component("events-page", {
         .catch((err) => console.error("Error fetching events:", err));
     },
     acceptEvent(eventId) {
-      fetch(`/events/events/accept/${eventId}`, {
+      fetch(`/api/v1/events/accept/${eventId}`, {
         method: "POST",
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),

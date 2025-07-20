@@ -6,7 +6,7 @@ const socket = io("http://localhost:5000/alerts", {
 });
 
 
-fetch("/api/user/me", {
+fetch("/api/v1/user/me", {
   headers: {
     Authorization: "Bearer " + sessionStorage.getItem("token"),
   },

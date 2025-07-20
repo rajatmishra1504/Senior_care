@@ -4,7 +4,7 @@ from datetime import datetime
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import Events, Reminder, User, db
 
-reminders = Blueprint("reminders", __name__, url_prefix="/reminders")
+reminders = Blueprint("reminders", __name__, url_prefix="/api/v1/reminders")
 from datetime import datetime
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity

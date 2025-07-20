@@ -9,7 +9,7 @@ Vue.component("loginpage-component", {
   methods: {
     login: function () {
       var self = this;
-      fetch("/auth/login", {
+      fetch("/api/v1/auth/login", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -21,7 +21,7 @@ from backend.routes.settings import settings_bp
 from backend.routes.appointments import appointments
 
 def register_all_blueprints(app):
-    app.register_blueprint(auth_bp, url_prefix="/auth")
+    app.register_blueprint(auth_bp)
     app.register_blueprint(voiceassistant)
     app.register_blueprint(main_bp)
     app.register_blueprint(events)

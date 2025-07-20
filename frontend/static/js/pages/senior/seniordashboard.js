@@ -41,7 +41,7 @@ Vue.component("senior-dashboard", {
   },
   methods: {
     fetchUserProfile() {
-      fetch("/api/user/me", {
+      fetch("/api/v1/user/me", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -65,7 +65,7 @@ Vue.component("senior-dashboard", {
         updateData.old_password = this.passwordFields.old_password;
         updateData.new_password = this.passwordFields.new_password;
       }
-      fetch("/api/user/update", {
+      fetch("/api/v1/user/update", {
         // Assuming an endpoint for updating user profile
         method: "POST",
         headers: {
@@ -129,7 +129,7 @@ Vue.component("senior-dashboard", {
       formData.append("audio", audioBlob, "recording.wav");
       formData.append("lang", this.selectedLanguage);
 
-      fetch("/voice_assistant/", {
+      fetch("/api/v1/voice_assistant/", {
         method: "POST",
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
@@ -152,7 +152,7 @@ Vue.component("senior-dashboard", {
     },
     pollVoiceResponse(chatId) {
       const interval = setInterval(() => {
-        fetch(`/voice_assistant/response/${chatId}`, {
+        fetch(`/api/v1/voice_assistant/response/${chatId}`, {
           headers: {
             Authorization: "Bearer " + sessionStorage.getItem("token"),
           },
@@ -183,7 +183,7 @@ Vue.component("senior-dashboard", {
       window.speechSynthesis.speak(utterance);
     },
     fetchVoiceChats() {
-      fetch("/voice_assistant/history", {
+      fetch("/api/v1/voice_assistant/history", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -199,7 +199,7 @@ Vue.component("senior-dashboard", {
         .catch((err) =>(console.error("Error fetching voice chat history:", err)));
     },
     fetchMedications() {
-      fetch("/medicines/", {
+      fetch("/api/v1/medicines/", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -211,7 +211,7 @@ Vue.component("senior-dashboard", {
         .catch((err) => console.error("Error fetching medications:", err));
     },
     fetchReminders() {
-      fetch("/api/reminders", {
+      fetch("/api/v1/reminders/", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -223,7 +223,7 @@ Vue.component("senior-dashboard", {
         .catch((err) => console.error("Error fetching reminders:", err));
     },
     fetchMessages() {
-      fetch("/api/messages/system", {
+      fetch("/api/v1/user/messages/system", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -235,7 +235,7 @@ Vue.component("senior-dashboard", {
         .catch((err) => console.error("Error fetching messages:", err));
     },
     fetchEventsAndAppointments() {
-      fetch("/api/appointments", {
+      fetch("/api/v1/appointments/", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -247,7 +247,7 @@ Vue.component("senior-dashboard", {
         .catch((err) => console.error("Error fetching appointments:", err));
 
       // Assuming a similar endpoint for events
-      fetch("/events/", {
+      fetch("/api/v1/events/", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -263,7 +263,7 @@ Vue.component("senior-dashboard", {
       this.$router.push("/senior/call-scheduler");
     },
     triggerEmergency() {
-      fetch("/emergency/", {
+      fetch("/api/v1/emergency/", {
         method: "POST",
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),

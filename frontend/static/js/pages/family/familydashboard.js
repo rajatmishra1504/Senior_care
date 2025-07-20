@@ -24,7 +24,7 @@ Vue.component("family-dashboard", {
   methods: {
     // Method to fetch user profile details
     fetchUserProfile() {
-      fetch("/api/user-profile", {
+      fetch("/api/v1/user/me", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
         .then(response => response.json())
@@ -37,7 +37,7 @@ Vue.component("family-dashboard", {
     },
     // Method to fetch seniors assigned to the family member
     fetchSeniors() {
-      fetch("/api/family/seniors", {
+      fetch("/api/v1/user/family-dashboard", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
         .then(response => response.json())
@@ -69,8 +69,8 @@ Vue.component("family-dashboard", {
         updatedData.new_password = this.passwordFields.new_password;
       }
 
-      fetch("/api/user-profile", {
-        method: "PUT",
+      fetch("/api/v1/user/update", {
+        method: "POST",
         headers: {
           "Authorization": `Bearer ${sessionStorage.getItem("token")}`,
           "Content-Type": "application/json"
@@ -100,7 +100,7 @@ Vue.component("family-dashboard", {
     // Method to fetch alert counts (emergency and message alerts)
     fetchAlertCounts() {
       // Replace with your real API endpoint (backend team job)
-      fetch("/api/family/alerts", {
+      fetch("/api/v1/user/messages/system", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
         .then(response => response.json())

@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User, MedicineManager
 
-medicine_bp = Blueprint("medicines", __name__, url_prefix="/medicines")
+medicine_bp = Blueprint("medicines", __name__, url_prefix="/api/v1/medicines")
 
 def is_caregiver(user):
     return getattr(user.role, "name", "").lower() == "caregiver"

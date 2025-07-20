@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, UserSettings
 
-settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
+settings_bp = Blueprint("settings", __name__, url_prefix="/api/v1/settings")
 
 DEFAULT_SETTINGS = {
     "font_size": "medium",
@@ -30,7 +30,7 @@ def get_settings():
         return jsonify(DEFAULT_SETTINGS)
     return jsonify(as_dict(settings))
 
-@settings_bp.route("/", methods=["POST", "PUT"])
+@settings_bp.route("/", methods=["POST"])
 @jwt_required()
 def update_settings():
     user_id = get_jwt_identity()

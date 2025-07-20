@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 import uuid
 import os
 import assemblyai as aai
@@ -7,8 +7,8 @@ import threading
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, VoiceAssistantChat, User
 
-voiceassistant = Blueprint("VoiceAssistant", __name__, url_prefix="/voice_assistant")
-AUDIO_FOLDER = "static/voice_assistant_files"
+voiceassistant = Blueprint("VoiceAssistant", __name__, url_prefix="/api/v1/voice_assistant")
+AUDIO_FOLDER = "backend/static/voice_assistant_files"
 aai.settings.api_key ="1fe5bd20a1be4a3db417f24463c66be5" #get from env
 OPEN_AI_API_KEY="REMOVED_OPENROUTER_KEY"
 
@@ -20,7 +20,7 @@ client = OpenAI(
 
 languages = ['en', 'hi', 'bn', 'gu', 'kn', 'ml', 'mr', 'pa', 'ta', 'te']
 
-def complete_ai(user_id, chat_id, transcript_text):
+def complete_ai(user_id, chat_id, transcript_text,app):
     try:
         completion = client.chat.completions.create(
             model="sarvamai/sarvam-m:free",
@@ -31,11 +31,11 @@ def complete_ai(user_id, chat_id, transcript_text):
         reply = completion.choices[0].message.content
     except Exception as e:
         reply = f"[ERROR]: {str(e)}"
-
-    chat = VoiceAssistantChat.query.get(chat_id)
-    if chat:
-        chat.ai_response = reply
-        db.session.commit()
+    with app.app_context():
+        chat = VoiceAssistantChat.query.get(chat_id)
+        if chat:
+            chat.ai_response = reply
+            db.session.commit()
 
 @voiceassistant.route("/", methods=["POST"])
 @jwt_required()
@@ -49,7 +49,8 @@ def transcribe():
         transcribe_config.language_code = lang
 
     filename = f"{uuid.uuid4()}.wav"
-    filepath = os.path.join(AUDIO_FOLDER, filename)
+    filepath = AUDIO_FOLDER+"/"+filename
+    print(filepath)
     file.save(filepath)
     try:
         transcript = aai.Transcriber(config=transcribe_config).transcribe(filepath)
@@ -65,8 +66,8 @@ def transcribe():
         db.session.add(chat)
         db.session.commit()
         chat_id = chat.id
-        
-        threading.Thread(target=complete_ai, args=(user_id, chat_id, transcript_text)).start()
+
+        threading.Thread(target=complete_ai, args=(user_id, chat_id, transcript_text, current_app._get_current_object())).start()        
         return jsonify({"transcript": transcript_text, "chat_id": chat_id})
     finally:
         if os.path.exists(filepath):
@@ -137,7 +138,7 @@ def modify_chat(chat_id):
     chat.ai_response = None
     db.session.commit()
 
-    threading.Thread(target=complete_ai, args=(user_id, chat.id, transcript_text)).start()
+    threading.Thread(target=complete_ai, args=(user_id, chat_id, transcript_text, current_app._get_current_object())).start()
 
     return jsonify({
         "transcript": transcript_text,

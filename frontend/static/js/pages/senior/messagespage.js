@@ -11,7 +11,7 @@ Vue.component("messages-page", {
   },
   methods: {
     fetchMessages() {
-      fetch("/api/messages/system", {
+      fetch("/api/v1/user/messages/system", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },
@@ -24,7 +24,7 @@ Vue.component("messages-page", {
     },
     sendMessage() {
       if (!this.otherUserId || !this.newMessage) return;
-      fetch("/api/messages/user", {
+      fetch("/api/v1/messages/user", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

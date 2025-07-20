@@ -18,7 +18,7 @@
   methods: {
     // Method to fetch user profile details
     fetchUserProfile() {
-      fetch("/api/user-profile", {
+      fetch("/api/v1/user/me", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
         .then(response => response.json())
@@ -31,7 +31,7 @@
     },
     // Method to fetch seniors assigned to the caregiver
     fetchSeniors() {
-      fetch("/api/caregiver/seniors", {
+      fetch("/api/v1/caregiver-dashboard", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
         .then(response => response.json())
@@ -65,7 +65,7 @@
         updatedData.new_password = this.passwordFields.new_password;
       }
 
-      fetch("/api/user-profile", {
+      fetch("/api/v1/user/update", {
         method: "PUT",
         headers: {
           "Authorization": `Bearer ${sessionStorage.getItem("token")}`,
@@ -97,7 +97,7 @@
     // Method to fetch alert counts (emergency and message alerts)
     fetchAlertCounts() {
       // Replace with your real API endpoint (backend team job)
-      fetch("/api/caregiver/alerts", {
+      fetch("/api/v1/user/messages/system", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
         .then(response => response.json())

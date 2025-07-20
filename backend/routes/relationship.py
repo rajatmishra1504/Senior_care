@@ -2,7 +2,7 @@ from flask import request, jsonify, Blueprint
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User, RelationshipInvitation, senior_association
 
-relationship_bp = Blueprint("relationship", __name__, url_prefix="/relationship")
+relationship_bp = Blueprint("relationship", __name__, url_prefix="/api/v1/relationship")
 
 VALID_RELATION_TYPES = {"caregiver", "family"}
 

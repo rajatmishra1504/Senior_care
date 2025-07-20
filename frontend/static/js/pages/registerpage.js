@@ -43,7 +43,7 @@ Vue.component("registerpage-component", {
         formData.append("profile_picture", this.profilePicture);
       }
 
-      fetch("/auth/register", {
+      fetch("/api/v1/auth/register", {
         method: "POST",
         body: formData,
       })

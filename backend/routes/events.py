@@ -4,7 +4,7 @@ from datetime import datetime
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import Events, Reminder, User, db
 
-events = Blueprint("events", __name__, url_prefix="/events")
+events = Blueprint("events", __name__, url_prefix="/api/v1/events")
 
 @events.route("/", methods=["GET"])
 @jwt_required()
