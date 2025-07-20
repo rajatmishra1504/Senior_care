@@ -10,7 +10,6 @@ from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import Reminder
 
-reminders = Blueprint("reminders", __name__, url_prefix="/reminders")
 
 @reminders.route("/", methods=["GET"])
 @jwt_required()
@@ -84,7 +83,7 @@ def mark_reminder_inactive(reminder_id):
     db.session.commit()
     return jsonify({"message": "Reminder set to inactive."})
 
-@reminders.route("/reminders/done/<int:reminder_id>", methods=["POST"])
+@reminders.route("/done/<int:reminder_id>", methods=["POST"])
 @jwt_required()
 def mark_reminder_done(reminder_id):
     user_id = get_jwt_identity()

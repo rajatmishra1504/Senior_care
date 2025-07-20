@@ -1,0 +1,857 @@
+openapi: 3.0.3
+info:
+  title: SAATHI API
+  description: |
+    This is the OpenAPI documentation for the SAATHI platform,
+    designed to help seniors, caregivers, and family members manage reminders,
+    communication, appointments, and emergencies securely.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5000
+    description: Local development server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []
+
+x-user_story_endpoint_map:
+  senior_citizen:
+    - story: Emergency assistance button
+      endpoints:
+        - POST /api/v1/emergency
+    - story: Voice command functionality
+      endpoints:
+        - POST /api/v1/voice_assistant
+        - GET /api/v1/voice_assistant/response/{chat_id}
+    - story: Medication reminders with audible alerts
+      endpoints:
+        - POST /api/v1/medicines/add
+        - GET /api/v1/reminders
+    - story: Daily diet and exercise tips via audio
+      endpoints:
+        - POST /api/v1/voice_assistant
+    - story: User-friendly interface with one-click access
+      endpoints:
+        - GET /api/v1/settings
+        - POST /api/v1/settings
+    - story: Simplified navigation with clear icons
+      endpoints:
+        - GET /api/v1/settings
+        - POST /api/v1/settings
+    - story: Gentle reminders for daily activities
+      endpoints:
+        - POST /api/v1/reminders/add
+        - GET /api/v1/reminders
+    - story: Customize appearance (themes, fonts)
+      endpoints:
+        - GET /api/v1/settings
+        - POST /api/v1/settings
+        - POST /api/v1/settings/reset
+    - story: Tailored content to interests
+      endpoints:
+        - GET /api/v1/events
+    - story: Access local events/resources
+      endpoints:
+        - GET /api/v1/events
+    - story: Simple appointment scheduling
+      endpoints:
+        - POST /api/v1/appointments/add
+        - GET /api/v1/appointments
+
+  caregiver:
+    - story: Notification on senior's missed activities
+      endpoints: GET /api/v1/caregiver-dashboard
+    - story: Access to senior's daily activity logs
+      endpoints:
+        - GET /api/v1/reminders
+        - GET /api/v1/appointments
+    - story: Manage medication schedule
+      endpoints:
+        - POST /api/v1/medicines/add
+        - DELETE /api/v1/medicines/remove/{medicine_id}
+        - GET /api/v1/medicines
+    - story: Customize alerts for specific events
+      endpoints:
+        - GET /api/v1/settings
+        - POST /api/v1/settings
+
+  family_member:
+    - story: Updates on senior's health/activity status
+      endpoints:
+        - GET /api/v1/user/family-dashboard
+        - GET /api/v1/events
+        - GET /api/v1/appointments
+    - story: Send reminders or messages to senior
+      endpoints:
+        - POST /api/v1/messages/chat/send
+        - GET /api/v1/messages/chat/{with_user_id}
+    - story: Schedule regular calls through app
+      endpoints:
+        - POST /api/v1/appointments/add
+
+
+
+tags:
+  - name: Authentication
+    description: Endpoints for user registration, login, and token management.
+  - name: User Profile
+    description: Endpoints for viewing and updating user profile information.
+  - name: User Settings
+    description: Endpoints for getting and updating user UI/settings preferences.
+  - name: Relationships
+    description: Manage caregiver, family, and senior relationships.
+  - name: Messaging
+    description: Send and receive messages between users.
+  - name: Appointments
+    description: Schedule and manage appointments.
+  - name: Reminders
+    description: Create and manage user reminders with notification support.
+  - name: Events
+    description: Manage and view shared calendar events.
+  - name: Emergency Alerts
+    description: Real-time emergency alert and video call trigger system.
+  - name: Voice Assistant
+    description: Handle voice-based interactions with AI assistant.
+  - name: Medicine Management
+    description: Add, remove, and list medicines assigned to seniors by caregivers.
+
+paths:
+  # Authentication
+  /api/v1/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Login a user
+      description: Authenticates a user and returns a JWT token and role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: {type: string}
+                password: {type: string}
+              required: [email, password]
+      responses:
+        '200': { description: Login successful }
+        '401': { description: Invalid credentials }
+        '403': { description: Account is flagged }
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Logout a user
+      description: Invalidates the JWT token of a user.
+      responses:
+        '200': { description: Logged out successfully }
+        '400': { description: Invalid token }
+        '500': { description: Logout failed }
+
+  /api/v1/auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a new user
+      description: Creates a new user with a selected role.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                username: {type: string}
+                email: {type: string}
+                password: {type: string}
+                role: {type: string}
+                contact_number: {type: string}
+              required: [username, email, password, role]
+      responses:
+        '201': { description: User registered successfully }
+        '400': { description: User already exists or invalid role }
+
+  # User Profile
+  /api/v1/user/me:
+    get:
+      tags: [User Profile]
+      summary: Get current authenticated user's profile (self)
+      responses:
+        '200': { description: User info }
+
+  /api/v1/user/update:
+    post:
+      tags: [User Profile]
+      summary: Update user profile (name, email, password)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username: {type: string}
+                email: {type: string}
+                old_password: {type: string}
+                new_password: {type: string}
+      responses:
+        '200': { description: User updated successfully }
+        '403': { description: Incorrect old password }
+
+  /api/v1/user/family-dashboard:
+    get:
+      tags:
+        - User Profile
+      summary: Get the dashboard for an authenticated family member
+      description: >
+        Retrieves the authenticated family member's profile, associated seniors, and unread alert counts for messages and emergencies.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Family dashboard with associated seniors and alert summary
+          content:
+            application/json:
+              example:
+                caregiver:
+                  id: 42
+                  username: johndoe
+                  email: johndoe@example.com
+                  profile_pic: /media/profiles/42.jpg
+                seniors:
+                  - id: 34
+                    username: grandma
+                    email: grandma@example.com
+                    profile_pic: /media/profiles/34.jpg
+                  - id: 56
+                    username: grandpa
+                    email: grandpa@example.com
+                    profile_pic: /media/profiles/56.jpg
+                alerts:
+                  message: 2
+                  emergency: 1
+        '403':
+          description: User is not a family member or unauthorized
+          content:
+            application/json:
+              example:
+                error: Unauthorized or not a family member
+        '404':
+          description: User not found
+          content:
+            application/json:
+              example:
+                error: User not found
+
+
+  /api/v1/user/senior-dashboard:
+    get:
+      tags: [User Profile]
+      summary: Get self senior dashboard (private, if user is a senior)
+      responses:
+        '200': { description: Full senior profile (with associations) }
+
+  /api/v1/user/senior-dashboard/{senior_id}:
+    get:
+      tags: [User Profile]
+      summary: Get public senior profile by ID
+      parameters:
+        - name: senior_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200': { description: Public senior profile }
+
+  /api/v1/user/caregiver-dashboard:
+    get:
+      tags: [User Profile]
+      summary: Get self caregiver dashboard (private, if user is a caregiver)
+      responses:
+        '200': { description: Full caregiver profile (with associations) }
+
+  /api/v1/user/caregiver-dashboard/{caregiver_id}:
+    get:
+      tags: [User Profile]
+      summary: Get public caregiver profile by ID
+      parameters:
+        - name: caregiver_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200': { description: Public caregiver profile }
+
+  # User Settings
+  /api/v1/settings:
+    get:
+      tags: [User Settings]
+      summary: Get user settings
+      responses:
+        '200':
+          description: Current user settings
+          content:
+            application/json:
+              example:
+                font_size: medium
+                color_scheme: light
+                brightness: 100
+                font_family: Arial
+                button_size: normal
+    post:
+      tags: [User Settings]
+      summary: Update user settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                font_size: {type: string, example: large}
+                color_scheme: {type: string, example: dark}
+                brightness: {type: integer, example: 90}
+                font_family: {type: string, example: Verdana}
+                button_size: {type: string, example: large}
+      responses:
+        '200':
+          description: Settings updated
+          content:
+            application/json:
+              example:
+                message: Settings updated
+                settings:
+                  font_size: large
+                  color_scheme: dark
+                  brightness: 90
+                  font_family: Verdana
+                  button_size: large
+
+  /api/v1/settings/reset:
+    post:
+      tags: [User Settings]
+      summary: Reset user settings to default
+      responses:
+        '200':
+          description: Settings reset to default
+          content:
+            application/json:
+              example:
+                message: Settings reset to default
+                settings:
+                  font_size: medium
+                  color_scheme: light
+                  brightness: 100
+                  font_family: Arial
+                  button_size: normal
+
+  # Relationships
+  /api/v1/relationship/invite:
+    post:
+      tags: [Relationships]
+      summary: Send a relationship invitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              to_user_id: 123
+              relation_type: "caregiver"
+      responses:
+        '201': { description: Invitation sent successfully }
+        '400': { description: Invalid data or inviting self }
+        '409': { description: An invitation is already pending }
+
+  /api/v1/relationship/invitations:
+    get:
+      tags: [Relationships]
+      summary: Get pending relationship invitations
+      responses:
+        '200': { description: List of pending invitations }
+
+  /api/v1/relationship/respond/{invite_id}:
+    post:
+      tags: [Relationships]
+      summary: Respond to a relationship invitation
+      parameters:
+        - name: invite_id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              action: "accept"
+      responses:
+        '200': { description: Invitation accepted or rejected }
+        '400': { description: Invalid action }
+        '404': { description: Invalid or unauthorized invitation }
+
+  # Appointments
+  /api/v1/appointments:
+    get:
+      tags: [Appointments]
+      summary: Get upcoming appointments
+      responses:
+        '200': { description: List of upcoming appointments }
+        '401': { description: Unauthorized }
+
+  /api/v1/appointments/add:
+    post:
+      tags: [Appointments]
+      summary: Create a new appointment and auto-reminders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              title: Doctor Visit
+              description: Consultation with Dr. Smith
+              timestamp: "2025-08-01T10:00:00"
+              location: virtual
+              participants: [1, 2]
+      responses:
+        '200': { description: Appointment and reminders created }
+        '400': { description: Invalid input }
+        '401': { description: Unauthorized }
+
+  /api/v1/appointments/cancel/{appointment_id}:
+    post:
+      tags: [Appointments]
+      summary: Cancel an appointment and delete associated reminders
+      parameters:
+        - name: appointment_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200': { description: Appointment and reminders deleted }
+        '403': { description: Not authorized }
+        '404': { description: Appointment not found }
+
+  /api/v1/appointments/done/{appointment_id}:
+    post:
+      tags: [Appointments]
+      summary: Mark appointment reminder as done
+      parameters:
+        - name: appointment_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200': { description: Reminder marked as done }
+        '404': { description: Reminder not found }
+
+  # Reminders
+  /api/v1/reminders:
+    get:
+      tags: [Reminders]
+      summary: Get upcoming active reminders for a user
+      responses:
+        '200': { description: List of upcoming reminders }
+  /api/v1/reminders/add:
+    post:
+      tags: [Reminders]
+      summary: Create a reminder for an event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              id: 42
+      responses:
+        '200': { description: Reminder created successfully }
+        '400': { description: Reminder already exists or missing senior ID }
+        '404': { description: Event not found }
+  /api/v1/reminders/inactive/{reminder_id}:
+    post:
+      tags: [Reminders]
+      summary: Mark a reminder as inactive
+      parameters:
+        - name: reminder_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200': { description: Reminder set to inactive }
+        '404': { description: Reminder not found }
+  /api/v1/reminders/reminders/done/{reminder_id}:
+    post:
+      tags: [Reminders]
+      summary: Mark a reminder as done
+      parameters:
+        - name: reminder_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200': { description: Reminder marked as done }
+        '404': { description: Reminder not found }
+  
+  /api/v1/messages/chat/send:
+    post:
+      tags:
+        - Messaging
+      summary: Send a message to another user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              receiver_id: 15
+              content: "Hello"
+              priority: "Low"
+              message_type: "user"
+      responses:
+        '201':
+          description: Message sent successfully
+          content:
+            application/json:
+              example:
+                msg: Message sent successfully
+        '400':
+          description: Missing required fields
+          content:
+            application/json:
+              example:
+                msg: Missing required fields
+  
+  /api/v1/messages/chat/{with_user_id}:
+    get:
+      tags:
+        - Messaging
+      summary: Get messages between current user and another user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: with_user_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of messages exchanged
+          content:
+            application/json:
+              example:
+                - id: 1
+                  sender_id: 7
+                  receiver_id: 15
+                  content: "Hello!"
+                  timestamp: "2024-07-20T12:00:00+00:00"
+                  is_read: false
+                  priority: "Low"
+                  message_type: "user"
+                - id: 2
+                  sender_id: 15
+                  receiver_id: 7
+                  content: "Hi!"
+                  timestamp: "2024-07-20T12:01:00+00:00"
+                  is_read: true
+                  priority: "Low"
+                  message_type: "user"
+  
+  /api/v1/messages/chat/read/{message_id}:
+    post:
+      tags:
+        - Messaging
+      summary: Mark a message as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: message_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Message marked as read
+          content:
+            application/json:
+              example:
+                msg: Message marked as read
+        '404':
+          description: Message not found or unauthorized
+          content:
+            application/json:
+              example:
+                msg: Message not found or unauthorized
+  
+  /api/v1/messages/conversations:
+    get:
+      tags:
+        - Messaging
+      summary: Get all conversations for the current user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of conversations with last message and unread count
+          content:
+            application/json:
+              example:
+                - other_user_id: 15
+                  other_username: "caregiverA"
+                  last_message:
+                    id: 21
+                    content: "Check on grandma today?"
+                    timestamp: "2024-07-20T12:23:45+00:00"
+                    sender_id: 7
+                    receiver_id: 15
+                    is_read: false
+                  unread_count: 1
+                - other_user_id: 22
+                  other_username: "familyB"
+                  last_message:
+                    id: 19
+                    content: "All good here."
+                    timestamp: "2024-07-19T19:12:33+00:00"
+                    sender_id: 22
+                    receiver_id: 7
+                    is_read: true
+                  unread_count: 0
+        '404':
+          description: User not found
+          content:
+            application/json:
+              example:
+                msg: User not found
+
+  # Events
+  /api/v1/events:
+    get:
+      tags: [Events]
+      summary: Get upcoming events
+      responses:
+        '200': { description: List of upcoming events }
+        '404': { description: User not found }
+  /api/v1/events/accepted:
+    get:
+      tags: [Events]
+      summary: Get accepted events for a user
+      responses:
+        '200': { description: List of accepted events }
+        '404': { description: User not found }
+  /api/v1/events/add:
+    post:
+      tags: [Events]
+      summary: Create a new event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, timestamp]
+              properties:
+                title: {type: string}
+                description: {type: string}
+                timestamp: {type: string, format: date-time}
+                location: {type: string}
+      responses:
+        '200': { description: Event created }
+  /api/v1/events/accept/{event_id}:
+    post:
+      tags: [Events]
+      summary: Accept an event and create a reminder
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '201': { description: Event accepted and reminder created }
+        '200': { description: Already accepted }
+        '404': { description: Event not found }
+  /api/v1/events/cancel/{event_id}:
+    post:
+      tags: [Events]
+      summary: Cancel an event and delete related reminders
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200': { description: Reminders deleted }
+        '404': { description: Event not found }
+  /api/v1/events/done/{event_id}:
+    post:
+      tags: [Events]
+      summary: Mark an event reminder as done
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200': { description: Reminder marked as done }
+        '404': { description: Reminder not found }
+
+  # Emergency
+  /api/v1/emergency:
+    post:
+      tags: [Emergency Alerts]
+      summary: Trigger emergency call for senior
+      description: Emits an emergency alert via Socket.IO to all related users and returns a Jitsi room URL.
+      responses:
+        '200':
+          description: Emergency alert sent with Jitsi room info
+          content:
+            application/json:
+              example:
+                room: "senior-1-emergency-1721391940"
+                jitsi_url: "https://meet.jit.si/senior-1-emergency-1721391940"
+        '401': { description: Unauthorized }
+
+  # Voice Assistant
+  /api/v1/voice_assistant:
+    post:
+      tags: [Voice Assistant]
+      summary: Transcribe audio and initiate AI response
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                audio: {type: string, format: binary}
+                lang: {type: string, example: "en"}
+      responses:
+        '200': { description: Transcription successful }
+        '400': { description: Error in transcription }
+
+  /api/v1/voice_assistant/response/{chat_id}:
+    get:
+      tags: [Voice Assistant]
+      summary: Get AI response for a transcribed message
+      parameters:
+        - name: chat_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200': { description: Returns AI response }
+        '202': { description: Processing }
+        '404': { description: Chat not found }
+
+  /api/v1/voice_assistant/history:
+    get:
+      tags: [Voice Assistant]
+      summary: Get chat history for a user
+      responses:
+        '200': { description: List of past chats }
+
+  /api/v1/voice_assistant/modify/{chat_id}:
+    post:
+      tags: [Voice Assistant]
+      summary: Modify an existing voice assistant chat
+      parameters:
+        - name: chat_id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                audio: {type: string, format: binary}
+                text: {type: string}
+                lang: {type: string}
+      responses:
+        '200': { description: Chat modified successfully }
+        '400': { description: Invalid or no input }
+        '404': { description: Invalid chat }
+
+  # Medicine Management
+  /api/v1/medicines/add:
+    post:
+      tags: [Medicine Management]
+      summary: Add a new medicine for a senior
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                senior_id: {type: integer, example: 2}
+                name: {type: string, example: "Paracetamol"}
+                description: {type: string, example: "For fever and pain relief"}
+                no_of_days: {type: integer, example: 5}
+                purpose: {type: string, example: "Fever"}
+                image: {type: string, format: uri, example: "https://example.com/paracetamol.jpg"}
+      responses:
+        '201':
+          description: Medicine added successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: {type: string, example: "Medicine added."}
+                  medicine_id: {type: integer, example: 1}
+        '403': { description: Forbidden – Only caregivers can add medicines }
+        '404': { description: Senior not found }
+
+  /api/v1/medicines/remove/{medicine_id}:
+    delete:
+      tags: [Medicine Management]
+      summary: Remove a medicine
+      parameters:
+        - name: medicine_id
+          in: path
+          required: true
+          schema: {type: integer, example: 1}
+      responses:
+        '200':
+          description: Medicine removed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: {type: string, example: "Medicine removed."}
+        '403': { description: Forbidden – Not authorized to remove this medicine }
+        '404': { description: Medicine not found }
+
+  /api/v1/medicines:
+    get:
+      tags: [Medicine Management]
+      summary: Get all medicines for senior or caregiver
+      responses:
+        '200':
+          description: List of medicines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  medicines:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: integer, example: 1}
+                        name: {type: string, example: "Paracetamol"}
+                        description: {type: string, example: "For fever and pain relief"}
+                        no_of_days: {type: integer, example: 5}
+                        purpose: {type: string, example: "Fever"}
+                        image: {type: string, format: uri, example: "https://example.com/paracetamol.jpg"}
+        '403': { description: Unauthorized access }
+        '404': { description: User not found }
