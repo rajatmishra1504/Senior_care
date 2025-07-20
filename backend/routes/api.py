@@ -10,6 +10,7 @@ api = Blueprint("api", __name__, url_prefix="/api/v1/user")
 @api.route("/me", methods=["GET"])
 @jwt_required()
 def get_current_user():
+    '''Function to get current user'''
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
     return jsonify({"id": user.id,"username": user.username,"email": user.email,"profile_pic":user.profile_pic})
@@ -67,40 +68,42 @@ def get_current_user():
 #     return jsonify({"reminders": reminder_data})
 
 
-@api.route("/messages/user", methods=["GET"])
-@jwt_required()
-def get_user_messages():
-    user_id = get_jwt_identity()
-    other_user_id = request.args.get("other_user_id", type=int)
+# @api.route("/messages/user", methods=["GET"])
+# @jwt_required()
+# def get_user_messages():
+#     '''Function to get '''
+#     user_id = get_jwt_identity()
+#     other_user_id = request.args.get("other_user_id", type=int)
 
-    if not other_user_id:
-        return jsonify({"error": "Missing 'other_user_id' query parameter"}), 400
+#     if not other_user_id:
+#         return jsonify({"error": "Missing 'other_user_id' query parameter"}), 400
 
-    messages = Message.query.filter(
-        (
-            ((Message.sender_id == user_id) & (Message.receiver_id == other_user_id)) |
-            ((Message.sender_id == other_user_id) & (Message.receiver_id == user_id))
-        ) &
-        (Message.message_type == "user")
-    ).order_by(Message.timestamp.desc()).all()
+#     messages = Message.query.filter(
+#         (
+#             ((Message.sender_id == user_id) & (Message.receiver_id == other_user_id)) |
+#             ((Message.sender_id == other_user_id) & (Message.receiver_id == user_id))
+#         ) &
+#         (Message.message_type == "user")
+#     ).order_by(Message.timestamp.desc()).all()
 
-    message_data = [
-        {
-            "id": msg.id,
-            "sender_id": msg.sender_id,
-            "receiver_id": msg.receiver_id,
-            "content": msg.content,
-            "timestamp": msg.timestamp.isoformat(),
-            "is_read": msg.is_read
-        }
-        for msg in messages
-    ]
+#     message_data = [
+#         {
+#             "id": msg.id,
+#             "sender_id": msg.sender_id,
+#             "receiver_id": msg.receiver_id,
+#             "content": msg.content,
+#             "timestamp": msg.timestamp.isoformat(),
+#             "is_read": msg.is_read
+#         }
+#         for msg in messages
+#     ]
 
-    return jsonify({"messages": message_data})
+#     return jsonify({"messages": message_data})
 
 @api.route("/messages/system", methods=["GET"])
 @jwt_required()
 def get_system_messages():
+    '''Function to get all alerts'''
     user_id = get_jwt_identity()
     messages = Message.query.filter(
         (Message.receiver_id == user_id) &
@@ -124,9 +127,11 @@ def get_system_messages():
 @api.route("/senior-dashboard/<int:senior_id>", methods=["GET"])
 @jwt_required()
 def get_senior_dashboard(senior_id):
+    '''Function to display user's dashboard'''
     current_user_id = get_jwt_identity()
 
     if senior_id is None or senior_id == current_user_id:
+        #User dashboard for current logged in user
         user = User.query.get(current_user_id)
         if not user or user.role.name != "senior":
             return jsonify({"error": "Unauthorized or not a senior"}), 403
@@ -165,6 +170,7 @@ def get_senior_dashboard(senior_id):
         return jsonify({"error": "Senior not found"}), 404
 
     public_profile = {
+        #public profiile for other people to view
         "id": senior.id,
         "username": senior.username,
         "profile_pic": senior.profile_pic,
@@ -178,9 +184,11 @@ def get_senior_dashboard(senior_id):
 @api.route("/caregiver-dashboard/<int:caregiver_id>", methods=["GET"])
 @jwt_required()
 def get_caregiver_dashboard(caregiver_id):
+    '''Function to return caregivver's dashboard '''
     current_user_id = get_jwt_identity()
 
     if caregiver_id is None or caregiver_id == current_user_id:
+        #for currently logged in user
         caregiver = User.query.get(current_user_id)
         if not caregiver or caregiver.role.name != "caregiver":
             return jsonify({"error": "Unauthorized or not a caregiver"}), 403
@@ -208,6 +216,7 @@ def get_caregiver_dashboard(caregiver_id):
         return jsonify({"error": "Caregiver not found"}), 404
 
     public_profile = {
+        #for public viewers
         "id": caregiver.id,
         "username": caregiver.username,
         "profile_pic": caregiver.profile_pic,
@@ -219,6 +228,8 @@ def get_caregiver_dashboard(caregiver_id):
 @api.route("/family-dashboard", methods=["GET"])
 @jwt_required()
 def family_dashboard():
+    '''Function to return family dashboard'''
+    #There is no public version of this because there is no use case where dashboard of family members is  needed for a third person
     family_id = get_jwt_identity()
     family_member = User.query.get(family_id)
 
@@ -265,6 +276,7 @@ def family_dashboard():
 @api.route("/update", methods=["POST"])
 @jwt_required()
 def update_user():
+    '''Function to update user's details'''
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
     if not user:
@@ -281,9 +293,8 @@ def update_user():
     if email:
         user.email = email
     if old_password and new_password:
-        # Assuming password hashing is handled by Flask-Security or similar
-        if user.verify_password(old_password):  # Add password verification logic
-            user.password = hash_password(new_password)  # Replace with actual hashing
+        if user.verify_password(old_password): 
+            user.password = hash_password(new_password) 
         else:
             return jsonify({"error": "Incorrect old password"}), 403
 

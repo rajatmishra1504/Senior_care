@@ -5,14 +5,17 @@ from backend.models import db, User, MedicineManager
 medicine_bp = Blueprint("medicines", __name__, url_prefix="/api/v1/medicines")
 
 def is_caregiver(user):
+    '''Function to check if a user is a caregiver'''
     return getattr(user.role, "name", "").lower() == "caregiver"
 
 def is_senior(user):
+    '''Function to check if a user is a senior'''
     return getattr(user.role, "name", "").lower() == "senior"
 
 @medicine_bp.route("/add", methods=["POST"])
 @jwt_required()
 def add_medicine():
+    '''Function to add a new medicine'''
     user_id = get_jwt_identity()
     caregiver = User.query.get(user_id)
     data = request.json
@@ -51,6 +54,7 @@ def add_medicine():
 @medicine_bp.route("/remove/<int:medicine_id>", methods=["DELETE"])
 @jwt_required()
 def remove_medicine(medicine_id):
+    '''Function to remove medicine for a senior'''
     user_id = get_jwt_identity()
     medicine = MedicineManager.query.get(medicine_id)
     if not medicine:
@@ -66,6 +70,7 @@ def remove_medicine(medicine_id):
 @medicine_bp.route("/", methods=["GET"])
 @jwt_required()
 def get_medicines():
+    '''Function to return list of medicines'''
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
     if not user:

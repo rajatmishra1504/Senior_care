@@ -14,6 +14,7 @@ from backend.models import Reminder
 @reminders.route("/", methods=["GET"])
 @jwt_required()
 def get_reminders():
+    '''Function to get all reminders for a user'''
     user_id = get_jwt_identity()
     now = datetime.utcnow()
     reminders_q = Reminder.query.filter(
@@ -40,6 +41,7 @@ def get_reminders():
 @reminders.route("/add", methods=["POST"])
 @jwt_required()
 def add_reminder():
+    '''Function to add a reminder for a user'''
     data = request.json
     event_id = data.get("id")
     event = Events.query.get(event_id)
@@ -75,6 +77,7 @@ def add_reminder():
 @reminders.route("/inactive/<int:reminder_id>", methods=["POST"])
 @jwt_required()
 def mark_reminder_inactive(reminder_id):
+    '''Function to mark a reminder as inactive'''
     user_id = get_jwt_identity()
     reminder = Reminder.query.filter_by(id=reminder_id, senior_id=user_id).first()
     if not reminder:
@@ -86,6 +89,7 @@ def mark_reminder_inactive(reminder_id):
 @reminders.route("/done/<int:reminder_id>", methods=["POST"])
 @jwt_required()
 def mark_reminder_done(reminder_id):
+    '''Function to mark a reminder as done'''
     user_id = get_jwt_identity()
     reminder = Reminder.query.filter_by(id=reminder_id, senior_id=user_id).first()
     if not reminder:

@@ -11,6 +11,7 @@ emergency_bp = Blueprint("emergency", __name__,url_prefix=  "/api/v1/emergency")
 @emergency_bp.route("/", methods=["POST"])
 @jwt_required()
 def emergency_call():
+    '''API endpoint to create a new emergency call'''
     #Creating the emergency call
     user_id = get_jwt_identity()
     senior = User.query.get(user_id)
@@ -29,14 +30,18 @@ def emergency_call():
             },
             room=f"user_{uid}",
             namespace="/alerts"
-        )
-        msg_to_senior = Message(
-        receiver_id=senior.id,
+        )#emit a emergency alert to be received by the frontend
+        msg_to_related_users = Message(
+        receiver_id=uid,
         content=f"Emergency Call from {senior.username}! Join at https://meet.jit.si/{room_name}",
         priority="High",
         timestamp=datetime.now(timezone.utc),
         message_type="system"
     )
+        db.session.add(msg_to_related_users)
+    db.session.commit() 
+
+
     return jsonify({
         "room": room_name,
         "jitsi_url": f"https://meet.jit.si/{room_name}"

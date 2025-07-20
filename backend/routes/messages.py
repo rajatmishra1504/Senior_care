@@ -14,6 +14,7 @@ def get_current_user():
 @chat_bp.route('/chat/send', methods=['POST'])
 @jwt_required()
 def send_message():
+    '''Function to send a message'''
     data = request.json
     receiver_id = data.get('receiver_id')
     content = data.get('content')
@@ -41,6 +42,7 @@ def send_message():
 @chat_bp.route('/chat/<int:with_user_id>', methods=['GET'])
 @jwt_required()
 def get_messages(with_user_id):
+    '''Function to get all messages with another user'''
     current_user = get_current_user()
 
     messages = Message.query.filter(
@@ -66,6 +68,7 @@ def get_messages(with_user_id):
 @chat_bp.route('/chat/read/<int:message_id>', methods=['POST'])
 @jwt_required()
 def mark_as_read(message_id):
+    '''Function to mark a message as read'''
     current_user = get_current_user()
     message = Message.query.get(message_id)
     
@@ -79,6 +82,7 @@ def mark_as_read(message_id):
 @chat_bp.route('/conversations', methods=['GET'])
 @jwt_required()
 def get_conversations():
+    '''Function to get all conversations for a user'''
     current_user = get_current_user()
     if not current_user:
         return jsonify({"msg": "User not found"}), 404

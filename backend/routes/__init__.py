@@ -22,6 +22,7 @@ from backend.routes.appointments import appointments
 from backend.routes.messages import chat_bp
 
 def register_all_blueprints(app):
+    '''Function to register all blueprints'''
     app.register_blueprint(auth_bp)
     app.register_blueprint(voiceassistant)
     app.register_blueprint(main_bp)

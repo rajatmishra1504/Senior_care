@@ -9,6 +9,7 @@ VALID_RELATION_TYPES = {"caregiver", "family"}
 @relationship_bp.route("/invite", methods=["POST"])
 @jwt_required()
 def send_relationship_invite():
+    '''Function to send relationship invite to someone'''
     data = request.get_json()
     to_user_id = data.get("to_user_id")
     relation_type = data.get("relation_type")
@@ -47,7 +48,7 @@ def send_relationship_invite():
 @relationship_bp.route("/invitations", methods=["GET"])
 @jwt_required()
 def get_my_invitations():
-
+    '''Function to return invitations for the logged in user '''
     user_id = get_jwt_identity()
     invites = RelationshipInvitation.query.filter_by(
         to_user_id=user_id, status="pending"
@@ -72,7 +73,7 @@ def get_my_invitations():
 @relationship_bp.route("/respond/<int:invite_id>", methods=["POST"])
 @jwt_required()
 def respond_to_invite(invite_id):
-
+    '''Function to accept or reject invitation'''
     user_id = get_jwt_identity()
     data = request.get_json()
     action = data.get("action")

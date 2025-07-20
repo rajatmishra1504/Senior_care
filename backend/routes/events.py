@@ -9,6 +9,7 @@ events = Blueprint("events", __name__, url_prefix="/api/v1/events")
 @events.route("/", methods=["GET"])
 @jwt_required()
 def get_events():
+    '''Function to get all future events'''
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
     if not user:
@@ -32,6 +33,7 @@ def get_events():
 @events.route("/accepted", methods=["GET"])
 @jwt_required()
 def get_accepted_events():
+    '''Function to get all events accepted by the senior'''
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
     if not user:
@@ -61,6 +63,7 @@ def get_accepted_events():
 @events.route("/add", methods=["POST"])
 @jwt_required()
 def add_event():
+    '''Function to add a new event'''
     data = request.json
     title = data["title"]
     description = data.get("description")
@@ -87,6 +90,7 @@ def add_event():
 @events.route("/accept/<int:event_id>", methods=["POST"])
 @jwt_required()
 def accept_event(event_id):
+    '''Function to accept an event'''
     user_id = get_jwt_identity()
     event = Events.query.get(event_id)
     if not event:
@@ -94,7 +98,7 @@ def accept_event(event_id):
     existing = Reminder.query.filter_by(event_id=event_id, senior_id=user_id).first()
     if existing:
         return jsonify({"message": "You have already accepted this event."}), 200
-
+    #create a reminder
     reminder = Reminder(
         senior_id=user_id,
         title=f"Event: {event.title}",
@@ -112,6 +116,7 @@ def accept_event(event_id):
 @events.route("/cancel/<int:event_id>", methods=["POST"])
 @jwt_required()
 def cancel_event(event_id):
+    '''Function to cancel an accepted event'''
     user_id = get_jwt_identity()
     event = Events.query.get(event_id)
     if not event:
@@ -125,6 +130,7 @@ def cancel_event(event_id):
 @events.route("/done/<int:event_id>", methods=["POST"])
 @jwt_required()
 def mark_event_reminder_done(event_id):
+    '''Function to mark an event done'''
     user_id = get_jwt_identity()
     reminder = Reminder.query.filter_by(event_id=event_id, senior_id=user_id).first()
     if not reminder:

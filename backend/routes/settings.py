@@ -10,9 +10,10 @@ DEFAULT_SETTINGS = {
     "brightness": 100,
     "font_family": "Arial",
     "button_size": "normal"
-}
+}#default settings
 
 def as_dict(settings):
+    #dictionary representation of settings model
     return {
         "font_size": settings.font_size,
         "color_scheme": settings.color_scheme,
@@ -24,6 +25,7 @@ def as_dict(settings):
 @settings_bp.route("/", methods=["GET"])
 @jwt_required()
 def get_settings():
+    '''Function to get current settings for a user'''
     user_id = get_jwt_identity()
     settings = UserSettings.query.filter_by(user_id=user_id).first()
     if not settings:
@@ -33,6 +35,7 @@ def get_settings():
 @settings_bp.route("/", methods=["POST"])
 @jwt_required()
 def update_settings():
+    '''Function to update settings'''
     user_id = get_jwt_identity()
     data = request.json or {}
 
@@ -50,6 +53,7 @@ def update_settings():
 @settings_bp.route("/reset", methods=["POST"])
 @jwt_required()
 def reset_settings():
+    '''Function to reset all setting to their defaults'''
     user_id = get_jwt_identity()
     settings = UserSettings.query.filter_by(user_id=user_id).first()
     if not settings:

@@ -32,11 +32,13 @@ main_bp = Blueprint("main", __name__)
 @main_bp.route("/", defaults={"path": ""})
 @main_bp.route("/<path:path>")
 def catch_all(path):
-    return render_template("index.html")
+    '''Function to render frontend'''
+    return render_template("index.html")#Not an API end point
 
 
 @auth_bp.route("/login", methods=["POST"])
 def login():
+    '''Function to login user'''
     data = request.json
     email = data.get("email")
     password = data.get("password")
@@ -56,6 +58,7 @@ def login():
 @auth_bp.route("/logout", methods=["POST"])
 @jwt_required()
 def logout():
+    '''Function to logour user'''
     try:
         jti = get_jwt().get("jti")  # Extract token identifier safely
         subject = get_jwt().get("sub")  # Extract subject (user ID)
@@ -75,7 +78,7 @@ def logout():
 
 @auth_bp.route("/register", methods=["POST"])
 def register():
-
+    '''Function to add a new user'''
     username = request.form.get("username")
     email = request.form.get("email")
     password = request.form.get("password")
@@ -104,17 +107,18 @@ def register():
     return jsonify({"message": "User registered successfully"}), 201
 
 
-@auth_bp.route("/user-profile", methods=["GET"])
-@jwt_required()
-def user_profile():
-    user_id = get_jwt_identity()
-    user = User.query.get(user_id)
-    if not user:
-        return jsonify({"error": "User not found"}), 404
-    return jsonify(
-        {
-            "username": user.username,
-            "email": user.email,
-            "profile_pic": user.profile_pic,
-        }
-    )
+# @auth_bp.route("/user-profile", methods=["GET"])
+# @jwt_required()
+# def user_profile():
+    
+#     user_id = get_jwt_identity()
+#     user = User.query.get(user_id)
+#     if not user:
+#         return jsonify({"error": "User not found"}), 404
+#     return jsonify(
+#         {
+#             "username": user.username,
+#             "email": user.email,
+#             "profile_pic": user.profile_pic,
+#         }
+#     )
