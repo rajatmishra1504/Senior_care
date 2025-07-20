@@ -19,6 +19,7 @@ from backend.routes.relationship import relationship_bp
 from backend.routes.reminders import reminders
 from backend.routes.settings import settings_bp
 from backend.routes.appointments import appointments
+from backend.routes.messages import chat_bp
 
 def register_all_blueprints(app):
     app.register_blueprint(auth_bp)
@@ -32,5 +33,6 @@ def register_all_blueprints(app):
     app.register_blueprint(appointments)
     app.register_blueprint(reminders)
     app.register_blueprint(settings_bp)
+    app.register_blueprint(chat_bp)
 
 
