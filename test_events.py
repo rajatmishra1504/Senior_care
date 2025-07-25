@@ -144,26 +144,7 @@ def test_add_event(client, senior_token):
 
 
 
-# # If want to clean up the event after creating it
-# # def test_add_event(client, senior_token, test_app):
-# #     future_time = (datetime.utcnow() + timedelta(days=2)).replace(microsecond=0).isoformat()
-# #     data = {
-# #         "title": "Added Event",
-# #         "description": "This is a test virtual event.",
-# #         "timestamp": future_time,
-# #         "location": "virtual"
-# #     }
-# #     res = client.post("/api/v1/events/add", headers=senior_token, json=data)
-# #     assert res.status_code == 200
-# #     event_id = res.json["event_id"]
 
-# #     # Cleanup
-# #     with test_app.app_context():
-# #         from backend.models import Events
-# #         event = Events.query.get(event_id)
-# #         if event:
-# #             db.session.delete(event)
-# #             db.session.commit()
 
 
 
