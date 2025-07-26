@@ -51,7 +51,8 @@ Vue.component("senior-dashboard", {
           if (data.username) {
             this.user.username = data.username;
             this.user.email = data.email;
-            this.user.profile_pic = "/static/senior1.jpeg"; // Fallback for testing
+            // Use profile_pic from API response, fallback to placeholder if not set
+            this.user.profile_pic = data.profile_pic || "/static/profile-placeholder.png";
           }
         })
         .catch((err) => console.error("Error fetching user profile:", err));
@@ -206,7 +207,7 @@ Vue.component("senior-dashboard", {
       })
         .then((res) => res.json())
         .then((data) => {
-          this.medications = data.medications || [];
+          this.medications = data.medicines || [];
         })
         .catch((err) => console.error("Error fetching medications:", err));
     },
@@ -308,7 +309,16 @@ Vue.component("senior-dashboard", {
     <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); padding: 40px 0;">
       <div class="container text-center" style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.15); padding: 30px;">
         <div class="bg-light p-4 rounded shadow-sm border">
-          <h3 class="font-weight-bold text-dark mb-3">Welcome, {{ user.username }}</h3>
+          <div class="d-flex">
+            <!-- Profile Image on the Left -->
+            <div class="me-4">
+              <img :src="user.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle border border-3 border-white shadow" width="100" height="100" alt="Profile">
+            </div>
+            <!-- Welcome Message and Buttons Centered -->
+            <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center text-center">
+              <h3 class="font-weight-bold text-dark mb-3">Welcome, {{ user.username }}</h3>
+            </div>
+          </div>
           <div class="d-flex justify-content-center align-items-center mb-3">
             <button class="btn btn-sm"
                     style="background: linear-gradient(45deg, #6c757d, #495057); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
