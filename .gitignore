@@ -1,5 +1,6 @@
 # Python virtual environment
 venv/
+venvee/
 env/
 .venv/
 .env/
@@ -19,31 +20,19 @@ backend/__pycache__/
 *.sqlite3
 instance/
 
-# IDE
+# Flask instance and config files
+instance/
+*.cfg
+*.env
+
+# IDEs/editors
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
-
-# OS
-backend/__pycache__
-instance/
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Virtual environment
-venv/
-ENV/
-env/
-.venv/
-
-# Flask instance and config files
-instance/
-*.cfg
-*.env
+*.sublime-project
+*.sublime-workspace
 
 # OS-specific
 .DS_Store
@@ -62,11 +51,6 @@ build/
 
 # Flask
 .flaskenv
-# IDEs/editors
-.vscode/
-.idea/
-*.sublime-project
-*.sublime-workspace
 
 # Testing
 htmlcov/
@@ -77,11 +61,6 @@ coverage.xml
 *.py,cover
 .cache
 .pytest_cache/
-
-
-
-# Compiled shared libraries
-*.so
 
 # Jupyter Notebooks
 *.ipynb_checkpoints
