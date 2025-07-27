@@ -8,6 +8,8 @@ app = create_app()
 def serve_static(filename):
     return send_from_directory("frontend/static", filename)
 
+
+# Serve index.html for all unknown routes except static/js/css
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 def serve_vue(path):
