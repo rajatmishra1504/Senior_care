@@ -342,5 +342,37 @@ def update_user():
         else:
             return jsonify({"error": "Incorrect old password"}), 403
 
+
     db.session.commit()
     return jsonify({"message": "Profile updated successfully"}), 200
+
+# Added endpoint to return real senior data for frontend
+@api.route("/seniors/<int:senior_id>", methods=["GET"])
+@jwt_required()
+def get_senior_profile(senior_id):
+    senior = User.query.get(senior_id)
+    if not senior:
+        return jsonify({"error": "Senior not found"}), 404
+
+    # Compose daily_summary if you have such data, else use defaults
+    daily_summary = {
+        "medications": "Not tracked",
+        "meals": "Not tracked",
+        "water": "Not tracked",
+        "steps": "Not tracked",
+        "appointments": "None today"
+    }
+
+    # If you have real summary data, fill it here
+    # Example: if hasattr(senior, 'daily_summary') and senior.daily_summary:
+    #     daily_summary.update(senior.daily_summary)
+
+    return jsonify({
+        "id": senior.id,
+        "name": senior.username,
+        "email": senior.email,
+        "profile_pic": senior.profile_pic,
+        "health": "Good",  # Replace with real health info if available
+        "daily_summary": daily_summary
+    }), 200
+

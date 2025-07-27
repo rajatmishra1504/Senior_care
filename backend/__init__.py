@@ -16,7 +16,7 @@ def create_app():
         template_folder="../frontend/templates",
     )
     app.config.from_object(Config)
-    make_celery(app)  
+    make_celery(app)
 
     db.init_app(app)
     migrate = Migrate(app, db)
@@ -25,9 +25,11 @@ def create_app():
     init_jwt(app)
     socketio.init_app(app, cors_allowed_origins="*")
 
-    
-    register_all_blueprints(app)
+    # Enable CORS for API endpoints
+    from backend.cors import enable_cors
+    enable_cors(app)
 
+    register_all_blueprints(app)
 
     with app.app_context():
         db.create_all()

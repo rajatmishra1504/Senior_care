@@ -36,56 +36,59 @@ Vue.component("medicine-manager", {
     loadSeniorData() {
       const id = this.$route.params.id || this.seniorId;
       console.log('Loading senior data for Medicine Manager, ID:', id);
-      
-      // Try to get from localStorage first
-      try {
-        const storedSeniors = JSON.parse(localStorage.getItem('seniors') || '[]');
-        this.senior = storedSeniors.find(s => s.id == id);
-        
-        // If not found, create demo data based on ID
-        if (!this.senior) {
+      const token = localStorage.getItem('access_token');
+      fetch(`/api/v1/seniors/${id}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+        .then(async response => {
+          if (!response.ok) throw new Error('Backend senior fetch failed');
+          const data = await response.json();
+          this.senior = {
+            id: data.id,
+            name: data.name,
+            profile_pic: data.profile_pic || '/static/profile-placeholder.png',
+            email: data.email
+          };
+          console.log('Senior data loaded from backend:', this.senior);
+        })
+        .catch((error) => {
+          console.error('Error loading senior data from backend:', error);
           this.senior = {
             id: id,
-            name: id == "1" ? "Michael" : id == "2" ? "Sarah" : "John",
-            profile_pic: id == "1" ? "/static/senior1.jpeg" : id == "2" ? "/static/senior2.jpeg" : "/static/profile-placeholder.png"
+            name: 'Unknown Senior',
+            profile_pic: '/static/profile-placeholder.png'
           };
-        }
-        
-        console.log('Senior data loaded for Medicine Manager:', this.senior);
-      } catch (error) {
-        console.error('Error loading senior data for Medicine Manager:', error);
-        // Fallback to demo data
-        this.senior = {
-          id: id,
-          name: `Senior ${id}`,
-          profile_pic: "/static/profile-placeholder.png"
-        };
-      }
+        });
     },
 
-    // Load existing medicine schedule
-    loadMedicineSchedule() {
-      // Demo medicine schedule data
-      this.medicineSchedule = [
-        {
-          id: 1,
-          medName: "Pan 40",
-          dosageDescription: "Once a day before breakfast",
-          numberOfDays: "7",
-          medPurpose: "Reduce Gas",
-          medicineImage: "/static/PAN40.jpeg",
-          status: "active"
-        },
-        {
-          id: 2,
-          medName: "Naxdom",
-          dosageDescription: "Take one tablet on severe migraine pain",
-          numberOfDays: "NA",
-          medPurpose: "Pain Relief",
-          medicineImage: "/static/medicine-placeholder.png",
-          status: "active"
-        }
-      ];
+    // Load existing medicine schedule from backend
+    async loadMedicineSchedule() {
+      try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch('/api/v1/medicines/', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        if (!response.ok) throw new Error('Failed to fetch medicines');
+        const data = await response.json();
+        // Map backend fields to frontend fields
+        this.medicineSchedule = (data.medicines || []).map(med => ({
+          id: med.id,
+          medName: med.name,
+          dosageDescription: med.description,
+          numberOfDays: med.no_of_days,
+          medPurpose: med.purpose,
+          medicineImage: med.image || '/static/medicine-placeholder.png',
+          status: 'active',
+          caregiver: med.caregiver
+        }));
+      } catch (err) {
+        console.error('Error loading medicines:', err);
+        this.medicineSchedule = [];
+      }
     },
 
     // Toggle add medicine form
@@ -148,33 +151,54 @@ Vue.component("medicine-manager", {
     },
 
     // Add new medicine to schedule
-    addMedicine() {
+    async addMedicine() {
       if (!this.validateForm()) {
         return;
       }
 
-      // Create image URL from uploaded file or use placeholder
+      const token = localStorage.getItem('access_token');
       let imageUrl = "/static/medicine-placeholder.png";
       if (this.newMedicine.medicineImagePreview) {
         imageUrl = this.newMedicine.medicineImagePreview;
       }
 
-      const newMed = {
-        id: this.medicineSchedule.length + 1,
-        medName: this.newMedicine.medName,
-        dosageDescription: this.newMedicine.dosageDescription,
-        numberOfDays: this.newMedicine.numberOfDays,
-        medPurpose: this.newMedicine.medPurpose,
-        medicineImage: imageUrl,
-        status: "active"
-      };
-
-      this.medicineSchedule.push(newMed);
-      
-      alert(`Medicine "${newMed.medName}" added successfully for ${this.senior.name}!`);
-      
-      this.resetForm();
-      this.showAddForm = false;
+      try {
+        const response = await fetch('/api/v1/medicines/add', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            senior_id: this.senior.id,
+            name: this.newMedicine.medName,
+            description: this.newMedicine.dosageDescription,
+            no_of_days: Number(this.newMedicine.numberOfDays),
+            purpose: this.newMedicine.medPurpose,
+            image: imageUrl
+          })
+        });
+        let data = {};
+        try {
+          data = await response.json();
+        } catch (jsonErr) {
+          // If response is not JSON
+          data = { error: 'Invalid server response' };
+        }
+        if (!response.ok) {
+          // Show backend error or status
+          alert((data && data.error) ? data.error : `Failed to add medicine (status ${response.status})`);
+          console.error('Add medicine error:', data);
+          return;
+        }
+        alert(`Medicine "${this.newMedicine.medName}" added successfully for ${this.senior.name}!`);
+        this.loadMedicineSchedule(); // Refresh list
+        this.resetForm();
+        this.showAddForm = false;
+      } catch (err) {
+        alert('Error adding medicine: ' + err.message);
+        console.error('Add medicine exception:', err);
+      }
     },
 
     // Remove medicine from schedule

@@ -24,6 +24,10 @@ Vue.component("loginpage-component", {
             if (response.ok) {
               sessionStorage.setItem("token", data.access_token);
               sessionStorage.setItem("role", data.role);
+              // Store token in localStorage for API usage
+              if (data.access_token) {
+                localStorage.setItem("access_token", data.access_token);
+              }
 
               if (data.role === "family") {
                 window.location.href = "/family/dashboard";

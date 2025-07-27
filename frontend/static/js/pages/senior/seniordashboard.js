@@ -216,52 +216,6 @@ Vue.component("senior-dashboard", {
         console.error("Error checking invitations:", error);
       }
     },
-    // Plain JS modal logic for medications
-    fetchMedications() {
-      const token = sessionStorage.getItem("token");
-      fetch("/api/v1/medicines/", {
-        headers: {
-          Authorization: "Bearer " + token,
-        },
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          this.medications = data.medicines || [];
-          this.openMedicationsModal();
-        })
-        .catch((err) => {
-          console.error("Error fetching medications:", err);
-          this.medications = [];
-          this.openMedicationsModal();
-        });
-    },
-    openMedicationsModal() {
-      // Populate modal content
-      let modal = document.getElementById('medicationsModal');
-      if (!modal) return;
-      let content = '';
-      if (this.medications.length === 0) {
-        content = '<p>No medications found.</p>';
-      } else {
-        content = '<ul style="list-style:none;padding:0;">' +
-          this.medications.map((med, idx) =>
-            `<li style="margin-bottom:12px;padding:12px;border-radius:10px;background:${this.getMedicationGradient(idx)};color:white;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
-              <strong>${med.name}</strong><br>
-              <span style="font-size:0.95em;">${med.dosage || ''} ${med.frequency || ''}</span>
-            </li>`
-          ).join('') + '</ul>';
-      }
-      document.getElementById('medicationsModalBody').innerHTML = content;
-      modal.style.display = 'block';
-      setTimeout(() => { modal.classList.add('show'); }, 10);
-    },
-    closeMedicationsModal() {
-      let modal = document.getElementById('medicationsModal');
-      if (modal) {
-        modal.classList.remove('show');
-        setTimeout(() => { modal.style.display = 'none'; }, 200);
-      }
-    },
     getMedicationGradient(index) {
       const gradients = [
         'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -370,6 +324,10 @@ Vue.component("senior-dashboard", {
         }
       });
     },
+    goToMedications() {
+      // Navigate to the new medications page for this senior
+      this.$router.push(`/senior/${this.user.id}/medications`);
+    },
   },
   template: `
     <div>
@@ -441,7 +399,7 @@ Vue.component("senior-dashboard", {
                     style="background: linear-gradient(45deg, #fd7e14, #e8560e); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;"
                     onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
                     onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
-                    @click="fetchMedications">
+                    @click="goToMedications">
               <i class="fa fa-pills d-block mb-2" style="font-size: 1.5em;"></i>
               Medications
             </button>

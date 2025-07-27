@@ -90,7 +90,12 @@ def get_medicines():
             "description": med.description,
             "no_of_days": med.no_of_days,
             "purpose": med.purpose,
-            "image": med.image
+            "image": med.image,
+            "caregiver": {
+                "id": med.caregiver.id if med.caregiver else None,
+                "username": med.caregiver.username if med.caregiver else None,
+                "email": med.caregiver.email if med.caregiver else None
+            }
         } for med in medicines
     ]
     return jsonify({"medicines": medicines_data}), 200

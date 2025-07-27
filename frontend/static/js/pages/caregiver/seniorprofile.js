@@ -31,11 +31,9 @@ Vue.component("senior-profile", {
   },
   
   mounted() {
-    this.initializeDemoData(); // Add demo data if not exists
     this.loadSeniorData();
     this.loadMessageHistory();
     this.loadUpcomingMeetings();
-    
     // Listen for storage changes to refresh meetings
     window.addEventListener('storage', (e) => {
       if (e.key === 'scheduledCalls') {
@@ -45,105 +43,101 @@ Vue.component("senior-profile", {
   },
   
   methods: {
-    initializeDemoData() {
-      // Check if seniors data exists in localStorage
-      const existingSeniors = localStorage.getItem('seniors');
-      if (!existingSeniors || JSON.parse(existingSeniors).length === 0) {
-        console.log('No seniors data found, initializing demo data...');
-        const demoSeniors = [
-          {
-            id: 1,
-            name: "Michael",
-            email: "senior1@email.com",
-            health: "Good",
-            profile_pic: "/static/senior1.jpeg",
-            daily_summary: {
-              medications: "2/3 taken",
-              meals: "3/3 completed", 
-              water: "6/8 glasses",
-              steps: "2,500 steps",
-              appointments: "1 today"
-            }
-          },
-          {
-            id: 2,
-            name: "Sarah",
-            email: "senior2@email.com",
-            health: "Excellent",
-            profile_pic: "/static/senior2.jpeg",
-            daily_summary: {
-              medications: "3/3 taken",
-              meals: "2/3 completed",
-              water: "7/8 glasses", 
-              steps: "3,200 steps",
-              appointments: "None today"
-            }
-          },
-          {
-            id: 3,
-            name: "John",
-            email: "senior3@email.com",
-            health: "Fair",
-            profile_pic: "/static/profile-placeholder.png",
-            daily_summary: {
-              medications: "1/2 taken",
-              meals: "3/3 completed",
-              water: "4/8 glasses",
-              steps: "1,800 steps", 
-              appointments: "2 today"
-            }
-          }
-        ];
-        localStorage.setItem('seniors', JSON.stringify(demoSeniors));
-        console.log('Demo seniors data initialized:', demoSeniors);
-      }
-    },
-    loadSeniorData() {
+    // Removed initializeDemoData and demo data
+    async loadSeniorData() {
       this.loading = true;
-      console.log('Loading senior data for ID:', this.id);
-      
+      console.log('Loading senior data for ID:', this.id, 'Type:', typeof this.id);
+      const token = sessionStorage.getItem('token');
+      if (!token) {
+        this.error = 'No authentication token found. Please log in again.';
+        this.loading = false;
+        return;
+      }
+      console.log('Token found:', token);
       try {
-        const storedSeniors = JSON.parse(localStorage.getItem('seniors') || '[]');
-        console.log('Stored seniors:', storedSeniors);
-        
-        this.senior = storedSeniors.find(s => s.id == this.id);
-        console.log('Found senior:', this.senior);
-        
-        // If no senior found, create a default one for testing
-        if (!this.senior) {
-          console.log('No senior found, creating default senior');
+        // Use full backend URL to avoid frontend-backend proxy issues
+        const response = await fetch(`http://localhost:5000/api/v1/seniors/${this.id}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        const responseText = await response.text();
+        if (!response.ok) {
+          // Try to get error message from backend JSON, else fallback
+          let errorMsg = 'Failed to fetch senior from backend';
+          try {
+            const errData = JSON.parse(responseText);
+            if (errData && errData.error) errorMsg = errData.error;
+          } catch (jsonErr) {
+            // Not JSON, likely HTML error page
+            errorMsg = `Backend error: ${response.status} ${response.statusText}\nResponse body: ${responseText}`;
+          }
+          throw new Error(errorMsg);
+        }
+        let data;
+        try {
+          data = JSON.parse(responseText);
+        } catch (jsonErr) {
+          // Backend did not return valid JSON, show fallback and log raw response
+          console.error('Backend returned non-JSON:', responseText);
           this.senior = {
             id: this.id,
-            name: `Senior ${this.id}`,
-            email: `senior${this.id}@example.com`,
-            health: 'Good',
+            name: 'Unknown',
+            email: '',
+            health: 'Unknown',
             profile_pic: '/static/profile-placeholder.png',
             daily_summary: {
-              medications: '2/3 taken',
-              meals: '3/3 completed',
-              water: '6/8 glasses',
-              steps: '2,500 steps',
-              appointments: '1 today'
+              medications: 'Not tracked',
+              meals: 'Not tracked',
+              water: 'Not tracked',
+              steps: 'Not tracked',
+              appointments: 'None today'
             }
           };
+          this.error = 'No valid senior data returned from backend. Raw response: ' + responseText;
+          this.loading = false;
+          return;
         }
-        
-        // Ensure daily_summary exists
-        if (!this.senior.daily_summary) {
-          this.senior.daily_summary = {
+        // If backend returns but missing required fields, fallback
+        if (!data || !data.id || !data.name) {
+          console.error('Backend returned incomplete data:', data);
+          this.senior = {
+            id: this.id,
+            name: 'Unknown',
+            email: '',
+            health: 'Unknown',
+            profile_pic: '/static/profile-placeholder.png',
+            daily_summary: {
+              medications: 'Not tracked',
+              meals: 'Not tracked',
+              water: 'Not tracked',
+              steps: 'Not tracked',
+              appointments: 'None today'
+            }
+          };
+          this.error = 'No valid senior data returned from backend. Data: ' + JSON.stringify(data);
+          this.loading = false;
+          return;
+        }
+        this.senior = {
+          id: data.id,
+          name: data.name,
+          email: data.email,
+          health: data.health || 'Good',
+          profile_pic: data.profile_pic || '/static/profile-placeholder.png',
+          daily_summary: data.daily_summary || {
             medications: 'Not tracked',
-            meals: 'Not tracked', 
+            meals: 'Not tracked',
             water: 'Not tracked',
             steps: 'Not tracked',
             appointments: 'None today'
-          };
-        }
-        
+          }
+        };
         this.loading = false;
-        console.log('Senior data loaded successfully:', this.senior);
+        console.log('Senior data loaded from backend:', this.senior);
       } catch (error) {
         console.error('Error loading senior data:', error);
-        this.error = 'Failed to load senior data';
+        this.error = error.message || 'Failed to load senior data';
         this.loading = false;
       }
     },
