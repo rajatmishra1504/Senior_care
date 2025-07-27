@@ -15,6 +15,50 @@ def get_current_user():
     user = User.query.get(user_id)
     return jsonify({"id": user.id,"username": user.username,"email": user.email,"profile_pic":user.profile_pic})
 
+@api.route("/search-caregivers", methods=["GET"])
+@jwt_required()
+def search_caregivers():
+    '''Function to get available caregivers for invitation'''
+    current_user_id = int(get_jwt_identity())  # Convert to int to match database field
+    
+    # Debug: Check all users and their roles
+    all_users = User.query.all()
+    print(f"Total users in database: {len(all_users)}")
+    for user in all_users:
+        print(f"User {user.id}: {user.username}, role: {user.role.name if user.role else 'No role'}")
+    
+    # Get all users with caregiver role
+    caregivers = User.query.join(User.role).filter(
+        User.role.has(name='caregiver'),
+        User.id != current_user_id  # Exclude current user
+    ).all()
+    
+    print(f"Found {len(caregivers)} caregivers")
+    
+    # Get existing relationships to filter out already connected caregivers
+    existing_relationships = db.session.query(senior_association).filter_by(
+        senior_id=current_user_id
+    ).all()
+    
+    existing_caregiver_ids = [rel.related_id for rel in existing_relationships]
+    print(f"Existing relationships: {existing_caregiver_ids}")
+    
+    # Filter out already connected caregivers
+    available_caregivers = [
+        {
+            "id": caregiver.id,
+            "username": caregiver.username,
+            "email": caregiver.email,
+            "profile_pic": caregiver.profile_pic or "/static/profile-placeholder.png"
+        }
+        for caregiver in caregivers 
+        if caregiver.id not in existing_caregiver_ids
+    ]
+    
+    print(f"Available caregivers: {len(available_caregivers)}")
+    return jsonify(available_caregivers)
+
+
 
 # @api.route("/appointments", methods=["GET"])
 # @jwt_required()

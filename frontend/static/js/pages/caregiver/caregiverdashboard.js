@@ -13,6 +13,12 @@
       
       showMessageAlerts: false, // Control Message Alerts panel visibility
       messageAlerts: [], // List of message alerts for seniors
+
+      // Invitation system
+      pendingInvitationsCount: 0, // Count of pending invitations
+      showInvitationsModal: false, // Control invitations modal visibility
+      invitations: [], // List of pending invitations
+      loadingInvitations: false, // Loading state for invitations
     };
   },
   methods: {
@@ -31,12 +37,13 @@
     },
     // Method to fetch seniors assigned to the caregiver
     fetchSeniors() {
-      fetch("/api/v1/caregiver-dashboard", {
+      fetch("/api/v1/user/caregiver-dashboard", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
         .then(response => response.json())
         .then(data => {
-          this.seniors = data.seniors || [];
+          this.seniors = data.assigned_seniors || [];
+          this.pendingInvitationsCount = data.pending_invitations_count || 0;
           if (this.seniors.length > 0) {
             this.selectedSenior = this.seniors[0]; // Select the first senior by default
           } else {
@@ -164,19 +171,101 @@
       console.log("Auto-refreshing alerts... (using demo data)");
     },
 
-    
+    // Invitation management methods
+    async openInvitationsModal() {
+      this.showInvitationsModal = true;
+      await this.fetchInvitations();
+    },
+
+    async fetchInvitations() {
+      this.loadingInvitations = true;
+      try {
+        const response = await fetch("/api/v1/relationship/invitations", {
+          headers: {
+            "Authorization": `Bearer ${sessionStorage.getItem("token")}`
+          }
+        });
+        if (response.ok) {
+          this.invitations = await response.json();
+        } else {
+          console.error("Error fetching invitations:", response.statusText);
+        }
+      } catch (error) {
+        console.error("Error fetching invitations:", error);
+      } finally {
+        this.loadingInvitations = false;
+      }
+    },
+
+    async respondToInvitation(invitationId, action) {
+      try {
+        const response = await fetch(`/api/v1/relationship/respond/${invitationId}`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${sessionStorage.getItem("token")}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ action: action })
+        });
+
+        if (response.ok) {
+          // Remove the invitation from the list
+          this.invitations = this.invitations.filter(inv => inv.id !== invitationId);
+          this.pendingInvitationsCount = Math.max(0, this.pendingInvitationsCount - 1);
+          
+          // If accepted, refresh seniors list
+          if (action === 'accept') {
+            this.fetchSeniors();
+          }
+          
+          // Show success message
+          const actionText = action === 'accept' ? 'accepted' : 'declined';
+          alert(`Invitation ${actionText} successfully!`);
+        } else {
+          const errorData = await response.json();
+          alert(`Error: ${errorData.error || 'Failed to respond to invitation'}`);
+        }
+      } catch (error) {
+        console.error("Error responding to invitation:", error);
+        alert("An error occurred while responding to the invitation.");
+      }
+    },
+
+    closeInvitationsModal() {
+      this.showInvitationsModal = false;
+    },
+
   },
   mounted() {
-    //this.fetchUserProfile();
-    //this.fetchSeniors(); // Fetch seniors assigned to the caregiver
-    //this.fetchAlertCounts(); // Fetch alert counts
+    // Add custom CSS animations for the modal
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes modalSlideIn {
+        from {
+          opacity: 0;
+          transform: translateY(-50px) scale(0.9);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+    `;
+    document.head.appendChild(style);
 
+    this.fetchUserProfile();
+    this.fetchSeniors(); // Fetch seniors assigned to the caregiver
+    this.fetchAlertCounts(); // Fetch alert counts
+
+    // Demo data can be removed once real APIs are working
+    /*
     // Demo user profile
     this.user = {
     username: "DemoCaregiver",
     email: "demo@care.com",
     profile_pic: "/static/caregiver1.jpeg" 
     };
+    */
 
     // Demo seniors
     this.seniors = [
@@ -329,6 +418,19 @@
               {{ messageCount }}
             </span>
           </button>
+          <!-- White spacer between buttons -->
+          <div style="width: 20px; height: 40px; linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);"></div>
+          <button class="btn position-relative" 
+                  style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
+                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
+                  @click="openInvitationsModal">
+            <i class="fa fa-user-plus me-2"></i> Invitations
+            <span v-if="pendingInvitationsCount > 0"
+                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-info">
+              {{ pendingInvitationsCount }}
+            </span>
+          </button>
         </div>
       </div>
 
@@ -395,8 +497,8 @@
         <div class="row justify-content-center">
           <div v-for="senior in seniors" :key="senior.id" class="col-6 col-md-3 mb-4" >
             <div class="card p-2 align-items-center" style="background: linear-gradient(120deg,rgb(237, 180, 240) 0%,rgb(115, 155, 211) 100%);">
-              <img :src="senior.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle mb-2" width="80" height="80" :alt="senior.name">
-              <router-link :to="'/senior/' + senior.id" class="fw-semibold">{{ senior.name }}</router-link>
+              <img :src="senior.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle mb-2" width="80" height="80" :alt="senior.username">
+              <router-link :to="'/senior/' + senior.id" class="fw-semibold">{{ senior.username }}</router-link>
             </div>
           </div>
         </div>
@@ -451,6 +553,148 @@
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Invitations Modal -->
+      <div v-if="showInvitationsModal" class="modal fade show d-block" tabindex="-1" 
+           style="background: linear-gradient(135deg, rgba(0,0,0,0.7), rgba(0,0,0,0.4)); backdrop-filter: blur(8px);">
+        <div class="modal-dialog modal-lg modal-dialog-centered" 
+             style="animation: modalSlideIn 0.3s ease-out;">
+          <div class="modal-content" 
+               style="border: none; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); overflow: hidden;">
+            <!-- Modal Header with Gradient -->
+            <div class="modal-header" 
+                 style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%); color: white; border: none; padding: 2rem;">
+              <div class="d-flex align-items-center">
+                <div class="me-3" 
+                     style="background: rgba(255,255,255,0.2); padding: 12px; border-radius: 50%; backdrop-filter: blur(10px);">
+                  <i class="fas fa-user-plus fa-lg"></i>
+                </div>
+                <div>
+                  <h4 class="modal-title mb-0" style="font-weight: 600; font-size: 1.5rem;">
+                    Care Invitations
+                  </h4>
+                  <small style="opacity: 0.9;">Seniors requesting your care services</small>
+                </div>
+              </div>
+              <button type="button" class="btn-close btn-close-white" 
+                      @click="closeInvitationsModal"
+                      style="background: rgba(255,255,255,0.2); border-radius: 50%; padding: 10px;"></button>
+            </div>
+            
+            <!-- Modal Body -->
+            <div class="modal-body" style="padding: 2rem; background: #f8f9fa; max-height: 400px; overflow-y: auto;">
+              <!-- Loading State -->
+              <div v-if="loadingInvitations" class="text-center py-5">
+                <div class="mb-4">
+                  <div class="spinner-grow text-success" role="status" style="width: 3rem; height: 3rem;">
+                    <span class="visually-hidden">Loading...</span>
+                  </div>
+                </div>
+                <h5 class="text-success mb-2">Loading invitations...</h5>
+                <p class="text-muted">Please wait while we fetch your pending invitations</p>
+              </div>
+              
+              <!-- Invitations List -->
+              <div v-else-if="invitations.length > 0">
+                <div class="mb-4 text-center">
+                  <div class="badge bg-light text-dark px-3 py-2" 
+                       style="font-size: 0.9rem; border-radius: 20px; border: 2px solid #e9ecef;">
+                    <i class="fas fa-envelope me-2"></i>
+                    {{ invitations.length }} pending invitation{{ invitations.length > 1 ? 's' : '' }}
+                  </div>
+                </div>
+                
+                <div class="row g-3">
+                  <div v-for="invitation in invitations" :key="invitation.id" class="col-12">
+                    <div class="card" 
+                         style="border-radius: 16px; border: 2px solid #e9ecef; transition: all 0.3s ease; overflow: hidden;">
+                      <div class="card-body p-4">
+                        <div class="d-flex align-items-center justify-content-between">
+                          <div class="d-flex align-items-center">
+                            <!-- Profile Picture -->
+                            <div class="me-3">
+                              <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center"
+                                   style="width: 60px; height: 60px; font-size: 1.5rem;">
+                                <i class="fas fa-user"></i>
+                              </div>
+                            </div>
+                            
+                            <!-- Invitation Details -->
+                            <div>
+                              <h6 class="mb-1 fw-bold" style="color: #2c3e50;">{{ invitation.from_user.username }}</h6>
+                              <p class="text-muted mb-2 small">
+                                <i class="fas fa-envelope me-1"></i>
+                                {{ invitation.from_user.email }}
+                              </p>
+                              <div class="d-flex align-items-center">
+                                <span class="badge bg-success px-3 py-2" 
+                                      style="border-radius: 20px; font-size: 0.75rem; text-transform: capitalize;">
+                                  <i class="fas fa-heart-pulse me-1"></i>
+                                  {{ invitation.relation_type }} Care Request
+                                </span>
+                                <small class="text-muted ms-3">
+                                  <i class="fas fa-clock me-1"></i>
+                                  {{ new Date(invitation.created_at).toLocaleDateString() }}
+                                </small>
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <!-- Action Buttons -->
+                          <div class="d-flex flex-column gap-2">
+                            <button class="btn btn-success btn-sm px-4" 
+                                    @click="respondToInvitation(invitation.id, 'accept')"
+                                    style="border-radius: 10px; font-weight: 500; min-width: 100px;">
+                              <i class="fas fa-check me-1"></i>
+                              Accept
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm px-4" 
+                                    @click="respondToInvitation(invitation.id, 'reject')"
+                                    style="border-radius: 10px; font-weight: 500; min-width: 100px;">
+                              <i class="fas fa-times me-1"></i>
+                              Decline
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- No Invitations -->
+              <div v-else class="text-center py-5">
+                <div class="mb-4">
+                  <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center"
+                       style="width: 100px; height: 100px;">
+                    <i class="fas fa-inbox fa-2x text-muted"></i>
+                  </div>
+                </div>
+                <h5 class="mb-3" style="color: #6c757d;">No Pending Invitations</h5>
+                <p class="text-muted mb-4" style="max-width: 400px; margin: 0 auto; line-height: 1.6;">
+                  You don't have any pending care invitations at the moment. 
+                  Seniors will be able to find and invite you to join their care team.
+                </p>
+                <div class="alert alert-info" role="alert" style="border-radius: 12px; border: none;">
+                  <i class="fas fa-lightbulb me-2"></i>
+                  <strong>Tip:</strong> Keep your profile updated to attract more care opportunities!
+                </div>
+              </div>
+            </div>
+            
+            <!-- Modal Footer -->
+            <div class="modal-footer" 
+                 style="background: white; border: none; padding: 1.5rem 2rem; border-top: 1px solid #e9ecef;">
+              <button type="button" class="btn btn-light px-4 py-2" 
+                      @click="closeInvitationsModal"
+                      style="border-radius: 10px; font-weight: 500; border: 2px solid #e9ecef;">
+                <i class="fas fa-times me-2"></i>
+                Close
+              </button>
             </div>
           </div>
         </div>

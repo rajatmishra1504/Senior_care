@@ -17,7 +17,7 @@ def send_relationship_invite():
     if not to_user_id or relation_type not in VALID_RELATION_TYPES:
         return jsonify({"error": "Invalid data provided"}), 400
 
-    from_user_id = get_jwt_identity()
+    from_user_id = int(get_jwt_identity())  # Convert to int to match database field
 
     if from_user_id == to_user_id:
         return jsonify({"error": "Cannot invite yourself"}), 400
@@ -49,10 +49,14 @@ def send_relationship_invite():
 @jwt_required()
 def get_my_invitations():
     '''Function to return invitations for the logged in user '''
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())  # Convert to int to match database field
+    print(f"Getting invitations for user ID: {user_id}")
+    
     invites = RelationshipInvitation.query.filter_by(
         to_user_id=user_id, status="pending"
     ).all()
+    
+    print(f"Found {len(invites)} pending invitations for user {user_id}")
 
     response = [
         {
@@ -60,13 +64,15 @@ def get_my_invitations():
             "from_user": {
                 "id": invite.from_user.id,
                 "username": invite.from_user.username,
-                "email": invite.from_user.email
+                "email": invite.from_user.email,
+                "profile_pic": invite.from_user.profile_pic or "/static/profile-placeholder.png"
             },
             "relation_type": invite.relation_type,
             "created_at": invite.created_at.isoformat()
         }
         for invite in invites
     ]
+    print(f"Returning invitations: {response}")
     return jsonify(response), 200
 
 
@@ -74,7 +80,7 @@ def get_my_invitations():
 @jwt_required()
 def respond_to_invite(invite_id):
     '''Function to accept or reject invitation'''
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())  # Convert to int to match database field
     data = request.get_json()
     action = data.get("action")
 
