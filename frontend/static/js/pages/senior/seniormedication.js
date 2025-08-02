@@ -11,7 +11,7 @@ Vue.component("senior-medication", {
   },
   methods: {
     fetchMedications() {
-      fetch("/api/v1/medicines/", {
+      fetch("http://localhost:5000/api/v1/medicines/", {
         headers: {
           Authorization: "Bearer " + sessionStorage.getItem("token"),
         },

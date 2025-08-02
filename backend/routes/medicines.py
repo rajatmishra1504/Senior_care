@@ -99,3 +99,41 @@ def get_medicines():
         } for med in medicines
     ]
     return jsonify({"medicines": medicines_data}), 200
+
+@medicine_bp.route("/senior/<int:senior_id>", methods=["GET"])
+@jwt_required()
+def get_medicines_for_senior(senior_id):
+    '''Function to return list of medicines for a specific senior'''
+    user_id = get_jwt_identity()
+    caregiver = User.query.get(user_id)
+    
+    if not is_caregiver(caregiver):
+        return jsonify({"error": "Only caregivers can access this endpoint."}), 403
+    
+    senior = User.query.get(senior_id)
+    if not (senior and is_senior(senior)):
+        return jsonify({"error": "Senior not found."}), 404
+    
+    # Check if caregiver is related to this senior
+    related_caregivers = senior.get_caregivers()
+    if not any(rel.id == caregiver.id for rel in related_caregivers):
+        return jsonify({"error": "You are not a caregiver for this senior."}), 403
+    
+    medicines = MedicineManager.query.filter_by(senior_id=senior_id).all()
+    
+    medicines_data = [
+        {
+            "id": med.id,
+            "name": med.name,
+            "description": med.description,
+            "no_of_days": med.no_of_days,
+            "purpose": med.purpose,
+            "image": med.image,
+            "caregiver": {
+                "id": med.caregiver.id if med.caregiver else None,
+                "username": med.caregiver.username if med.caregiver else None,
+                "email": med.caregiver.email if med.caregiver else None
+            }
+        } for med in medicines
+    ]
+    return jsonify({"medicines": medicines_data}), 200

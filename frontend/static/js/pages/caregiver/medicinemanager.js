@@ -36,8 +36,8 @@ Vue.component("medicine-manager", {
     loadSeniorData() {
       const id = this.$route.params.id || this.seniorId;
       console.log('Loading senior data for Medicine Manager, ID:', id);
-      const token = localStorage.getItem('access_token');
-      fetch(`/api/v1/seniors/${id}`, {
+      const token = sessionStorage.getItem('token');
+      fetch(`http://localhost:5000/api/v1/user/seniors/${id}`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -66,8 +66,9 @@ Vue.component("medicine-manager", {
     // Load existing medicine schedule from backend
     async loadMedicineSchedule() {
       try {
-        const token = localStorage.getItem('access_token');
-        const response = await fetch('/api/v1/medicines/', {
+        const seniorId = this.$route.params.id || this.seniorId;
+        const token = sessionStorage.getItem('token');
+        const response = await fetch(`http://localhost:5000/api/v1/medicines/senior/${seniorId}`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -156,14 +157,14 @@ Vue.component("medicine-manager", {
         return;
       }
 
-      const token = localStorage.getItem('access_token');
+      const token = sessionStorage.getItem('token');
       let imageUrl = "/static/medicine-placeholder.png";
       if (this.newMedicine.medicineImagePreview) {
         imageUrl = this.newMedicine.medicineImagePreview;
       }
 
       try {
-        const response = await fetch('/api/v1/medicines/add', {
+        const response = await fetch('http://localhost:5000/api/v1/medicines/add', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -202,16 +203,36 @@ Vue.component("medicine-manager", {
     },
 
     // Remove medicine from schedule
-    removeMedicine(medicineId) {
+    async removeMedicine(medicineId) {
       if (confirm("Are you sure you want to remove this medicine from the schedule?")) {
-        this.medicineSchedule = this.medicineSchedule.filter(med => med.id !== medicineId);
-        alert("Medicine removed from schedule!");
+        try {
+          const token = sessionStorage.getItem('token');
+          const response = await fetch(`http://localhost:5000/api/v1/medicines/remove/${medicineId}`, {
+            method: 'DELETE',
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          });
+          
+          if (!response.ok) {
+            const data = await response.json();
+            alert(data.error || 'Failed to remove medicine');
+            return;
+          }
+          
+          // Remove from local array and refresh
+          this.loadMedicineSchedule();
+          alert("Medicine removed from schedule!");
+        } catch (error) {
+          console.error('Error removing medicine:', error);
+          alert('Error removing medicine: ' + error.message);
+        }
       }
     },
 
     // Go back to senior profile
     goBack() {
-      this.$router.push(`/senior/${this.senior.id}`);
+      this.$router.push(`/caregiver/senior-profile/${this.senior.id}`);
     },
 
     // Show large image popup on hover
