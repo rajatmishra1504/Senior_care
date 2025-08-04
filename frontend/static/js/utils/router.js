@@ -16,6 +16,7 @@ const ScheduleReminder = { template: "<schedule-reminder :senior-id='$route.para
 const ExplorePage = { template: "<explore-page></explore-page>" };
 const TutorialPage = { template: "<tutorial-page></tutorial-page>" };
 const SettingsPage = { template: "<settings-page></settings-page>" };
+const CaregiverSettingsPage = { template: "<caregiver-settings-page></caregiver-settings-page>" };
 const MessagesPage = { template: "<messages-page></messages-page>" };
 const EventsPage = { template: "<events-page></events-page>" };
 
@@ -54,12 +55,13 @@ const routes = [
   { path: "/know-more", component: KnowMore },
   { path: "/terms", component: Terms },
   { path: "/family/dashboard", component: FamilyDashboard, meta: { requiresAuth: true } },
+  { path: "/family/settings", component: { template: "<family-settings></family-settings>" }, meta: { requiresAuth: true } },
   { path: "/caregiver/dashboard", component: CaregiverDashboard, meta: { requiresAuth: true } },
   { path: "/senior/dashboard", component: SeniorDashboard, meta: { requiresAuth: true } },
   { path: "/senior/explore", component: ExplorePage, meta: { requiresAuth: true } },
   { path: "/senior/tutorial", component: TutorialPage, meta: { requiresAuth: true } },
   { path: "/senior/settings", component: SettingsPage, meta: { requiresAuth: true } },
-  { path: "/caregiver/settings", component: SettingsPage, meta: { requiresAuth: true } },
+  { path: "/caregiver/settings", component: CaregiverSettingsPage, meta: { requiresAuth: true } },
   { path: "/senior/:id", component: SeniorProfile, meta: { requiresAuth: true } },
   { path: "/senior/:id/medicine", component: MedicineManager, meta: { requiresAuth: true } },
   { path: "/senior/:id/medications", component: SeniorMedication, meta: { requiresAuth: true } },

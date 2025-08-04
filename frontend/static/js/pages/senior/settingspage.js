@@ -1,7 +1,7 @@
 Vue.component("settings-page", {
   data() {
     return {
-      activeCategory: "Display & Appearance",
+      activeCategory: "Care Network",
       invitations: [],
       caregivers: [],
       familyMembers: [],
@@ -17,13 +17,13 @@ Vue.component("settings-page", {
     };
   },
   mounted() {
-    // Set default category to Caregiver Management to show invitations
-    this.setCategory('Caregiver Management');
+    // Set default category to Care Network to show invitations
+    this.setCategory('Care Network');
   },
   methods: {
     setCategory(category) {
       this.activeCategory = category;
-      if (category === 'Caregiver Management') {
+      if (category === 'Care Network') {
         this.loadInvitations();
         this.loadCaregivers();
       }
@@ -229,9 +229,15 @@ Vue.component("settings-page", {
               >Privacy</li>
               <li 
                 class="list-group-item text-dark fw-semibold"
+                :class="{ active: activeCategory === 'Care Network' }"
+                @click="setCategory('Care Network')"
+                style="cursor: pointer; background: white; backdrop-filter: blur(10px); border: none;"
+              >Care Network</li>
+              <li 
+                class="list-group-item text-dark fw-semibold"
                 :class="{ active: activeCategory === 'Caregiver Management' }"
                 @click="setCategory('Caregiver Management')"
-                style="cursor: pointer; background: white; backdrop-filter: blur(10px); border: none;"
+                style="cursor: pointer; background: rgba(196, 193, 193, 0.4); backdrop-filter: blur(10px); border: none;"
               >Caregiver Management</li>
               <li 
                 class="list-group-item text-dark fw-semibold"
@@ -342,56 +348,17 @@ Vue.component("settings-page", {
                 
                 <!-- Action Buttons -->
                 <div class="row g-3 text-center mb-4">
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100" @click="showInviteForm('caregiver')"
-                      style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      <i class="fas fa-user-plus mb-2 d-block"></i>
-                      Invite Caregiver
-                    </button>
-                  </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100" @click="showInviteForm('family')"
-                      style="background: linear-gradient(45deg, #6f42c1, #563d7c); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      <i class="fas fa-heart mb-2 d-block"></i>
-                      Invite Family
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Pending Invitations -->
-                <div v-if="invitations.length > 0" class="mb-4">
-                  <h5 class="fw-bold mb-3">Pending Invitations</h5>
-                  <div class="row g-2">
-                    <div v-for="invite in invitations" :key="invite.id" class="col-12">
-                      <div class="card shadow-sm">
-                        <div class="card-body">
-                          <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                              <strong>{{ invite.from_user.username }}</strong>
-                              <small class="text-muted d-block">{{ invite.from_user.email }}</small>
-                              <span class="badge bg-info">{{ invite.relation_type }}</span>
-                            </div>
-                            <div>
-                              <button class="btn btn-success btn-sm me-2" @click="respondToInvitation(invite.id, 'accept')">
-                                <i class="fas fa-check"></i> Accept
-                              </button>
-                              <button class="btn btn-danger btn-sm" @click="respondToInvitation(invite.id, 'reject')">
-                                <i class="fas fa-times"></i> Decline
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                  <div class="col-12">
+                    <senior-invite-management @invitation-sent="loadInvitations" @invitation-updated="loadInvitations"></senior-invite-management>
                   </div>
                 </div>
 
                 <!-- No invitations message -->
-                <div v-else class="text-center">
+                <div v-if="invitations.length === 0" class="text-center">
                   <div class="alert alert-light" role="alert">
                     <i class="fas fa-info-circle me-2"></i>
                     <strong>No pending invitations</strong><br>
-                    Use the buttons above to invite caregivers or family members to help manage your care.
+                    Use the invite buttons above to invite caregivers or family members to help manage your care.
                   </div>
                 </div>
               </div>

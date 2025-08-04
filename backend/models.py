@@ -10,7 +10,8 @@ senior_association = db.Table(
     'senior_association',
     db.Column('senior_id', db.Integer, db.ForeignKey('user.id'), primary_key=True),
     db.Column('related_id', db.Integer, db.ForeignKey('user.id'), primary_key=True),
-    db.Column('relation_type', db.String(20), nullable=False)
+    db.Column('relation_type', db.String(20), nullable=False),  # 'caregiver' or 'family'
+    db.Column('specific_relation', db.String(50), nullable=True)  # 'son', 'father', 'grandfather', etc.
 )
 
 appointment_participants = db.Table(
@@ -158,7 +159,9 @@ class RelationshipInvitation(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     from_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     to_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    relation_type = db.Column(db.String(20), nullable=False)
+    relation_type = db.Column(db.String(20), nullable=False)  # 'caregiver' or 'family'
+    specific_relation = db.Column(db.String(50), nullable=True)  # 'son', 'father', 'grandfather', etc.
+    custom_message = db.Column(db.Text, nullable=True)  # Custom invitation message
     status = db.Column(db.String(20), nullable=False, default='pending')
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     from_user = db.relationship('User', foreign_keys=[from_user_id], backref='sent_relationship_invitations')

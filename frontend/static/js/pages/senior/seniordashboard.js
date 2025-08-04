@@ -811,36 +811,15 @@ Vue.component("senior-dashboard", {
 
           <!-- Settings Modal -->
           <div v-if="showSettingsModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(248, 248, 248, 0.8); backdrop-filter: blur(6px);">
-            <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-dialog modal-dialog-centered modal-xl">
               <div class="modal-content" style="background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); border-radius: 16px; border: none;">
                 <div class="modal-header border-0">
                   <h5 class="modal-title text-dark fw-bold">Settings & Invitations</h5>
                   <button type="button" class="btn-close" @click="showSettingsModal = false"></button>
                 </div>
                 <div class="modal-body">
-                  <!-- Pending Invitations -->
-                  <div v-if="pendingInvitations.length" class="mb-4">
-                    <h6 class="text-dark fw-bold mb-3">Pending Invitations</h6>
-                    <div v-for="invite in pendingInvitations" :key="invite.id" class="card mb-2">
-                      <div class="card-body p-3 d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center">
-                          <img :src="invite.from_user.profile_pic" class="rounded-circle me-3" width="40" height="40">
-                          <div>
-                            <strong>{{ invite.from_user.username }}</strong>
-                            <small class="text-muted d-block">wants to be your {{ invite.relation_type }}</small>
-                          </div>
-                        </div>
-                        <div>
-                          <button class="btn btn-sm btn-success me-1" @click="respondToInvitation(invite.id, 'accept')">
-                            <i class="fa fa-check"></i> Accept
-                          </button>
-                          <button class="btn btn-sm btn-danger" @click="respondToInvitation(invite.id, 'reject')">
-                            <i class="fa fa-times"></i> Reject
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <!-- Invite Management Component -->
+                  <senior-invite-management @invitation-sent="fetchDashboardData" @invitation-updated="fetchDashboardData"></senior-invite-management>
 
                   <!-- Current Relationships -->
                   <div class="mb-4">
@@ -864,26 +843,6 @@ Vue.component("senior-dashboard", {
                         <div class="card-body p-2 d-flex align-items-center">
                           <img :src="family.profile_pic" class="rounded-circle me-2" width="30" height="30">
                           <span>{{ family.username }}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Invite New Caregivers -->
-                  <div v-if="availableCaregivers.length">
-                    <h6 class="text-dark fw-bold mb-3">Invite Caregivers</h6>
-                    <div class="row">
-                      <div v-for="caregiver in availableCaregivers.slice(0, 6)" :key="caregiver.id" class="col-md-6 mb-2">
-                        <div class="card">
-                          <div class="card-body p-3 d-flex justify-content-between align-items-center">
-                            <div class="d-flex align-items-center">
-                              <img :src="caregiver.profile_pic" class="rounded-circle me-2" width="30" height="30">
-                              <small>{{ caregiver.username }}</small>
-                            </div>
-                            <button class="btn btn-sm btn-primary" @click="sendCaregiverInvitation(caregiver.id)">
-                              <i class="fa fa-plus"></i> Invite
-                            </button>
-                          </div>
                         </div>
                       </div>
                     </div>

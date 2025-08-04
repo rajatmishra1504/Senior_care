@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify,request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
-from backend.models import Appointments, Reminder, User, Message, db, senior_association
+from backend.models import Appointments, Reminder, User, Message, db, senior_association, RelationshipInvitation
 from sqlalchemy import and_
 from flask_security.utils import verify_password, hash_password
 
@@ -43,7 +43,24 @@ def search_caregivers():
     existing_caregiver_ids = [rel.related_id for rel in existing_relationships]
     print(f"Existing relationships: {existing_caregiver_ids}")
     
-    # Filter out already connected caregivers
+    # Also filter out users with pending invitations (sent or received)
+    pending_invitations = RelationshipInvitation.query.filter(
+        ((RelationshipInvitation.from_user_id == current_user_id) | 
+         (RelationshipInvitation.to_user_id == current_user_id)) &
+        (RelationshipInvitation.status == 'pending')
+    ).all()
+    
+    pending_user_ids = []
+    for inv in pending_invitations:
+        if inv.from_user_id == current_user_id:
+            pending_user_ids.append(inv.to_user_id)
+        else:
+            pending_user_ids.append(inv.from_user_id)
+    
+    print(f"Users with pending invitations: {pending_user_ids}")
+    
+    # Filter out already connected caregivers and those with pending invitations
+    excluded_ids = existing_caregiver_ids + pending_user_ids
     available_caregivers = [
         {
             "id": caregiver.id,
@@ -52,7 +69,7 @@ def search_caregivers():
             "profile_pic": caregiver.profile_pic or "/static/profile-placeholder.png"
         }
         for caregiver in caregivers 
-        if caregiver.id not in existing_caregiver_ids
+        if caregiver.id not in excluded_ids
     ]
     
     print(f"Available caregivers: {len(available_caregivers)}")
@@ -204,7 +221,7 @@ def get_senior_dashboard(senior_id):
             "username": user.username,
             "email": user.email,
             "profile_pic": user.profile_pic,
-            "joined_on": user.created_at.strftime('%Y-%m-%d') if user.created_at else None,
+            "joined_on": None,  # User model doesn't have created_at field
             "caregivers": caregivers,
             "family_members": family_members
         }), 200

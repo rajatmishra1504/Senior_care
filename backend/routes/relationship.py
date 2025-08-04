@@ -6,13 +6,44 @@ relationship_bp = Blueprint("relationship", __name__, url_prefix="/api/v1/relati
 
 VALID_RELATION_TYPES = {"caregiver", "family"}
 
+@relationship_bp.route("/user/by-email/<email>", methods=["GET"])
+@jwt_required()
+def get_user_by_email(email):
+    '''Function to find user by email'''
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return jsonify({"error": "User not found with this email"}), 404
+    
+    # Don't allow self-invitation
+    current_user_id = int(get_jwt_identity())
+    if user.id == current_user_id:
+        return jsonify({"error": "Cannot invite yourself"}), 400
+    
+    return jsonify({
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "profile_pic": user.profile_pic or "/static/profile-placeholder.png",
+        "role": user.role.name
+    }), 200
+
 @relationship_bp.route("/invite", methods=["POST"])
 @jwt_required()
 def send_relationship_invite():
     '''Function to send relationship invite to someone'''
     data = request.get_json()
     to_user_id = data.get("to_user_id")
+    to_user_email = data.get("to_user_email")  # Alternative way to invite by email
     relation_type = data.get("relation_type")
+    specific_relation = data.get("specific_relation")  # New field for specific relationship
+    custom_message = data.get("custom_message")  # New field for custom message
+
+    # Find user by email if email is provided instead of ID
+    if to_user_email and not to_user_id:
+        user = User.query.filter_by(email=to_user_email).first()
+        if not user:
+            return jsonify({"error": "User not found with this email"}), 404
+        to_user_id = user.id
 
     if not to_user_id or relation_type not in VALID_RELATION_TYPES:
         return jsonify({"error": "Invalid data provided"}), 400
@@ -22,21 +53,33 @@ def send_relationship_invite():
     if from_user_id == to_user_id:
         return jsonify({"error": "Cannot invite yourself"}), 400
 
-
-    existing = RelationshipInvitation.query.filter_by(
-        from_user_id=from_user_id,
-        to_user_id=to_user_id,
-        relation_type=relation_type,
-        status='pending'
+    # Check if users are already connected in any relationship
+    existing_relationship = db.session.query(senior_association).filter(
+        ((senior_association.c.senior_id == from_user_id) & (senior_association.c.related_id == to_user_id)) |
+        ((senior_association.c.senior_id == to_user_id) & (senior_association.c.related_id == from_user_id))
     ).first()
 
-    if existing:
-        return jsonify({"error": "An invitation is already pending"}), 409
+    if existing_relationship:
+        return jsonify({"error": "You are already connected to this user"}), 409
+
+    # Check for pending invitations in both directions
+    existing_invite = RelationshipInvitation.query.filter(
+        ((RelationshipInvitation.from_user_id == from_user_id) & (RelationshipInvitation.to_user_id == to_user_id)) |
+        ((RelationshipInvitation.from_user_id == to_user_id) & (RelationshipInvitation.to_user_id == from_user_id))
+    ).filter_by(status='pending').first()
+
+    if existing_invite:
+        if existing_invite.from_user_id == from_user_id:
+            return jsonify({"error": "An invitation is already pending"}), 409
+        else:
+            return jsonify({"error": "This user has already sent you an invitation. Please check your pending invitations."}), 409
 
     invite = RelationshipInvitation(
         from_user_id=from_user_id,
         to_user_id=to_user_id,
         relation_type=relation_type,
+        specific_relation=specific_relation,
+        custom_message=custom_message,
         status="pending"
     )
     db.session.add(invite)
@@ -68,6 +111,8 @@ def get_my_invitations():
                 "profile_pic": invite.from_user.profile_pic or "/static/profile-placeholder.png"
             },
             "relation_type": invite.relation_type,
+            "specific_relation": invite.specific_relation,
+            "custom_message": invite.custom_message,
             "created_at": invite.created_at.isoformat()
         }
         for invite in invites
@@ -125,7 +170,8 @@ def respond_to_invite(invite_id):
             db.session.execute(senior_association.insert().values(
                 senior_id=senior_id,
                 related_id=related_id,
-                relation_type=invite.relation_type
+                relation_type=invite.relation_type,
+                specific_relation=invite.specific_relation
             ))
             db.session.commit()
 
