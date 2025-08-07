@@ -35,21 +35,100 @@ Vue.component("family-dashboard", {
         })
         .catch(error => console.error("Error fetching profile:", error));
     },
-    // Method to fetch seniors assigned to the family member
-    fetchSeniors() {
-      fetch("/api/v1/user/family-dashboard", {
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
-      })
-        .then(response => response.json())
-        .then(data => {
-          this.seniors = data.seniors || [];
-          if (this.seniors.length > 0) {
-            this.selectedSenior = this.seniors[0]; // Select the first senior by default
-          } else {
-            this.selectedSenior = null; // No seniors assigned
+    // Method to fetch seniors connected to the family member
+    async fetchConnectedSeniors() {
+      try {
+        const response = await fetch("/api/v1/relationship/connected", {
+          headers: { 
+            "Authorization": `Bearer ${sessionStorage.getItem("token")}` 
           }
-        })
-        .catch(error => console.error("Error fetching seniors:", error));
+        });
+
+        if (response.ok) {
+          const relationships = await response.json();
+          console.log("Connected relationships:", relationships);
+          
+          // Filter to get only seniors
+          const connectedSeniors = relationships.filter(rel => rel.related_user.role === 'senior');
+          
+          // Transform the data to match the expected format
+          this.seniors = connectedSeniors.map(rel => ({
+            id: rel.related_user.id,
+            name: rel.related_user.username,
+            relation: this.getDisplayRelationship(rel),
+            email: rel.related_user.email,
+            profile_pic: rel.related_user.profile_pic || "/static/profile-placeholder.png",
+            health: "Unknown", // We don't have health data yet
+            daily_summary: {
+              medications: "N/A",
+              meals: "N/A", 
+              water: "N/A",
+              steps: "N/A",
+              appointments: "N/A"
+            }
+          }));
+
+          // Select first senior by default
+          if (this.seniors.length > 0) {
+            this.selectedSenior = this.seniors[0];
+          } else {
+            this.selectedSenior = null;
+          }
+
+          // Save seniors data to localStorage for other components
+          localStorage.setItem('seniors', JSON.stringify(this.seniors));
+          console.log('Family - Connected seniors loaded:', this.seniors);
+
+        } else {
+          console.error("Failed to load connected seniors:", response.status);
+          this.seniors = [];
+          this.selectedSenior = null;
+        }
+      } catch (error) {
+        console.error("Error fetching connected seniors:", error);
+        this.seniors = [];
+        this.selectedSenior = null;
+      }
+    },
+
+    // Method to get the display relationship (same as in family settings)
+    getDisplayRelationship(relationship) {
+      const isFromCurrentUser = relationship.is_from_current_user;
+      const originalRelation = relationship.specific_relation || 'family member';
+      
+      // If the relationship was created by the current user, show the original relation
+      if (isFromCurrentUser) {
+        return originalRelation;
+      }
+      
+      // If the relationship was created by the other user, show the inverse
+      const relationshipMap = {
+        'father': 'child',
+        'mother': 'child',
+        'son': 'father',
+        'daughter': 'mother',
+        'grandfather': 'grandchild',
+        'grandmother': 'grandchild',
+        'grandson': 'grandparent',
+        'granddaughter': 'grandparent',
+        'brother': 'sibling',
+        'sister': 'sibling',
+        'uncle': 'nephew/niece',
+        'aunt': 'nephew/niece', 
+        'nephew': 'uncle/aunt',
+        'niece': 'uncle/aunt',
+        'cousin': 'cousin',
+        'husband': 'wife',
+        'wife': 'husband',
+        'parent': 'child',
+        'child': 'parent',
+        'grandparent': 'grandchild',
+        'grandchild': 'grandparent',
+        'sibling': 'sibling',
+        'other': 'family member'
+      };
+      
+      return relationshipMap[originalRelation] || 'family member';
     },
     // Method to select a senior for viewing their profile
     selectSenior(senior) {
@@ -99,16 +178,22 @@ Vue.component("family-dashboard", {
 
     // Method to fetch alert counts (emergency and message alerts)
     fetchAlertCounts() {
-      // Replace with your real API endpoint (backend team job)
-      fetch("/api/v1/user/messages/system", {
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
-      })
-        .then(response => response.json())
-        .then(data => {
-          this.emergencyCount = data.emergency || 0;
-          this.messageCount = data.message || 0;
-      })
-      .catch(error => console.error("Error fetching alerts:", error));
+      // Initialize with default values
+      this.emergencyCount = 0;
+      this.messageCount = 0;
+      this.messageAlerts = [];
+      
+      // TODO: Replace with real API endpoints when available
+      // fetch("/api/v1/user/messages/system", {
+      //   headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
+      // })
+      //   .then(response => response.json())
+      //   .then(data => {
+      //     this.emergencyCount = data.emergency || 0;
+      //     this.messageCount = data.message || 0;
+      //     this.messageAlerts = data.messageAlerts || [];
+      // })
+      // .catch(error => console.error("Error fetching alerts:", error));
     },
 
     openSettings() {
@@ -221,105 +306,9 @@ Vue.component("family-dashboard", {
     },
   },
   mounted() {
-    //this.fetchUserProfile();
-    //this.fetchSeniors(); // Fetch seniors assigned to the family member
-    //this.fetchAlertCounts(); // Fetch alert counts
-
-    // Demo user profile for family member
-    this.user = {
-      username: "DemoFamily",
-      email: "demo@family.com",
-      profile_pic: "/static/profile-placeholder.png" 
-    };
-
-    // Demo seniors with family relationships
-    this.seniors = [
-      {
-        id: 1,
-        name: "Grandpa Robert",
-        relation: "Grandfather",
-        email: "robert@email.com",
-        health: "Good",
-        profile_pic: "/static/senior1.jpeg",
-        daily_summary: {
-          medications: "2/3 taken",
-          meals: "3/3 completed",
-          water: "6/8 glasses", 
-          steps: "2,500 steps",
-          appointments: "1 today"
-        }
-      },
-      {
-        id: 2,
-        name: "Aunt Elizabeth",
-        relation: "Aunt",
-        email: "elizabeth@email.com",
-        health: "Excellent",
-        profile_pic: "/static/senior2.jpeg",
-        daily_summary: {
-          medications: "3/3 taken",
-          meals: "2/3 completed",
-          water: "7/8 glasses",
-          steps: "3,200 steps", 
-          appointments: "None today"
-        }
-      },
-      {
-        id: 3,
-        name: "Uncle John",
-        relation: "Uncle",
-        email: "john@email.com",
-        health: "Fair",
-        profile_pic: "/static/profile-placeholder.png",
-        daily_summary: {
-          medications: "1/2 taken",
-          meals: "3/3 completed",
-          water: "4/8 glasses",
-          steps: "1,800 steps",
-          appointments: "2 today"
-        }
-      }
-    ];
-    
-    // Save seniors data to localStorage for other components to use
-    localStorage.setItem('seniors', JSON.stringify(this.seniors));
-    console.log('Family - Seniors data saved to localStorage:', this.seniors);
-    this.selectedSenior = null;
-
-    // Demo message alerts with family member names
-    this.messageAlerts = [
-      {
-        id: 1,
-        seniorName: "Grandpa Robert",
-        message: "Grandpa Robert missed today's breakfast",
-        timestamp: new Date().toLocaleString(),
-        type: "meal"
-      },
-      {
-        id: 2,
-        seniorName: "Aunt Elizabeth",
-        message: "Aunt Elizabeth hasn't taken her evening medication",
-        timestamp: new Date().toLocaleString(),
-        type: "medication"
-      },
-      {
-        id: 3,
-        seniorName: "Uncle John",
-        message: "Uncle John's blood pressure reading is unusually high",
-        timestamp: new Date().toLocaleString(),
-        type: "health"
-      }
-    ];
-    this.messageCount = this.messageAlerts.length;
-
-    // Demo alert counts
-    this.emergencyCount = 2;
-    this.messageCount = 4;
-
-    // Auto-refresh message alerts every 10 seconds
-    setInterval(() => {
-      this.refreshMessageAlerts();
-    }, 10000); // 10 seconds = 10000 milliseconds
+    this.fetchUserProfile();
+    this.fetchConnectedSeniors(); // Fetch seniors connected to the family member
+    this.fetchAlertCounts(); // Fetch alert counts
   },
   template: `
     <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
@@ -446,8 +435,12 @@ Vue.component("family-dashboard", {
 
       <!-- Seniors Grid -->
       <div class="container mt-4" >
-        <h5 class="mb-3">Family Members you are monitoring:</h5>
+        <h5 class="mb-3">Seniors you are connected to:</h5>
         <div class="row justify-content-center">
+          <div v-if="seniors.length === 0" class="col-12 text-center py-5">
+            <img src="/static/nothing_here.jpeg" class="mb-3" width="200" height="150" alt="No connections">
+            <p class="text-muted">You are not connected to any seniors yet.</p>
+          </div>
           <div v-for="senior in seniors" :key="senior.id" class="col-6 col-md-3 mb-4" >
             <div class="card p-3 align-items-center text-center" style="background: linear-gradient(120deg,rgb(180, 237, 205) 0%,rgb(155, 211, 115) 100%); min-height: 140px;">
               <img :src="senior.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle mb-2" width="70" height="70" :alt="senior.name">

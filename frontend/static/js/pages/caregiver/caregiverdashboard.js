@@ -187,6 +187,8 @@
         });
         if (response.ok) {
           this.invitations = await response.json();
+          // Update the pending invitations count
+          this.pendingInvitationsCount = this.invitations.length;
         } else {
           console.error("Error fetching invitations:", response.statusText);
         }
@@ -194,6 +196,23 @@
         console.error("Error fetching invitations:", error);
       } finally {
         this.loadingInvitations = false;
+      }
+    },
+
+    // Method to refresh invitation count without opening modal
+    async refreshInvitationCount() {
+      try {
+        const response = await fetch("/api/v1/relationship/invitations", {
+          headers: {
+            "Authorization": `Bearer ${sessionStorage.getItem("token")}`
+          }
+        });
+        if (response.ok) {
+          const invitations = await response.json();
+          this.pendingInvitationsCount = invitations.length;
+        }
+      } catch (error) {
+        console.error("Error refreshing invitation count:", error);
       }
     },
 
@@ -237,7 +256,7 @@
 
   },
   mounted() {
-    // Add custom CSS animations for the modal
+    // Add custom CSS animations for the modal and pulse effect
     const style = document.createElement('style');
     style.textContent = `
       @keyframes modalSlideIn {
@@ -250,6 +269,23 @@
           transform: translateY(0) scale(1);
         }
       }
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+          opacity: 1;
+        }
+        50% {
+          transform: scale(1.2);
+          opacity: 0.8;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      .pulse-animation {
+        animation: pulse 2s infinite;
+      }
     `;
     document.head.appendChild(style);
 
@@ -257,96 +293,10 @@
     this.fetchSeniors(); // Fetch seniors assigned to the caregiver
     this.fetchAlertCounts(); // Fetch alert counts
 
-    // Demo data can be removed once real APIs are working
-    /*
-    // Demo user profile
-    this.user = {
-    username: "DemoCaregiver",
-    email: "demo@care.com",
-    profile_pic: "/static/caregiver1.jpeg" 
-    };
-    */
-
-    // Demo seniors
-    this.seniors = [
-      {
-        id: 1,
-        name: "Michael",
-        email: "senior1@email.com",
-        health: "Good",
-        profile_pic: "/static/senior1.jpeg",
-        daily_summary: {
-          medications: "2/3 taken",
-          meals: "3/3 completed",
-          water: "6/8 glasses", 
-          steps: "2,500 steps",
-          appointments: "1 today"
-        }
-      },
-      {
-        id: 2,
-        name: "Sarah",
-        email: "senior2@email.com",
-        health: "Excellent",
-        profile_pic: "/static/senior2.jpeg",
-        daily_summary: {
-          medications: "3/3 taken",
-          meals: "2/3 completed",
-          water: "7/8 glasses",
-          steps: "3,200 steps", 
-          appointments: "None today"
-        }
-      },
-      {
-        id: 3,
-        name: "John",
-        email: "senior3@email.com",
-        health: "Fair",
-        profile_pic: "/static/profile-placeholder.png",
-        daily_summary: {
-          medications: "1/2 taken",
-          meals: "3/3 completed",
-          water: "4/8 glasses",
-          steps: "1,800 steps",
-          appointments: "2 today"
-        }
-      }
-    ];
-    
-    // Save seniors data to localStorage for other components to use
-    localStorage.setItem('seniors', JSON.stringify(this.seniors));
-    console.log('Seniors data saved to localStorage:', this.seniors);
-    this.selectedSenior = null;
-
-    // Demo message alerts
-    this.messageAlerts = [
-      {
-        id: 1,
-        seniorName: "Michael",
-        message: "Michael missed today's breakfast",
-        timestamp: new Date().toLocaleString(),
-        type: "meal"
-      },
-      {
-        id: 2,
-        seniorName: "Sarah",
-        message: "Sarah hasn't taken her evening medication",
-        timestamp: new Date().toLocaleString(),
-        type: "medication"
-      },
-      {
-        id: 3,
-        seniorName: "John",
-        message: "John's blood pressure reading is unusually high",
-        timestamp: new Date().toLocaleString(),
-        type: "health"
-      }
-    ];
-    this.messageCount = this.messageAlerts.length;
-
-    // Demo alert counts
-    this.emergencyCount = 3;
-    this.messageCount = 5;
+    // Auto-refresh invitation count every 30 seconds
+    setInterval(() => {
+      this.refreshInvitationCount();
+    }, 30000); // 30 seconds
 
     // Auto-refresh message alerts every 10 seconds
     setInterval(() => {
@@ -427,7 +377,8 @@
                   @click="openInvitationsModal">
             <i class="fa fa-user-plus me-2"></i> Invitations
             <span v-if="pendingInvitationsCount > 0"
-                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-info">
+                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger pulse-animation"
+                  style="font-size: 0.75rem; min-width: 20px; animation: pulse 2s infinite;">
               {{ pendingInvitationsCount }}
             </span>
           </button>

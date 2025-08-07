@@ -1,29 +1,31 @@
 Vue.component("settings-page", {
   data() {
     return {
-      activeCategory: "Care Network",
+      activeCategory: "Family",
       invitations: [],
       caregivers: [],
       familyMembers: [],
       showInviteModal: false,
       showCaregiverListModal: false,
+      showFamilyListModal: false,
       availableCaregivers: [],
       selectedCaregiver: null,
       inviteEmail: "",
       inviteType: "caregiver",
       loading: false,
       loadingCaregivers: false,
+      loadingFamily: false,
       message: ""
     };
   },
   mounted() {
-    // Set default category to Care Network to show invitations
-    this.setCategory('Care Network');
+    // Set default category to Family to show invitations
+    this.setCategory('Family');
   },
   methods: {
     setCategory(category) {
       this.activeCategory = category;
-      if (category === 'Care Network') {
+      if (category === 'Family') {
         this.loadInvitations();
         this.loadCaregivers();
       }
@@ -45,10 +47,27 @@ Vue.component("settings-page", {
     async loadCaregivers() {
       try {
         // Load associated caregivers and family members
-        // This would need a separate API endpoint to get current relationships
-        console.log("Loading caregivers...");
+        console.log("Loading connected members...");
+        const response = await fetch("/api/v1/relationship/connected", {
+          headers: {
+            "Authorization": `Bearer ${sessionStorage.getItem("token")}`
+          }
+        });
+        
+        console.log("Response status:", response.status);
+        
+        if (response.ok) {
+          const relationships = await response.json();
+          console.log("Received relationships:", relationships);
+          this.familyMembers = relationships.filter(rel => rel.relation_type === 'family');
+          this.caregivers = relationships.filter(rel => rel.relation_type === 'caregiver');
+          console.log("Family members:", this.familyMembers);
+          console.log("Caregivers:", this.caregivers);
+        } else {
+          console.error("Failed to load relationships:", response.status, await response.text());
+        }
       } catch (error) {
-        console.error("Error loading caregivers:", error);
+        console.error("Error loading relationships:", error);
       }
     },
     showInviteForm(type) {
@@ -186,6 +205,74 @@ Vue.component("settings-page", {
         this.message = `Error ${action}ing invitation`;
         console.error("Error:", error);
       }
+    },
+    
+    showFamilyList() {
+      this.showFamilyListModal = true;
+      this.loadingFamily = true;
+      this.loadCaregivers().then(() => {
+        this.loadingFamily = false;
+      });
+    },
+
+    // Method to get the inverse relationship from the current user's perspective
+    getInverseRelationship(originalRelation, isFromUser) {
+      // If the relationship was created by the current user, show the original relation
+      if (isFromUser) {
+        return originalRelation;
+      }
+      
+      // If the relationship was created by the other user, show the inverse
+      const relationshipMap = {
+        'father': 'child',
+        'mother': 'child',
+        'son': 'father',
+        'daughter': 'mother',
+        'grandfather': 'grandchild',
+        'grandmother': 'grandchild',
+        'grandson': 'grandparent',
+        'granddaughter': 'grandparent',
+        'brother': 'sibling',
+        'sister': 'sibling',
+        'uncle': 'nephew/niece',
+        'aunt': 'nephew/niece', 
+        'nephew': 'uncle/aunt',
+        'niece': 'uncle/aunt',
+        'cousin': 'cousin',
+        'husband': 'wife',
+        'wife': 'husband',
+        'parent': 'child',
+        'child': 'parent',
+        'grandparent': 'grandchild',
+        'grandchild': 'grandparent',
+        'sibling': 'sibling',
+        'other': 'family member'
+      };
+      
+      return relationshipMap[originalRelation] || 'family member';
+    },
+
+    // Method to get the display relationship for a family member
+    getDisplayRelationship(member) {
+      // Use the is_from_current_user flag from the backend
+      const isFromCurrentUser = member.is_from_current_user;
+      
+      return this.getInverseRelationship(member.specific_relation || 'family member', isFromCurrentUser);
+    },
+
+    // Helper method to get current user ID (you may need to adapt this based on your auth system)
+    getCurrentUserId() {
+      try {
+        const token = sessionStorage.getItem("token");
+        if (token) {
+          // Decode JWT token to get user ID (basic implementation)
+          const payload = JSON.parse(atob(token.split('.')[1]));
+          return payload.user_id || payload.sub || payload.id;
+        }
+      } catch (error) {
+        console.error("Error getting current user ID:", error);
+      }
+      return null;
     }
   },
   template: `
@@ -229,10 +316,10 @@ Vue.component("settings-page", {
               >Privacy</li>
               <li 
                 class="list-group-item text-dark fw-semibold"
-                :class="{ active: activeCategory === 'Care Network' }"
-                @click="setCategory('Care Network')"
+                :class="{ active: activeCategory === 'Family' }"
+                @click="setCategory('Family')"
                 style="cursor: pointer; background: white; backdrop-filter: blur(10px); border: none;"
-              >Care Network</li>
+              >Family</li>
               <li 
                 class="list-group-item text-dark fw-semibold"
                 :class="{ active: activeCategory === 'Caregiver Management' }"
@@ -336,6 +423,74 @@ Vue.component("settings-page", {
                 </div>
               </div>
 
+              <!-- Notifications -->
+              <div v-if="activeCategory === 'Notifications'">
+                <h4 class="mb-4 text-center fw-bold">
+                  <i class="fas fa-bell me-2"></i>
+                  Notification Settings
+                </h4>
+                <div class="text-center">
+                  <div class="alert alert-info" role="alert">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Notification Preferences</strong><br>
+                    Manage your notification preferences and alert settings here.
+                  </div>
+                </div>
+              </div>
+
+              <!-- Privacy -->
+              <div v-if="activeCategory === 'Privacy'">
+                <h4 class="mb-4 text-center fw-bold">
+                  <i class="fas fa-shield-alt me-2"></i>
+                  Privacy & Security
+                </h4>
+                <div class="text-center">
+                  <div class="alert alert-info" role="alert">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Privacy Settings</strong><br>
+                    Manage your privacy preferences and security settings here.
+                  </div>
+                </div>
+              </div>
+
+              <!-- Family -->
+              <div v-if="activeCategory === 'Family'">
+                <!-- Success/Error Messages -->
+                <div v-if="message" class="alert alert-info alert-dismissible fade show" role="alert">
+                  {{ message }}
+                  <button type="button" class="btn-close" @click="message = ''" aria-label="Close"></button>
+                </div>
+
+                <h4 class="mb-4 text-center fw-bold">
+                  <i class="fas fa-heart text-danger me-2"></i>
+                  Manage Your Family Circle
+                </h4>
+                
+                <!-- Family Management Buttons -->
+                <div class="d-flex flex-column gap-5 mb-4">
+                  <div class="d-flex justify-content-center">
+                    <family-invite-management @invitation-sent="loadInvitations" @invitation-updated="loadInvitations"></family-invite-management>
+                  </div>
+                  <div class="d-flex justify-content-center" style="margin-top: 5px;">
+                    <button class="btn btn-lg fw-semibold" 
+                            style="background: linear-gradient(45deg, #3498db, #2980b9); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); padding: 15px 20px; min-height: 60px; display: flex; align-items: center; justify-content: flex-start; min-width: 200px;"
+                            @click="showFamilyList()">
+                      <i class="fas fa-users "></i>
+                      Connected Members
+                    </button>
+                  </div>
+                </div>
+
+                <!-- No invitations message -->
+                <div v-if="invitations.length === 0" class="text-center">
+                  <div class="alert alert-light" role="alert">
+                    <i class="fas fa-heart me-2 text-danger"></i>
+                    <strong>Your family circle is waiting to grow!</strong><br>
+                    Use the family invite button above to connect with family members and seniors you care about.
+                  </div>
+                </div>
+              </div>
+
               <!-- Caregiver Management -->
               <div v-if="activeCategory === 'Caregiver Management'">
                 <!-- Success/Error Messages -->
@@ -344,21 +499,43 @@ Vue.component("settings-page", {
                   <button type="button" class="btn-close" @click="message = ''" aria-label="Close"></button>
                 </div>
 
-                <h4 class="mb-4 text-center fw-bold">Manage Your Care Network</h4>
+                <h4 class="mb-4 text-center fw-bold">
+                  <i class="fas fa-user-nurse me-2"></i>
+                  Professional Care Network
+                </h4>
                 
-                <!-- Action Buttons -->
+                <!-- Caregiver Invite Button -->
                 <div class="row g-3 text-center mb-4">
                   <div class="col-12">
-                    <senior-invite-management @invitation-sent="loadInvitations" @invitation-updated="loadInvitations"></senior-invite-management>
+                    <button class="btn btn-lg fw-semibold" 
+                            style="background: linear-gradient(45deg, #27ae60, #2ecc71); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); padding: 15px 30px;"
+                            @click="showInviteForm('caregiver')">
+                      <i class="fas fa-user-plus me-2"></i>
+                      Invite Caregiver
+                    </button>
                   </div>
                 </div>
-
-                <!-- No invitations message -->
-                <div v-if="invitations.length === 0" class="text-center">
-                  <div class="alert alert-light" role="alert">
+                
+                <div class="text-center">
+                  <div class="alert alert-info" role="alert">
                     <i class="fas fa-info-circle me-2"></i>
-                    <strong>No pending invitations</strong><br>
-                    Use the invite buttons above to invite caregivers or family members to help manage your care.
+                    <strong>Professional Care Management</strong><br>
+                    This section manages your professional caregiver network and care coordination.
+                  </div>
+                </div>
+              </div>
+
+              <!-- App Tutorial -->
+              <div v-if="activeCategory === 'App Tutorial'">
+                <h4 class="mb-4 text-center fw-bold">
+                  <i class="fas fa-graduation-cap me-2"></i>
+                  App Tutorial & Help
+                </h4>
+                <div class="text-center">
+                  <div class="alert alert-info" role="alert">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Learning Resources</strong><br>
+                    Access tutorials, guides, and help resources to get the most out of the app.
                   </div>
                 </div>
               </div>
@@ -374,7 +551,8 @@ Vue.component("settings-page", {
                         <i class="fas fa-users me-2"></i>
                         Select {{ inviteType === 'caregiver' ? 'Caregiver' : 'Family Member' }} to Invite
                       </h5>
-                      <button type="button" class="btn-close btn-close-white" @click="showCaregiverListModal = false"></button>
+                      <button type="button" class="btn-close btn-close-white" @click="showCaregiverListModal = false" 
+                              style="filter: brightness(0) invert(1); opacity: 1;" aria-label="Close"></button>
                     </div>
                     
                     <!-- Modal Body -->
@@ -436,6 +614,84 @@ Vue.component("settings-page", {
                         <span v-if="loading" class="spinner-border spinner-border-sm me-2"></span>
                         <i v-else class="fas fa-paper-plane me-2"></i>
                         Send Invitation
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Family Members List Modal -->
+              <div v-if="showFamilyListModal" class="modal d-block" 
+                   style="background-color: rgba(0,0,0,0.5);">
+                <div class="modal-dialog modal-lg modal-dialog-centered">
+                  <div class="modal-content" style="border-radius: 15px;">
+                    <!-- Header -->
+                    <div class="modal-header bg-info text-white" style="border-radius: 15px 15px 0 0;">
+                      <h5 class="modal-title">
+                        <i class="fas fa-users me-2"></i>
+                        Your Family Circle
+                      </h5>
+                      <button type="button" class="btn-close btn-close-white" @click="showFamilyListModal = false"></button>
+                    </div>
+                    
+                    <!-- Modal Body -->
+                    <div class="modal-body" style="padding: 2rem;">
+                      <!-- Loading State -->
+                      <div v-if="loadingFamily" class="text-center py-4">
+                        <div class="spinner-border text-primary mb-3" role="status">
+                          <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p>Loading your family members...</p>
+                      </div>
+                      
+                      <!-- Family Members List -->
+                      <div v-else-if="familyMembers.length > 0">
+                        <p class="text-muted mb-4">Your connected family members and their relationship to you:</p>
+                        
+                        <div class="list-group">
+                          <div v-for="member in familyMembers" :key="member.id" 
+                               class="list-group-item d-flex align-items-center p-3"
+                               style="border-radius: 10px; margin-bottom: 10px; border: 2px solid #e9ecef;">
+                            
+                            <!-- Profile Picture -->
+                            <img :src="member.related_user.profile_pic || '/static/profile-placeholder.png'" 
+                                 class="rounded-circle me-3" 
+                                 width="60" height="60" alt="Profile"
+                                 style="object-fit: cover;">
+                            
+                            <!-- User Info -->
+                            <div class="flex-grow-1">
+                              <h6 class="mb-1 fw-bold">{{ member.related_user.username }}</h6>
+                              <small class="text-muted">{{ member.related_user.email }}</small>
+                              <!-- Relationship Badge -->
+                              <div class="mt-1">
+                                <span class="badge bg-primary rounded-pill">
+                                  {{ getDisplayRelationship(member) }}
+                                </span>
+                              </div>
+                            </div>
+                            
+                            <!-- Relationship Info -->
+                            <div class="text-end">
+                              <small class="text-muted">Connected since</small><br>
+                              <small class="fw-bold">{{ new Date(member.created_at).toLocaleDateString() }}</small>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <!-- No Family Members -->
+                      <div v-else class="text-center py-5">
+                        <i class="fas fa-heart fa-3x text-muted mb-3"></i>
+                        <h5>No Family Members Connected</h5>
+                        <p class="text-muted">You haven't connected with any family members yet. Use the invite button to start building your family circle.</p>
+                      </div>
+                    </div>
+                    
+                    <!-- Footer -->
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-secondary" @click="showFamilyListModal = false">
+                        Close
                       </button>
                     </div>
                   </div>

@@ -35,8 +35,13 @@ def send_relationship_invite():
     to_user_id = data.get("to_user_id")
     to_user_email = data.get("to_user_email")  # Alternative way to invite by email
     relation_type = data.get("relation_type")
-    specific_relation = data.get("specific_relation")  # New field for specific relationship
-    custom_message = data.get("custom_message")  # New field for custom message
+    
+    # Support both old and new relationship field formats
+    specific_relation = data.get("specific_relation")  # Legacy field for backward compatibility
+    your_relation_to_them = data.get("your_relation_to_them")  # New bidirectional field
+    their_relation_to_you = data.get("their_relation_to_you")  # New bidirectional field
+    
+    custom_message = data.get("custom_message")  # Custom message field
 
     # Find user by email if email is provided instead of ID
     if to_user_email and not to_user_id:
@@ -78,7 +83,9 @@ def send_relationship_invite():
         from_user_id=from_user_id,
         to_user_id=to_user_id,
         relation_type=relation_type,
-        specific_relation=specific_relation,
+        specific_relation=specific_relation,  # Keep legacy field for backward compatibility
+        your_relation_to_them=your_relation_to_them,  # New bidirectional field
+        their_relation_to_you=their_relation_to_you,  # New bidirectional field
         custom_message=custom_message,
         status="pending"
     )
@@ -111,7 +118,9 @@ def get_my_invitations():
                 "profile_pic": invite.from_user.profile_pic or "/static/profile-placeholder.png"
             },
             "relation_type": invite.relation_type,
-            "specific_relation": invite.specific_relation,
+            "specific_relation": invite.specific_relation,  # Legacy field for backward compatibility
+            "your_relation_to_them": invite.your_relation_to_them,  # New bidirectional field
+            "their_relation_to_you": invite.their_relation_to_you,  # New bidirectional field
             "custom_message": invite.custom_message,
             "created_at": invite.created_at.isoformat()
         }
@@ -167,12 +176,67 @@ def respond_to_invite(invite_id):
         ).first()
 
         if not exists:
+            # Determine which relationship to store based on the direction
+            # If the invite has bidirectional data, use your_relation_to_them for the stored relation
+            stored_relation = invite.your_relation_to_them or invite.specific_relation
+            
             db.session.execute(senior_association.insert().values(
                 senior_id=senior_id,
                 related_id=related_id,
                 relation_type=invite.relation_type,
-                specific_relation=invite.specific_relation
+                specific_relation=stored_relation
             ))
             db.session.commit()
 
     return jsonify({"message": f"Invitation {action}ed successfully"}), 200
+
+@relationship_bp.route("/connected", methods=["GET"])
+@jwt_required()
+def get_connected_members():
+    '''Function to get all connected family members and caregivers for current user'''
+    current_user_id = int(get_jwt_identity())
+    current_user = User.query.get(current_user_id)
+    
+    connected_members = []
+    
+    try:
+        # Get all relationships where current user is involved
+        relationships = db.session.execute(
+            db.select(senior_association).where(
+                (senior_association.c.senior_id == current_user_id) |
+                (senior_association.c.related_id == current_user_id)
+            )
+        ).fetchall()
+        
+        for relationship in relationships:
+            # Determine the other user in the relationship
+            if relationship.senior_id == current_user_id:
+                other_user_id = relationship.related_id
+                is_from_current_user = True
+            else:
+                other_user_id = relationship.senior_id
+                is_from_current_user = False
+            
+            # Get the other user's details
+            other_user = User.query.get(other_user_id)
+            if other_user:
+                connected_members.append({
+                    "id": relationship.senior_id if relationship.senior_id != current_user_id else relationship.related_id,
+                    "relation_type": relationship.relation_type,
+                    "specific_relation": relationship.specific_relation,
+                    "is_from_current_user": is_from_current_user,
+                    "created_at": "2025-08-07",  # We can add timestamp later
+                    "related_user": {
+                        "id": other_user.id,
+                        "username": other_user.username,
+                        "email": other_user.email,
+                        "profile_pic": other_user.profile_pic or "/static/profile-placeholder.png",
+                        "role": other_user.role.name
+                    }
+                })
+        
+        return jsonify(connected_members), 200
+        
+    except Exception as e:
+        print(f"Error getting connected members: {e}")
+        return jsonify({"error": "Failed to load connected members"}), 500

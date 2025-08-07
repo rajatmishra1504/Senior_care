@@ -160,7 +160,9 @@ class RelationshipInvitation(db.Model):
     from_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     to_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     relation_type = db.Column(db.String(20), nullable=False)  # 'caregiver' or 'family'
-    specific_relation = db.Column(db.String(50), nullable=True)  # 'son', 'father', 'grandfather', etc.
+    specific_relation = db.Column(db.String(50), nullable=True)  # Legacy field for backward compatibility
+    your_relation_to_them = db.Column(db.String(50), nullable=True)  # How inviter is related to invitee
+    their_relation_to_you = db.Column(db.String(50), nullable=True)  # How invitee is related to inviter
     custom_message = db.Column(db.Text, nullable=True)  # Custom invitation message
     status = db.Column(db.String(20), nullable=False, default='pending')
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))

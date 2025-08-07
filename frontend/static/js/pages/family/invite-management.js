@@ -5,7 +5,8 @@ Vue.component("family-invite-management", {
       inviteForm: {
         email: "",
         relation_type: "family",
-        specific_relation: "",
+        your_relation_to_them: "",
+        their_relation_to_you: "",
         custom_message: ""
       },
       relationshipOptions: [
@@ -79,13 +80,14 @@ Vue.component("family-invite-management", {
       this.inviteForm = {
         email: "",
         relation_type: "family",
-        specific_relation: "",
+        your_relation_to_them: "",
+        their_relation_to_you: "",
         custom_message: ""
       };
     },
 
     async sendInvitation() {
-      if (!this.inviteForm.email || !this.inviteForm.specific_relation) {
+      if (!this.inviteForm.email || !this.inviteForm.your_relation_to_them || !this.inviteForm.their_relation_to_you) {
         this.showMessage("Please fill in all required fields", "error");
         return;
       }
@@ -101,7 +103,8 @@ Vue.component("family-invite-management", {
           body: JSON.stringify({
             to_user_email: this.inviteForm.email,
             relation_type: this.inviteForm.relation_type,
-            specific_relation: this.inviteForm.specific_relation,
+            your_relation_to_them: this.inviteForm.your_relation_to_them,
+            their_relation_to_you: this.inviteForm.their_relation_to_you,
             custom_message: this.inviteForm.custom_message
           })
         });
@@ -166,15 +169,15 @@ Vue.component("family-invite-management", {
     <div class="invite-management">
       <!-- Action Buttons -->
       <div class="text-center mb-4">
-        <div class="d-flex justify-content-center gap-3 flex-wrap">
-          <button class="btn btn-primary btn-lg" @click="openInviteModal" 
-                  style="background: linear-gradient(45deg, #007bff, #0056b3); border: none; border-radius: 25px; padding: 12px 30px; box-shadow: 0 4px 15px rgba(0,123,255,0.3);">
-            <i class="fas fa-heart me-2"></i>
+        <div class="d-flex justify-content-center gap-5 flex-wrap" style="gap: 3rem !important;">
+          <button class="btn btn-lg fw-semibold" @click="openInviteModal" 
+                  style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); padding: 15px 20px; min-height: 60px; display: flex; align-items: center; justify-content: flex-start; min-width: 200px;">
+            <i class="fas fa-heart me-3"></i>
             Connect with Family
           </button>
-          <button class="btn btn-success btn-lg" @click="openViewInvitesModal" 
-                  style="background: linear-gradient(45deg, #28a745, #20c997); border: none; border-radius: 25px; padding: 12px 30px; box-shadow: 0 4px 15px rgba(40,167,69,0.3);">
-            <i class="fas fa-inbox me-2"></i>
+          <button class="btn btn-lg fw-semibold" @click="openViewInvitesModal" 
+                  style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); padding: 15px 20px; min-height: 60px; display: flex; align-items: center; justify-content: flex-start; min-width: 200px;">
+            <i class="fas fa-inbox me-3"></i>
             View Invites 
             <span v-if="pendingInvitations.length > 0" class="badge bg-warning ms-1">{{ pendingInvitations.length }}</span>
           </button>
@@ -213,19 +216,34 @@ Vue.component("family-invite-management", {
                          style="border-radius: 10px; border: 2px solid #e9ecef; padding: 12px;">
                 </div>
 
-                <!-- Relationship Type -->
+                <!-- Relationship Type - Your relation to them -->
                 <div class="mb-3">
-                  <label for="specific_relation" class="form-label fw-bold">
-                    <i class="fas fa-users me-1"></i>Relationship *
+                  <label for="your_relation_to_them" class="form-label fw-bold">
+                    <i class="fas fa-arrow-right me-1"></i>You are their... *
                   </label>
-                  <select class="form-select" id="specific_relation" v-model="inviteForm.specific_relation" required
+                  <select class="form-select" id="your_relation_to_them" v-model="inviteForm.your_relation_to_them" required
                           style="border-radius: 10px; border: 2px solid #e9ecef; padding: 12px;">
-                    <option value="">Select your relationship</option>
+                    <option value="">Select how you are related to them</option>
                     <option v-for="relation in relationshipOptions" :key="relation.value" :value="relation.value">
                       {{ relation.label }}
                     </option>
                   </select>
-                  <small class="form-text text-muted">How are you related to this person?</small>
+                  <small class="form-text text-muted">What are you to this person? (e.g., if they are your son, you are their father/mother)</small>
+                </div>
+
+                <!-- Relationship Type - Their relation to you -->
+                <div class="mb-3">
+                  <label for="their_relation_to_you" class="form-label fw-bold">
+                    <i class="fas fa-arrow-left me-1"></i>They are your... *
+                  </label>
+                  <select class="form-select" id="their_relation_to_you" v-model="inviteForm.their_relation_to_you" required
+                          style="border-radius: 10px; border: 2px solid #e9ecef; padding: 12px;">
+                    <option value="">Select how they are related to you</option>
+                    <option v-for="relation in relationshipOptions" :key="relation.value" :value="relation.value">
+                      {{ relation.label }}
+                    </option>
+                  </select>
+                  <small class="form-text text-muted">What are they to you? (e.g., if you are their father, they are your son/daughter)</small>
                 </div>
 
                 <!-- Custom Message -->

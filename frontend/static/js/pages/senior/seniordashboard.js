@@ -422,7 +422,7 @@ Vue.component("senior-dashboard", {
     },
 
     openSettings() {
-      this.showSettingsModal = true;
+      this.$router.push("/senior/settings");
     },
 
     async startVoiceAssist() {
