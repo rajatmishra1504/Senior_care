@@ -5,7 +5,20 @@ Vue.component("senior-profile", {
     return {
       loading: true,
       error: null,
-      senior: {},
+      senior: {
+        id: null,
+        name: '',
+        email: '',
+        health: '',
+        profile_pic: '/static/profile-placeholder.png',
+        daily_summary: {
+          medications: '',
+          meals: '',
+          water: '',
+          steps: '',
+          appointments: ''
+        }
+      },
       seniorAlerts: [],
       messageHistory: [],
       upcomingMeetings: [],
@@ -195,6 +208,11 @@ Vue.component("senior-profile", {
         alert('Please fill in all required fields');
         return;
       }
+
+      if (!this.senior || !this.senior.id) {
+        alert('Senior data not loaded yet. Please wait and try again.');
+        return;
+      }
       
       const messageData = {
         id: Date.now(),
@@ -249,6 +267,10 @@ Vue.component("senior-profile", {
     },
     
     showUserInfo() {
+      if (!this.senior || !this.senior.name) {
+        alert('Senior data not loaded yet.');
+        return;
+      }
       alert(`User: ${this.senior.name}\nEmail: ${this.senior.email}\nHealth: ${this.senior.health}`);
     },
     
@@ -259,7 +281,7 @@ Vue.component("senior-profile", {
         const messageList = this.messageHistory.map(msg => 
           `${msg.subject} (${msg.priority} priority) - ${new Date(msg.timestamp).toLocaleDateString()}`
         ).join('\n');
-        alert(`Messages for ${this.senior.name}:\n\n${messageList}`);
+        alert(`Messages for ${this.senior.name || 'Senior'}:\n\n${messageList}`);
       }
     },
     
@@ -328,19 +350,19 @@ Vue.component("senior-profile", {
         </div>
 
         <!-- Senior Profile Header -->
-        <div class="card mb-4 shadow-sm">
+        <div v-if="senior && senior.id" class="card mb-4 shadow-sm">
           <div class="card-body">
             <div class="d-flex align-items-center">
-              <img :src="senior.profile_pic || '/static/profile-placeholder.png'" 
+              <img :src="(senior && senior.profile_pic) || '/static/profile-placeholder.png'" 
                    width="120" height="120" 
                    class="rounded-circle me-4 border border-3 border-primary shadow" />
               <div class="flex-grow-1">
-                <h3 class="mb-2">{{ senior.name }}</h3>
+                <h3 class="mb-2">{{ senior && senior.name || 'Loading...' }}</h3>
                 <p class="mb-1 text-muted">
-                  <i class="fa fa-envelope me-3"></i>{{ senior.email }}
+                  <i class="fa fa-envelope me-3"></i>{{ senior && senior.email || '' }}
                 </p>
                 <span class="badge bg-success fs-6">
-                  <i class="fa fa-heart me-1"></i>Health: {{ senior.health }}
+                  <i class="fa fa-heart me-1"></i>Health: {{ senior && senior.health || 'Unknown' }}
                 </span>
               </div>
               <div class="d-flex flex-column gap-2">
@@ -379,7 +401,7 @@ Vue.component("senior-profile", {
           <div class="card-header bg-warning text-dark">
             <h5 class="mb-0">
               <i class="fa fa-exclamation-triangle me-2"></i>
-              Current Alerts for {{ senior.name }}
+              Current Alerts for {{ senior.name || 'Senior' }}
             </h5>
           </div>
           <div class="card-body">
@@ -404,7 +426,7 @@ Vue.component("senior-profile", {
         <div v-if="showMessageForm" class="card mb-4 border-primary">
           <div class="card-header bg-primary text-white">
             <h5 class="mb-0">
-              <i class="fa fa-paper-plane me-2"></i> Send Message to {{ senior.name }}
+              <i class="fa fa-paper-plane me-2"></i> Send Message to {{ senior.name || 'Senior' }}
             </h5>
           </div>
           <div class="card-body">
@@ -468,25 +490,25 @@ Vue.component("senior-profile", {
               <div class="col-md-6">
                 <p class="mb-2">
                   <strong><i class="fa fa-pills me-5 text-primary"></i> Medications:</strong> 
-                  {{ senior.daily_summary.medications }}
+                  {{ senior.daily_summary && senior.daily_summary.medications || 'Not tracked' }}
                 </p>
                 <p class="mb-2">
                   <strong><i class="fa fa-utensils me-5 text-success"></i> Meals:</strong> 
-                  {{ senior.daily_summary.meals }}
+                  {{ senior.daily_summary && senior.daily_summary.meals || 'Not tracked' }}
                 </p>
                 <p class="mb-2">
                   <strong><i class="fa fa-tint me-5 text-info"></i> Water Intake:</strong> 
-                  {{ senior.daily_summary.water }}
+                  {{ senior.daily_summary && senior.daily_summary.water || 'Not tracked' }}
                 </p>
               </div>
               <div class="col-md-6">
                 <p class="mb-2">
                   <strong><i class="fa fa-walking me-5 text-warning"></i> Steps Walked:</strong> 
-                  {{ senior.daily_summary.steps }}
+                  {{ senior.daily_summary && senior.daily_summary.steps || 'Not tracked' }}
                 </p>
                 <p class="mb-2">
                   <strong><i class="fa fa-calendar me-5 text-danger"></i> Appointments:</strong> 
-                  {{ senior.daily_summary.appointments }}
+                  {{ senior.daily_summary && senior.daily_summary.appointments || 'None today' }}
                 </p>
               </div>
             </div>
@@ -536,7 +558,7 @@ Vue.component("senior-profile", {
           <!-- Modal Header -->
           <div class="p-3 border-bottom">
             <div class="d-flex justify-content-between align-items-center">
-              <h6 class="mb-0">Upcoming Meetings - {{ senior.name }}</h6>
+              <h6 class="mb-0">Upcoming Meetings - {{ senior.name || 'Senior' }}</h6>
               <button @click="closeMeetingsModal" class="btn btn-sm btn-outline-secondary">
                 <i class="fas fa-times"></i>
               </button>
