@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User, Message  
+from backend.socket_io import emit_new_message, emit_read_receipt
 from datetime import datetime, timezone
 
 chat_bp = Blueprint('chat', __name__,  url_prefix="/api/v1/messages")
@@ -35,7 +36,20 @@ def send_message():
     )
     db.session.add(message)
     db.session.commit()
-    return jsonify({"msg": "Message sent successfully"}), 201
+    
+    # Emit real-time message
+    message_data = {
+        'id': message.id,
+        'sender_id': sender.id,
+        'receiver_id': receiver_id,
+        'content': content,
+        'timestamp': message.timestamp.isoformat(),
+        'sender_name': f"{sender.first_name} {sender.last_name}",
+        'is_read': False
+    }
+    emit_new_message(sender.id, receiver_id, message_data)
+    
+    return jsonify({"msg": "Message sent successfully", "message": message_data}), 201
 
 
 #Get messages between current user and another user
@@ -75,8 +89,16 @@ def mark_as_read(message_id):
     if not message or message.receiver_id != current_user.id:
         return jsonify({"msg": "Message not found or unauthorized"}), 404
 
+    # Only emit read receipt if message wasn't already read
+    was_unread = not message.is_read
+    
     message.is_read = True
     db.session.commit()
+    
+    # Emit read receipt to sender if message was previously unread
+    if was_unread:
+        emit_read_receipt(message.sender_id, current_user.id, message_id)
+    
     return jsonify({"msg": "Message marked as read"}), 200
 
 @chat_bp.route('/conversations', methods=['GET'])

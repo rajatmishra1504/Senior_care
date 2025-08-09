@@ -184,6 +184,73 @@ def get_system_messages():
     return jsonify({"messages": message_data})
 
 
+@api.route("/messages/counts", methods=["GET"])
+@jwt_required()
+def get_message_counts():
+    '''Function to get message and emergency alert counts'''
+    user_id = get_jwt_identity()
+    
+    # Count unread system messages
+    system_messages_count = Message.query.filter(
+        (Message.receiver_id == user_id) &
+        (Message.message_type == "system") &
+        (Message.is_read == False)
+    ).count()
+    
+    # Count emergency messages (if they exist)
+    emergency_count = Message.query.filter(
+        (Message.receiver_id == user_id) &
+        (Message.message_type == "emergency") &
+        (Message.is_read == False)
+    ).count()
+    
+    return jsonify({
+        "message": system_messages_count,
+        "emergency": emergency_count
+    })
+
+
+@api.route("/messages/<int:message_id>/read", methods=["PUT"])
+@jwt_required()
+def mark_message_as_read(message_id):
+    '''Function to mark a message as read'''
+    user_id = get_jwt_identity()
+    
+    message = Message.query.filter(
+        (Message.id == message_id) &
+        (Message.receiver_id == user_id)
+    ).first()
+    
+    if not message:
+        return jsonify({"error": "Message not found"}), 404
+    
+    message.is_read = True
+    db.session.commit()
+    
+    return jsonify({"success": True, "message": "Message marked as read"})
+
+
+@api.route("/messages/create-test", methods=["POST"])
+@jwt_required()
+def create_test_system_message():
+    '''Function to create a test system message for testing purposes'''
+    user_id = get_jwt_identity()
+    
+    # Create a sample system message
+    test_message = Message(
+        sender_id=None,  # System messages don't have a sender
+        receiver_id=user_id,
+        content="Test system alert: This is a sample notification for testing the message system.",
+        message_type="system",
+        is_read=False
+    )
+    
+    db.session.add(test_message)
+    db.session.commit()
+    
+    return jsonify({"success": True, "message": "Test system message created", "id": test_message.id})
+
+
 @api.route("/senior-dashboard", defaults={"senior_id": None}, methods=["GET"])
 @api.route("/senior-dashboard/<int:senior_id>", methods=["GET"])
 @jwt_required()

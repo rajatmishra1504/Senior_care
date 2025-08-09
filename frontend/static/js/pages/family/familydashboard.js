@@ -200,6 +200,11 @@ Vue.component("family-dashboard", {
       this.$router.push("/family/settings");
     },
 
+    // Method to navigate to chat messages page
+    goToChatMessages() {
+      this.$router.push('/family/messages');
+    },
+
     // Method to handle emergency alerts click
     handleEmergencyAlerts() {
       // For demo purposes, navigate to emergency management with a sample emergency ID
@@ -348,9 +353,9 @@ Vue.component("family-dashboard", {
 
       <!-- Alert Buttons -->
       <div class="container mt-4">
-        <div class="d-flex justify-content-center gap-3">
-          <button class="btn position-relative" 
-                  style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
+        <div class="d-flex justify-content-center gap-5 flex-wrap" style="padding: 0 30px;">
+          <button class="btn position-relative mx-3" 
+                  style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 12px;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
                   @click="handleEmergencyAlerts">
@@ -360,10 +365,20 @@ Vue.component("family-dashboard", {
               {{ emergencyCount }}
             </span>
           </button>
-          <!-- White spacer between buttons -->
-          <div style="width: 20px; height: 40px; linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);"></div>
-          <button class="btn position-relative" 
-                  style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
+          
+          <button class="btn position-relative mx-3" 
+                  style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 12px;"
+                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
+                  @click="goToChatMessages">
+            <i class="fa fa-comments me-2"></i> Chat
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-info">
+              <i class="fas fa-bolt" style="font-size: 8px;"></i>
+            </span>
+          </button>
+          
+          <button class="btn position-relative mx-3" 
+                  style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 12px;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
                   @click="toggleMessageAlerts">
@@ -425,6 +440,156 @@ Vue.component("family-dashboard", {
                           onmouseover="this.style.background='#dc3545'; this.style.color='white'"
                           onmouseout="this.style.background='transparent'; this.style.color='#dc3545'">
                     <i class="fa fa-times me-1"></i> Clear
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat Interface Panel -->
+      <div v-if="showChatInterface" class="container mt-4">
+        <div class="card shadow-sm border" style="background: linear-gradient(135deg, #f8f9fa, #e9ecef); max-height: 600px;">
+          <div class="card-header d-flex justify-content-between align-items-center" 
+               style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none;">
+            <h5 class="mb-0">
+              <i class="fa fa-comments me-2"></i> Family Chat
+            </h5>
+            <button class="btn btn-sm btn-outline-light" @click="toggleChatInterface" 
+                    style="border: 2px solid white; transition: all 0.3s ease;"
+                    onmouseover="this.style.background='rgba(255,255,255,0.2)'"
+                    onmouseout="this.style.background='transparent'">
+              <i class="fa fa-times"></i>
+            </button>
+          </div>
+          <div class="card-body p-0 d-flex" style="height: 500px;">
+            <!-- Left Sidebar - Conversations or Connected Users -->
+            <div class="border-end" style="width: 300px; background: #f8f9fa;">
+              <!-- Toggle Buttons -->
+              <div class="p-3 border-bottom bg-light">
+                <div class="btn-group w-100" role="group">
+                  <button class="btn btn-sm" 
+                          :class="!showingConnectedUsers ? 'btn-primary' : 'btn-outline-primary'"
+                          @click="showingConnectedUsers = false; selectedConversation = null">
+                    <i class="fa fa-comments me-1"></i> Chats
+                  </button>
+                  <button class="btn btn-sm" 
+                          :class="showingConnectedUsers ? 'btn-success' : 'btn-outline-success'"
+                          @click="toggleConnectedUsers">
+                    <i class="fa fa-users me-1"></i> Start New Chat
+                  </button>
+                </div>
+              </div>
+
+              <!-- Conversations List -->
+              <div v-if="!showingConnectedUsers" class="conversation-list" style="height: 420px; overflow-y: auto;">
+                <div v-if="conversations.length === 0" class="text-center text-muted py-4">
+                  <i class="fa fa-comments fa-2x mb-2"></i>
+                  <p class="mb-0 small">No conversations yet</p>
+                </div>
+                <div v-for="conversation in conversations" :key="conversation.conversation_id"
+                     class="conversation-item p-3 border-bottom cursor-pointer"
+                     :class="{ 'bg-primary text-white': selectedConversation && selectedConversation.conversation_id === conversation.conversation_id, 'bg-white': !selectedConversation || selectedConversation.conversation_id !== conversation.conversation_id }"
+                     @click="selectConversation(conversation)">
+                  <div class="d-flex align-items-center">
+                    <img :src="conversation.other_user.profile_pic || '/static/profile-placeholder.png'" 
+                         class="rounded-circle me-3" width="40" height="40" alt="Profile">
+                    <div class="flex-grow-1">
+                      <div class="d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">{{ conversation.other_user.username }}</h6>
+                        <small v-if="conversation.last_message" class="text-muted">
+                          {{ formatTime(conversation.last_message.timestamp) }}
+                        </small>
+                      </div>
+                      <small class="text-muted">{{ getRoleDisplayName(conversation.other_user.role) }}</small>
+                      <p v-if="conversation.last_message" class="mb-0 small text-truncate">
+                        {{ conversation.last_message.content }}
+                      </p>
+                      <span v-if="conversation.unread_count > 0" 
+                            class="badge bg-danger rounded-pill small">
+                        {{ conversation.unread_count }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Connected Users List -->
+              <div v-if="showingConnectedUsers" class="connected-users-list" style="height: 420px; overflow-y: auto;">
+                <div v-if="connectedUsers.length === 0" class="text-center text-muted py-4">
+                  <i class="fa fa-users fa-2x mb-2"></i>
+                  <p class="mb-0 small">No connected users</p>
+                </div>
+                <div v-for="user in connectedUsers" :key="user.id"
+                     class="user-item p-3 border-bottom cursor-pointer bg-white hover-bg-light"
+                     @click="startConversationWithUser(user)">
+                  <div class="d-flex align-items-center">
+                    <img :src="user.profile_pic || '/static/profile-placeholder.png'" 
+                         class="rounded-circle me-3" width="40" height="40" alt="Profile">
+                    <div class="flex-grow-1">
+                      <h6 class="mb-0">{{ user.username }}</h6>
+                      <small class="role-badge" :class="getRoleClass(user.role)">
+                        {{ getRoleDisplayName(user.role) }}
+                      </small>
+                    </div>
+                    <i class="fa fa-plus-circle text-success"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Side - Chat Messages -->
+            <div class="flex-grow-1 d-flex flex-column">
+              <!-- Chat Header -->
+              <div v-if="selectedConversation" class="chat-header p-3 border-bottom bg-light">
+                <div class="d-flex align-items-center">
+                  <img :src="selectedConversation.other_user.profile_pic || '/static/profile-placeholder.png'" 
+                       class="rounded-circle me-3" width="40" height="40" alt="Profile">
+                  <div>
+                    <h6 class="mb-0">{{ selectedConversation.other_user.username }}</h6>
+                    <small class="text-muted">{{ getRoleDisplayName(selectedConversation.other_user.role) }}</small>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Messages Container -->
+              <div class="messages-container flex-grow-1 p-3" 
+                   ref="messagesContainer"
+                   style="overflow-y: auto; max-height: 350px; background: #f8f9fa;">
+                <div v-if="!selectedConversation" class="text-center text-muted py-5">
+                  <i class="fa fa-comments fa-3x mb-3"></i>
+                  <p class="mb-0">Select a conversation or start a new chat</p>
+                </div>
+                <div v-else-if="messages.length === 0" class="text-center text-muted py-5">
+                  <i class="fa fa-comment fa-3x mb-3"></i>
+                  <p class="mb-0">No messages yet. Start the conversation!</p>
+                </div>
+                <div v-for="message in messages" :key="message.id" class="message-bubble mb-3">
+                  <div class="d-flex" :class="message.sender_id === currentUser.id ? 'justify-content-end' : 'justify-content-start'">
+                    <div class="message-content" 
+                         :class="message.sender_id === currentUser.id ? 'bg-primary text-white' : 'bg-white border'"
+                         style="max-width: 70%; padding: 10px 15px; border-radius: 18px; word-wrap: break-word;">
+                      <p class="mb-1">{{ message.content }}</p>
+                      <small class="message-time" 
+                             :class="message.sender_id === currentUser.id ? 'text-light' : 'text-muted'">
+                        {{ formatTime(message.timestamp) }}
+                      </small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Message Input -->
+              <div v-if="selectedConversation" class="message-input p-3 border-top bg-white">
+                <div class="input-group">
+                  <input type="text" 
+                         v-model="newMessage" 
+                         @keyup.enter="sendMessage"
+                         class="form-control" 
+                         placeholder="Type your message...">
+                  <button class="btn btn-primary" @click="sendMessage" :disabled="!newMessage.trim()">
+                    <i class="fa fa-paper-plane"></i>
                   </button>
                 </div>
               </div>

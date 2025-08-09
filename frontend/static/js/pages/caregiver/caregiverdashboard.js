@@ -103,16 +103,16 @@
 
     // Method to fetch alert counts (emergency and message alerts)
     fetchAlertCounts() {
-      // Replace with your real API endpoint (backend team job)
-      fetch("/api/v1/user/messages/system", {
+      fetch("/api/v1/user/messages/counts", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
         .then(response => response.json())
         .then(data => {
           this.emergencyCount = data.emergency || 0;
           this.messageCount = data.message || 0;
+          console.log("Alert counts fetched:", data);
       })
-      .catch(error => console.error("Error fetching alerts:", error));
+      .catch(error => console.error("Error fetching alert counts:", error));
     },
 
     openSettings() {
@@ -133,8 +133,31 @@
 
     // Method to close (clear) a specific message alert
     closeAlert(alertId) {
-      this.messageAlerts = this.messageAlerts.filter(alert => alert.id !== alertId);
-      this.messageCount = this.messageAlerts.length; // Update count
+      // Mark message as read in backend
+      fetch(`/api/v1/user/messages/${alertId}/read`, {
+        method: 'PUT',
+        headers: { 
+          'Authorization': `Bearer ${sessionStorage.getItem("token")}`,
+          'Content-Type': 'application/json'
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          // Remove from local array and update count
+          this.messageAlerts = this.messageAlerts.filter(alert => alert.id !== alertId);
+          this.messageCount = this.messageAlerts.filter(alert => !alert.isRead).length;
+          console.log("Message marked as read:", alertId);
+        } else {
+          console.error("Failed to mark message as read:", data.error);
+        }
+      })
+      .catch(error => {
+        console.error("Error marking message as read:", error);
+        // Still remove from UI even if API call fails
+        this.messageAlerts = this.messageAlerts.filter(alert => alert.id !== alertId);
+        this.messageCount = this.messageAlerts.filter(alert => !alert.isRead).length;
+      });
     },
 
     // Method to navigate to a senior's profile from an alert
@@ -149,26 +172,68 @@
       }
     },
 
+    // Method to send a quick message to a senior
+    async sendQuickMessage(senior) {
+      const message = prompt(`Send a message to ${senior.name}:`);
+      if (!message || !message.trim()) return;
+
+      try {
+        const response = await fetch("/api/v1/messages/chat/send", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionStorage.getItem("token")}`,
+          },
+          body: JSON.stringify({
+            receiver_id: senior.id,
+            content: message.trim(),
+          }),
+        });
+
+        if (response.ok) {
+          alert(`Message sent to ${senior.name} successfully!`);
+        } else {
+          alert("Error sending message.");
+        }
+      } catch (error) {
+        console.error("Error sending message:", error);
+        alert("Error sending message.");
+      }
+    },
+
+    // Method to navigate to chat messages page
+    goToChatMessages() {
+      this.$router.push('/caregiver/messages');
+    },
+
     // Method to refresh message alerts (when using real backend)
     refreshMessageAlerts() {
-      // This will fetch latest alerts from the backend
-      // For now, it's commented out since we're using demo data
-      
-      // Uncomment when backend is ready:
-      // fetch("/api/caregiver/alerts", {
-      //   headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
-      // })
-      // .then(response => response.json())
-      // .then(data => {
-      //   this.messageAlerts = data.alerts || [];
-      //   this.messageCount = this.messageAlerts.length;
-      //   this.emergencyCount = data.emergency || 0;
-      //   console.log("Alerts refreshed:", this.messageAlerts.length, "message alerts");
-      // })
-      // .catch(error => console.error("Error refreshing alerts:", error));
-      
-      // For demo purposes, just log that refresh happened
-      console.log("Auto-refreshing alerts... (using demo data)");
+      // Fetch latest alerts from the backend
+      fetch("/api/v1/user/messages/system", {
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
+      })
+      .then(response => response.json())
+      .then(data => {
+        // Transform backend message data to match frontend alert structure
+        this.messageAlerts = (data.messages || []).map(msg => ({
+          id: msg.id,
+          type: 'medication', // Default type, could be extracted from content
+          title: 'System Alert',
+          message: msg.content,
+          senior: 'Senior', // Default, could be enhanced to get actual senior name
+          timestamp: new Date(msg.timestamp),
+          isRead: msg.is_read
+        }));
+        
+        // Update count with only unread messages
+        this.messageCount = this.messageAlerts.filter(alert => !alert.isRead).length;
+        console.log("Message alerts refreshed:", this.messageAlerts.length, "total alerts,", this.messageCount, "unread");
+      })
+      .catch(error => {
+        console.error("Error refreshing message alerts:", error);
+        // Keep demo data as fallback if API fails
+        console.log("Using demo data as fallback");
+      });
     },
 
     // Invitation management methods
@@ -292,6 +357,7 @@
     this.fetchUserProfile();
     this.fetchSeniors(); // Fetch seniors assigned to the caregiver
     this.fetchAlertCounts(); // Fetch alert counts
+    this.refreshMessageAlerts(); // Fetch initial message alerts
 
     // Auto-refresh invitation count every 30 seconds
     setInterval(() => {
@@ -343,9 +409,9 @@
       <!-- Alert Buttons -->
       
       <div class="container mt-4">
-        <div class="d-flex justify-content-center gap-3">
-          <button class="btn position-relative" 
-                  style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
+        <div class="d-flex justify-content-center gap-5 flex-wrap" style="padding: 0 30px;">
+          <button class="btn position-relative mx-3" 
+                  style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 12px;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
                   @click="handleEmergencyAlerts">
@@ -355,10 +421,20 @@
               {{ emergencyCount }}
             </span>
           </button>
-          <!-- White spacer between buttons -->
-          <div style="width: 20px; height: 40px; linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);"></div>
-          <button class="btn position-relative" 
-                  style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
+          
+          <button class="btn position-relative mx-3" 
+                  style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 12px;"
+                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
+                  @click="goToChatMessages">
+            <i class="fa fa-comments me-2"></i> Chat
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success">
+              <i class="fas fa-bolt" style="font-size: 8px;"></i>
+            </span>
+          </button>
+          
+          <button class="btn position-relative mx-3" 
+                  style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 12px;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
                   @click="toggleMessageAlerts">
@@ -368,10 +444,9 @@
               {{ messageCount }}
             </span>
           </button>
-          <!-- White spacer between buttons -->
-          <div style="width: 20px; height: 40px; linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);"></div>
-          <button class="btn position-relative" 
-                  style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease;"
+          
+          <button class="btn position-relative mx-3" 
+                  style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 12px;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
                   @click="openInvitationsModal">
@@ -447,9 +522,9 @@
         <h5 class="mb-3">Seniors you are managing:</h5>
         <div class="row justify-content-center">
           <div v-for="senior in seniors" :key="senior.id" class="col-6 col-md-3 mb-4" >
-            <div class="card p-2 align-items-center" style="background: linear-gradient(120deg,rgb(237, 180, 240) 0%,rgb(115, 155, 211) 100%);">
+            <div class="card p-3 align-items-center" style="background: linear-gradient(120deg,rgb(237, 180, 240) 0%,rgb(115, 155, 211) 100%);">
               <img :src="senior.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle mb-2" width="80" height="80" :alt="senior.username">
-              <router-link :to="'/senior/' + senior.id" class="fw-semibold">{{ senior.username }}</router-link>
+              <router-link :to="'/senior/' + senior.id" class="fw-semibold text-decoration-none text-dark mb-2">{{ senior.username }}</router-link>
             </div>
           </div>
         </div>

@@ -18,6 +18,8 @@ const TutorialPage = { template: "<tutorial-page></tutorial-page>" };
 const SettingsPage = { template: "<settings-page></settings-page>" };
 const CaregiverSettingsPage = { template: "<caregiver-settings-page></caregiver-settings-page>" };
 const MessagesPage = { template: "<messages-page></messages-page>" };
+const CaregiverMessages = { template: "<caregiver-messages></caregiver-messages>" };
+const FamilyMessages = { template: "<family-messages></family-messages>" };
 const EventsPage = { template: "<events-page></events-page>" };
 
 // Know More Component (Fixed Full Width)
@@ -56,11 +58,16 @@ const routes = [
   { path: "/terms", component: Terms },
   { path: "/family/dashboard", component: FamilyDashboard, meta: { requiresAuth: true } },
   { path: "/family/settings", component: { template: "<family-settings></family-settings>" }, meta: { requiresAuth: true } },
+  { path: "/family/messages", component: FamilyMessages, meta: { requiresAuth: true } },
   { path: "/caregiver/dashboard", component: CaregiverDashboard, meta: { requiresAuth: true } },
+  { path: "/caregiver/messages", component: CaregiverMessages, meta: { requiresAuth: true } },
   { path: "/senior/dashboard", component: SeniorDashboard, meta: { requiresAuth: true } },
   { path: "/senior/explore", component: ExplorePage, meta: { requiresAuth: true } },
   { path: "/senior/tutorial", component: TutorialPage, meta: { requiresAuth: true } },
   { path: "/senior/settings", component: SettingsPage, meta: { requiresAuth: true } },
+  { path: "/senior/messages", component: MessagesPage, meta: { requiresAuth: true } },
+  { path: "/messages", component: MessagesPage, meta: { requiresAuth: true } },
+  { path: "/senior/events", component: EventsPage, meta: { requiresAuth: true } },
   { path: "/caregiver/settings", component: CaregiverSettingsPage, meta: { requiresAuth: true } },
   { path: "/senior/:id", component: SeniorProfile, meta: { requiresAuth: true } },
   { path: "/senior/:id/medicine", component: MedicineManager, meta: { requiresAuth: true } },

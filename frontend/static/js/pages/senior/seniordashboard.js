@@ -580,7 +580,8 @@ Vue.component("senior-dashboard", {
     },
 
     viewMessages() {
-      this.showMessagesModal = true;
+      // Navigate to the Messages page instead of showing modal
+      this.$router.push('/messages');
     },
 
     viewEvents() {
