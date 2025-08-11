@@ -112,8 +112,6 @@ def test_login_success(client):
     assert data['message'] == 'User login successful'
 
 
-
-
 def test_login_failure(client):
     response = client.post('/api/v1/auth/login', json={
         'email': 'testuser@gmail.com',
@@ -122,12 +120,10 @@ def test_login_failure(client):
     assert response.status_code == 401
 
 
-
 def test_user_profile_authorized(client, auth_headers):
     res = client.get('/api/v1/auth/user-profile', headers=auth_headers)
     assert res.status_code == 200
     assert 'username' in res.get_json()
-
 
 
 def test_user_profile_unauthorized(client):
@@ -138,7 +134,6 @@ def test_user_profile_unauthorized(client):
 
 
 
-# pytest test_medicines.py::test_add_medicine_success -s
 
 
 
