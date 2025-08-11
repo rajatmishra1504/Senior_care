@@ -30,9 +30,7 @@ def test_emergency_call_success(mock_emit, client, test_app, senior_token):
             role = Role(name="Caregiver")
             db.session.add(role)
             db.session.commit()
-
         senior = User.query.filter_by(email="senior@gmail.com").first()
-        
         # Add a related user
         care_giver_01 = User(
             username="caregiver01", 
@@ -42,8 +40,6 @@ def test_emergency_call_success(mock_emit, client, test_app, senior_token):
         )
         db.session.add(care_giver_01)
         db.session.commit()
-
-
         # Insert into association table manually with relation_type
         db.session.execute(
             senior_association.insert().values(
@@ -53,22 +49,18 @@ def test_emergency_call_success(mock_emit, client, test_app, senior_token):
             )
         )
         db.session.commit()
-
-
     # Perform the emergency call
     res = client.post("/api/v1/emergency/", headers=senior_token)
     data = res.get_json()
-
     assert res.status_code == 200
     assert "room" in data
     assert "jitsi_url" in data
     assert data["jitsi_url"].startswith("https://meet.jit.si/senior-")
-
     # Confirm socket emit was called
     mock_emit.assert_called()
 
 
-# Emergency call when senior has no related users (Edge Case)
+# Emergency call when senior has no related users
 def test_emergency_call_no_related_users(client, test_app, senior_token):
     with test_app.app_context():
         senior = User.query.filter_by(email="senior@gmail.com").first()
@@ -95,6 +87,7 @@ def test_emergency_call_unauthorized(client):
 
 
 # Data Integrity Case – Message and room emit verification
+
 @patch("backend.routes.emergency.socketio.emit")
 def test_emergency_call_creates_message(mock_emit, client, test_app, senior_token):
     with test_app.app_context():
@@ -149,6 +142,7 @@ def test_emergency_call_creates_message(mock_emit, client, test_app, senior_toke
 
     
 
+# Emergency call emit failure simulation
 
 def test_emergency_call_emit_failure(client, senior_token):
     with patch("backend.routes.emergency.socketio.emit", side_effect=Exception("Emit Failed")):
