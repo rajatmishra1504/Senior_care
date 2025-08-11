@@ -7,7 +7,6 @@ from unittest.mock import patch
 from werkzeug.security import generate_password_hash
 
 
-
 @pytest.fixture
 def client(test_app):
     return test_app.test_client()
@@ -87,7 +86,6 @@ def test_emergency_call_unauthorized(client):
 
 
 # Data Integrity Case – Message and room emit verification
-
 @patch("backend.routes.emergency.socketio.emit")
 def test_emergency_call_creates_message(mock_emit, client, test_app, senior_token):
     with test_app.app_context():
@@ -143,7 +141,6 @@ def test_emergency_call_creates_message(mock_emit, client, test_app, senior_toke
     
 
 # Emergency call emit failure simulation
-
 def test_emergency_call_emit_failure(client, senior_token):
     with patch("backend.routes.emergency.socketio.emit", side_effect=Exception("Emit Failed")):
         res = client.post("/api/v1/emergency/", headers=senior_token)
