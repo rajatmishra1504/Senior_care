@@ -72,6 +72,8 @@ def test_add_virtual_appointment_link(client, test_app, senior_token):
         appointment = Appointments.query.get(data["appointment_id"])
         assert appointment.link.startswith("https://meet.jit.si/")
 
+
+
 # Fetching user's appointments
 def test_get_appointments_success(client, test_app, senior_token):
     with test_app.app_context():
@@ -115,7 +117,6 @@ def test_cancel_appointment_unauthorized(client, test_app, senior_token):
             role = Role(name="Senior")
             db.session.add(role)
             db.session.commit()
-
         # Create a user who is NOT the one authenticated
         other_user = User(
             username="notme",
@@ -125,7 +126,6 @@ def test_cancel_appointment_unauthorized(client, test_app, senior_token):
         )
         db.session.add(other_user)
         db.session.commit()
-
         # Create an appointment with other_user as the ONLY participant
         appointment = Appointments(
             title="Unauthorized",
@@ -136,13 +136,10 @@ def test_cancel_appointment_unauthorized(client, test_app, senior_token):
         appointment.participants.append(other_user)
         db.session.add(appointment)
         db.session.commit()
-
         # Get the appointment ID after commit
         appointment_id = appointment.id
-
     # Attempt to cancel as senior_token (NOT a participant)
     res = client.post(f"/api/v1/appointments/cancel/{appointment_id}", headers=senior_token)
-
     assert res.status_code == 403
     assert res.get_json()["error"] == "Not authorized to cancel this appointment."
 
@@ -153,6 +150,8 @@ def test_cancel_appointment_not_found(client, senior_token):
     res = client.post("/api/v1/appointments/cancel/99999", headers=senior_token)
     assert res.status_code == 404
     assert res.get_json()["error"] == "Appointment not found"
+
+
 
 
 # Mark reminder done
@@ -181,6 +180,8 @@ def test_mark_appointment_reminder_done_success(client, test_app, senior_token):
     assert done.get_json()["message"] == "Appointment reminder marked as done."
 
 
+
+
 # No reminder found for user
 def test_mark_appointment_reminder_done_not_found(client, senior_token):
     res = client.post("/api/v1/appointments/done/99999", headers=senior_token)
@@ -192,9 +193,7 @@ def test_mark_appointment_reminder_done_not_found(client, senior_token):
 #Attempt mark_appointment_done by non-participant
 def test_mark_appointment_done_unauthorized(client, test_app, senior_token):
     with test_app.app_context():
-        
         role = Role.query.filter_by(name="senior").first()
-
         # Created a different user who will be the actual reminder owner
         real_user = User(
             username="RealUser",
@@ -204,7 +203,6 @@ def test_mark_appointment_done_unauthorized(client, test_app, senior_token):
         )
         db.session.add(real_user)
         db.session.commit()
-
         # Create an appointment and add real_user as a participant
         appointment = Appointments(
             title="Confidential Meeting",
@@ -215,7 +213,6 @@ def test_mark_appointment_done_unauthorized(client, test_app, senior_token):
         appointment.participants.append(real_user)
         db.session.add(appointment)
         db.session.commit()
-
         # Create a reminder for real_user (which is not for senior_token user)
         reminder = Reminder(
             senior_id=real_user.id,
@@ -227,15 +224,13 @@ def test_mark_appointment_done_unauthorized(client, test_app, senior_token):
             frequency="once",
             start_date=appointment.timestamp.date()
         )
+
         db.session.add(reminder)
         db.session.commit()
-
         # Get the appointment ID
         appointment_id = appointment.id
-
     # Now try to mark the reminder as done using senior_token (wrong user)
     res = client.post(f"/api/v1/appointments/done/{appointment_id}", headers=senior_token)
-
     # Should get 404: because no reminder for this user with this appointment_id
     assert res.status_code == 404
     assert res.get_json()["error"] == "Appointment reminder not found"
