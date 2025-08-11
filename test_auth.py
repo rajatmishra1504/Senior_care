@@ -70,7 +70,7 @@ def test_app():
                 role_id=senior_role.id,
             )
             db.session.add(testuser)
-
+        
         db.session.commit()
 
         # Adding relationship to senior_association
@@ -138,6 +138,7 @@ def test_user_profile_unauthorized(client):
 
 
 
+# pytest test_medicines.py::test_add_medicine_success -s
 
 
 
