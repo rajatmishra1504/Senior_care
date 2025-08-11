@@ -17,7 +17,6 @@ def senior_token(test_app):
         token = create_access_token(identity=str(user.id))
     return {'Authorization': f'Bearer {token}'}
 
-
 @pytest.fixture
 def future_event(test_app):
     # Fixture to create a future event for testing.
@@ -42,11 +41,13 @@ def test_get_events(client, senior_token, future_event):
     assert res.status_code == 200
     assert any(e['id'] == future_event.id for e in res.json['events'])
 
+
 def test_accept_event(client, senior_token, future_event):
     # Test = POST /api/v1/events/accept/<event_id>
     res = client.post(f'/api/v1/events/accept/{future_event.id}', headers=senior_token)
     assert res.status_code == 201
     assert res.json['message'] == 'Event accepted and reminder set.'
+
 
 def test_accept_event_twice(client, test_app, senior_token):
     # First an event is added
@@ -79,6 +80,7 @@ def test_get_accepted_events(client, senior_token):
     assert 'accepted events' in res.json
     assert isinstance(res.json['accepted events'], list)
 
+
 def test_mark_event_done(client, test_app, senior_token):
     # New event is created
     event_data = {
@@ -102,6 +104,7 @@ def test_mark_event_done(client, test_app, senior_token):
     assert 'marked as done' in done_response.get_json()['message']
 
 
+
 def test_cancel_event(client, senior_token, future_event):
     # Test = POST /api/v1/events/cancel/<event_id>
     # Accept event again before cancelling
@@ -109,6 +112,7 @@ def test_cancel_event(client, senior_token, future_event):
     res = client.post(f'/api/v1/events/cancel/{future_event.id}', headers=senior_token)
     assert res.status_code == 200
     assert res.json['message'] == 'Associated reminders deleted.'
+
 
 
 def test_add_event(client, senior_token):
@@ -145,6 +149,59 @@ def test_add_event(client, senior_token):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# # If want to clean up the event after creating it
+# # def test_add_event(client, senior_token, test_app):
+# #     future_time = (datetime.utcnow() + timedelta(days=2)).replace(microsecond=0).isoformat()
+# #     data = {
+# #         "title": "Added Event",
+# #         "description": "This is a test virtual event.",
+# #         "timestamp": future_time,
+# #         "location": "virtual"
+# #     }
+# #     res = client.post("/api/v1/events/add", headers=senior_token, json=data)
+# #     assert res.status_code == 200
+# #     event_id = res.json["event_id"]
+
+# #     # Cleanup
+# #     with test_app.app_context():
+# #         from backend.models import Events
+# #         event = Events.query.get(event_id)
+# #         if event:
+# #             db.session.delete(event)
+# #             db.session.commit()
 
 
 
