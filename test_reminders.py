@@ -40,12 +40,14 @@ def test_add_reminder_success(client, senior_token, create_event):
     assert response.status_code == 200
     assert 'reminder_id' in response.get_json()
 
+
 # Adding a reminder for an event that does not exist
 def test_add_reminder_event_not_found(client, senior_token):
     payload = {"id": 9999}
     response = client.post('/api/v1/reminders/add', json=payload, headers=senior_token)
     assert response.status_code == 404
     assert response.get_json()['error'] == "Event not found"
+
 
 # Getting reminders for a senior user
 def test_get_reminders(client, senior_token):
@@ -80,6 +82,7 @@ def test_mark_reminder_not_found(client, senior_token):
     response = client.post('/api/v1/reminders/done/9999', headers=senior_token)
     assert response.status_code == 404
     assert response.get_json()['error'] == "Reminder not found"
+
 
 # Getting reminders without a token
 def test_get_reminders_no_token(client):
