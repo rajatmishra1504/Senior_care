@@ -32,23 +32,24 @@ def test_send_message_caregiver_to_senior_success(client, caregiver_token, test_
     with test_app.app_context():
         receiver = User.query.filter_by(email='senior@gmail.com').first()
     payload = {
-        'receiver_id': receiver.id,
-        'content': 'Hello, this is a test message to senior.',
-        'priority': 'High'
+        "receiver_id": receiver.id,
+        "content": "Hello, this is a test message to senior.",
+        "priority": "High"
     }
     
     response = client.post('/api/v1/messages/chat/send', json=payload, headers=caregiver_token)
     assert response.status_code == 201
     assert response.get_json()['msg'] == "Message sent successfully"
 
+
 # Senior sending a message to a caregiver
 def test_send_message_senior_to_caregiver_success(client, senior_token, test_app):
     with test_app.app_context():
         receiver = User.query.filter_by(email='caregiver@gmail.com').first()
     payload = {
-        'receiver_id': receiver.id,
-        'content': 'Hello, this is a test message to caregiver.',
-        'priority': 'High'
+        "receiver_id": receiver.id,
+        "content": "Hello, this is a test message to caregiver.",
+        "priority": "High"
     }
     
     response = client.post('/api/v1/messages/chat/send', json=payload, headers=senior_token)
@@ -59,17 +60,18 @@ def test_send_message_senior_to_caregiver_success(client, senior_token, test_app
 # Sending a message with missing fields
 def test_send_message_missing_fields(client, caregiver_token):
     payload = {
-        'content': 'Missing receiver_id'
+        "content": "Missing receiver_id"
     }
 
     response = client.post('/api/v1/messages/chat/send', json=payload, headers=caregiver_token)
     assert response.status_code == 400
-    assert response.get_json()['msg'] == "Missing required fields"
+    assert response.get_json()["msg"] == "Missing required fields"
+
 
 # Fetch all chat messages between sender (senior- logged-in user) and receiver (test user)
 def test_get_messages_with_user(client, senior_token, test_app):
     with test_app.app_context():
-        receiver = User.query.filter_by(email='testuser@gmail.com').first()
+        receiver = User.query.filter_by(email="testuser@gmail.com").first()
 
 
     response = client.get(f'/api/v1/messages/chat/{receiver.id}', headers=senior_token)
@@ -80,8 +82,8 @@ def test_get_messages_with_user(client, senior_token, test_app):
 # Marking a message as read by the senior send by a caregiver
 def test_mark_message_as_read(client, senior_token, test_app):
     with test_app.app_context():
-        sender = User.query.filter_by(email='caregiver@gmail.com').first()
-        receiver = User.query.filter_by(email='senior@gmail.com').first()
+        sender = User.query.filter_by(email="caregiver@gmail.com").first()
+        receiver = User.query.filter_by(email="senior@gmail.com").first()
 
         # Adding a new message
         message = Message(
@@ -106,14 +108,6 @@ def test_get_conversations_senior(client, senior_token):
     response = client.get('/api/v1/messages/conversations', headers=senior_token)
     assert response.status_code == 200
     assert isinstance(response.get_json(), list)
-
-
-
-
-
-
-
-
 
 
 
