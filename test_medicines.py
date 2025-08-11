@@ -80,7 +80,6 @@ def test_add_medicine_not_assigned_caregiver(client, auth_headers, test_app):
 
 
 
-
 # Adding a medicine by unauthorized user
 # A senior user themselves tries to add a medicine for themselves
 def test_add_medicine_unauthorized_role(client, senior_token, test_app):
@@ -98,7 +97,7 @@ def test_add_medicine_unauthorized_role(client, senior_token, test_app):
 # Test that even seniors (who are valid system users) cannot add medicines
 
 
-# Get Medicines as Senior User
+# Fetching Medicines as Senior User
 def test_get_medicines_as_senior(client, senior_token):
     response = client.get('/api/v1/medicines/', headers=senior_token)
     assert response.status_code == 200
@@ -106,7 +105,8 @@ def test_get_medicines_as_senior(client, senior_token):
     assert 'medicines' in data
     assert isinstance(data['medicines'], list)
 
-# Get Medicines as Caregiver User
+
+# Fetching Medicines as Caregiver User
 def test_get_medicines_as_caregiver(client, caregiver_token):
     response = client.get('/api/v1/medicines/', headers=caregiver_token)
     assert response.status_code == 200
@@ -114,7 +114,8 @@ def test_get_medicines_as_caregiver(client, caregiver_token):
     assert 'medicines' in data
     assert isinstance(data['medicines'], list)
 
-#  Delete a Medicine (Medicine Not Found Scenario)
+
+#  Deleting a Medicine (Medicine Not Found)
 def test_remove_medicine_not_found(client, caregiver_token):
     response = client.delete('/api/v1/medicines/remove/2000', headers=caregiver_token)
     assert response.status_code == 404
