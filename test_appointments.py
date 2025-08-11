@@ -54,7 +54,6 @@ def test_add_appointment_missing_fields(client, senior_token):
     assert "Missing required fields" in res.get_json()["error"]
     
 
-
 def test_add_virtual_appointment_link(client, test_app, senior_token):
     with test_app.app_context():
         user = User.query.filter_by(email="senior@gmail.com").first()
@@ -73,7 +72,6 @@ def test_add_virtual_appointment_link(client, test_app, senior_token):
         assert appointment.link.startswith("https://meet.jit.si/")
 
 
-
 # Fetching user's appointments
 def test_get_appointments_success(client, test_app, senior_token):
     with test_app.app_context():
@@ -84,7 +82,6 @@ def test_get_appointments_success(client, test_app, senior_token):
     res = client.get("/api/v1/appointments/", headers=senior_token)
     assert res.status_code == 200
     assert "upcoming_appointments" in res.get_json()
-
 
 
 # Cancel by participant
@@ -105,7 +102,6 @@ def test_cancel_appointment_success(client, test_app, senior_token):
 
         assert cancel_response.status_code == 200
         assert cancel_response.get_json()["message"] == "Appointment and associated reminders deleted."
-
 
 
 
@@ -153,7 +149,6 @@ def test_cancel_appointment_not_found(client, senior_token):
 
 
 
-
 # Mark reminder done
 def test_mark_appointment_reminder_done_success(client, test_app, senior_token):
     with test_app.app_context():
@@ -178,7 +173,6 @@ def test_mark_appointment_reminder_done_success(client, test_app, senior_token):
     done = client.post(f"/api/v1/appointments/done/{appointment_id}", headers=senior_token)
     assert done.status_code == 200
     assert done.get_json()["message"] == "Appointment reminder marked as done."
-
 
 
 
