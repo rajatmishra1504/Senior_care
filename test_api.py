@@ -23,12 +23,10 @@ def caregiver_token(test_app):
     return {'Authorization': f'Bearer {token}'}
 
 
-
 def test_get_user_me(client, senior_token):
     response = client.get('/api/v1/user/me', headers=senior_token)
     assert response.status_code == 200
     assert response.get_json()['username'] == 'senioruser'
-
 
 
 def test_get_appointments_empty(client, senior_token):
@@ -37,12 +35,10 @@ def test_get_appointments_empty(client, senior_token):
     assert res.get_json()['appointments'] == []
 
 
-
 def test_get_reminders_empty(client, senior_token):
     res = client.get('/api/v1/user/reminders', headers=senior_token)
     assert res.status_code == 200
     assert res.get_json()['reminders'] == []
-
 
 
 def test_get_user_messages_missing_param(client, senior_token):
@@ -51,12 +47,10 @@ def test_get_user_messages_missing_param(client, senior_token):
     assert 'Missing' in res.get_json()['error']
 
 
-
 def test_get_system_messages_empty(client, senior_token):
     res = client.get('/api/v1/user/messages/system', headers=senior_token)
     assert res.status_code == 200
     assert res.get_json()['messages'] == []
-
 
 
 def test_get_senior_dashboard(client, senior_token, test_app):
@@ -67,7 +61,6 @@ def test_get_senior_dashboard(client, senior_token, test_app):
         assert res.get_json()['username'] == 'senioruser'
 
 
-
 def test_get_caregiver_dashboard(client, caregiver_token, test_app):
     with test_app.app_context():
         caregiver = User.query.filter_by(email='caregiver@gmail.com').first()
@@ -76,12 +69,10 @@ def test_get_caregiver_dashboard(client, caregiver_token, test_app):
         assert res.get_json()['username'] == 'caregiveruser'
 
 
-
 # Senior accessing their own dashboard.
 def test_senior_dashboard_authorized(client, senior_token):
     res = client.get('/api/v1/user/senior-dashboard', headers=senior_token)
     assert res.status_code == 200
-
 
 
 # caregiver accessing their own dashboard.
@@ -90,12 +81,10 @@ def test_caregiver_dashboard_authorized(client, caregiver_token):
     assert res.status_code == 200
 
 
-
 # Caregiver trying to access senior dashboard.
 def test_senior_dashboard_unauthorized(client, caregiver_token):
     res = client.get('/api/v1/user/senior-dashboard', headers=caregiver_token)
     assert res.status_code == 403
-
 
 
 # Senior trying to access caregiver dashboard.
