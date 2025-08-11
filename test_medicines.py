@@ -62,7 +62,6 @@ def test_add_medicine_invalid_senior(client, caregiver_token):
     assert response.get_json()['error'] == "Senior not found."
 
 
-
 # Adding a medicine for a senior by a user who is not a caregiver
 def test_add_medicine_not_assigned_caregiver(client, auth_headers, test_app):
     with test_app.app_context():
@@ -77,7 +76,6 @@ def test_add_medicine_not_assigned_caregiver(client, auth_headers, test_app):
     assert response.get_json()['error'] == "Only caregivers can add medicines."
 # It Blocked at Role Check (is_caregiver)
 # Test that non-caregiver roles cannot access this endpoint
-
 
 
 # Adding a medicine by unauthorized user
