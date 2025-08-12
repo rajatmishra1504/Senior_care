@@ -4,7 +4,7 @@ from backend.utils import hash_password
 from datetime import datetime, timedelta
 from sqlalchemy import func
 
-admin_bp = Blueprint('admin_bp', _name_, url_prefix='/admin')
+admin_bp = Blueprint('admin_bp', __name__, url_prefix='/admin')
 
 @admin_bp.route('/users', methods=['GET'])
 def get_users():

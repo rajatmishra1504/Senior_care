@@ -8,8 +8,6 @@ Vue.component("family-dashboard", {
       profilePicturePreview: null, // For profile picture preview
 
       seniors: [], // List of seniors assigned to the family member
-
-      seniors: [], // List of seniors assigned to the family member
       selectedSenior: null, // Currently selected senior for viewing a senior's profile
 
       emergencyCount: 0, // Count of emergency alerts
@@ -371,8 +369,8 @@ Vue.component("family-dashboard", {
                         @click="showEditProfile = true">
                   <i class="fa fa-edit me-1"></i> Edit Profile
                 </button>
-                <!-- White spacer between buttons -->
-                <div style="width: 20px; height: 40px; linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);"></div>
+                <!-- Proper spacer between buttons -->
+                <div class="mx-3"></div>
                 <button class="btn btn-sm" 
                         style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
                         onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
@@ -406,7 +404,7 @@ Vue.component("family-dashboard", {
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
                   @click="goToChatMessages">
-            <i class="fa fa-comments me-2"></i> Chat
+            <i class="fa fa-comments me-2"></i> Chat Messages
             <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-info">
               <i class="fas fa-bolt" style="font-size: 8px;"></i>
             </span>
