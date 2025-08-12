@@ -4,6 +4,8 @@ Vue.component("senior-dashboard", {
       user: { id: null, username: "", email: "", profile_pic: "" },
       passwordFields: { old_password: "", new_password: "" },
       showEditProfile: false,
+      profilePictureFile: null, // For profile picture upload
+      profilePicturePreview: null, // For profile picture preview
       showMedicationsModal: false,
       showEventsModal: false,
       showAppointmentsModal: false,
@@ -121,30 +123,40 @@ Vue.component("senior-dashboard", {
     async updateProfile() {
       this.loadingStates.profile = true;
       try {
-        const updateData = {
-          username: this.user.username,
-          email: this.user.email,
-        };
+        const formData = new FormData();
+        formData.append("username", this.user.username);
+        formData.append("email", this.user.email);
         
         if (this.passwordFields.old_password && this.passwordFields.new_password) {
-          updateData.old_password = this.passwordFields.old_password;
-          updateData.new_password = this.passwordFields.new_password;
+          formData.append("old_password", this.passwordFields.old_password);
+          formData.append("new_password", this.passwordFields.new_password);
+        }
+
+        // Include profile picture if selected
+        if (this.profilePictureFile) {
+          formData.append("profile_picture", this.profilePictureFile);
         }
 
         const response = await fetch("/api/v1/user/update", {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
             Authorization: "Bearer " + sessionStorage.getItem("token"),
+            // Don't set Content-Type, let the browser set it for FormData
           },
-          body: JSON.stringify(updateData),
+          body: formData,
         });
 
         const data = await response.json();
         if (response.ok) {
           this.showAlert("Profile updated successfully!", "success");
+          // Update profile picture if returned from server
+          if (data.profile_pic) {
+            this.user.profile_pic = data.profile_pic;
+          }
           this.showEditProfile = false;
           this.passwordFields = { old_password: "", new_password: "" };
+          this.profilePictureFile = null; // Clear file
+          this.profilePicturePreview = null; // Clear preview
         } else {
           this.showAlert("Error updating profile: " + (data.error || "Unknown error"), "error");
         }
@@ -153,6 +165,19 @@ Vue.component("senior-dashboard", {
         this.showAlert("Error updating profile", "error");
       } finally {
         this.loadingStates.profile = false;
+      }
+    },
+
+    // Handle profile picture file selection
+    handleProfilePictureUpload(event) {
+      const file = event.target.files[0];
+      if (file) {
+        this.profilePictureFile = file;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          this.profilePicturePreview = e.target.result;
+        };
+        reader.readAsDataURL(file);
       }
     },
 
@@ -775,6 +800,20 @@ Vue.component("senior-dashboard", {
                 </div>
                 <div class="modal-body">
                   <form @submit.prevent="updateProfile">
+                    <!-- Profile Picture Section -->
+                    <div class="mb-4 text-center">
+                      <label class="form-label fw-semibold text-dark">Profile Picture</label>
+                      <div class="d-flex flex-column align-items-center">
+                        <img :src="profilePicturePreview || user.profile_pic || '/static/profile-placeholder.png'" 
+                             class="rounded-circle mb-3 border border-3 border-white shadow" 
+                             width="100" height="100" alt="Profile Preview">
+                        <input type="file" @change="handleProfilePictureUpload" 
+                               class="form-control" accept="image/*" 
+                               style="max-width: 300px;">
+                        <small class="text-muted mt-1">Upload PNG, JPG, JPEG, or GIF files</small>
+                      </div>
+                    </div>
+
                     <div class="mb-3">
                       <label for="edit-username" class="form-label fw-semibold text-dark">Username</label>
                       <input id="edit-username" type="text" v-model="user.username" class="form-control" required>

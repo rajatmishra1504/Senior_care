@@ -92,6 +92,37 @@ def register():
     if not role:
         return jsonify({"error": "Invalid role selected"}), 400
 
+    # Handle profile picture upload during registration
+    profile_pic_path = '/static/profile-placeholder.png'  # Default
+    if 'profile_picture' in request.files:
+        file = request.files['profile_picture']
+        print(f"Registration profile picture upload - File: {file.filename}")
+        if file and file.filename != '':
+            # Validate file type
+            allowed_extensions = {'png', 'jpg', 'jpeg', 'gif'}
+            if file.filename.lower().split('.')[-1] in allowed_extensions:
+                import os
+                import uuid
+                
+                # Generate unique filename
+                file_extension = file.filename.lower().split('.')[-1]
+                unique_filename = f"{uuid.uuid4()}.{file_extension}"
+                
+                # Create upload directory if it doesn't exist
+                upload_dir = os.path.join('frontend', 'static', 'uploads')
+                os.makedirs(upload_dir, exist_ok=True)
+                
+                # Save file
+                file_path = os.path.join(upload_dir, unique_filename)
+                file.save(file_path)
+                print(f"Registration profile picture saved to: {file_path}")
+                
+                # Update profile picture path
+                profile_pic_path = f'/static/uploads/{unique_filename}'
+                print(f"Registration profile_pic path set to: {profile_pic_path}")
+            else:
+                return jsonify({"error": "Invalid file type. Please upload PNG, JPG, JPEG, or GIF files."}), 400
+
     new_user = User(
         username=username,
         email=email,
@@ -99,11 +130,12 @@ def register():
         contact_number=contact_number,
         flagged=False,
         role_id=role.id,
+        profile_pic=profile_pic_path,  # Set the profile picture path
     )
     db.session.add(new_user)
     db.session.commit()
 
-    # invalid cache after registering new user
+    print(f"User {username} registered with profile_pic: {profile_pic_path}")
     return jsonify({"message": "User registered successfully"}), 201
 
 

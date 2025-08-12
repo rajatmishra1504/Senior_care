@@ -1,9 +1,13 @@
 Vue.component("family-dashboard", {
   data() {
     return {
-      user: { username: "", email: "" }, // User profile details
+      user: { username: "", email: "", profile_pic: "" }, // User profile details
       passwordFields: { old_password: "", new_password: "" }, // Separate password fields
       showEditProfile: false, // Control modal visibility
+      profilePictureFile: null, // For profile picture upload
+      profilePicturePreview: null, // For profile picture preview
+
+      seniors: [], // List of seniors assigned to the family member
 
       seniors: [], // List of seniors assigned to the family member
       selectedSenior: null, // Currently selected senior for viewing a senior's profile
@@ -19,6 +23,8 @@ Vue.component("family-dashboard", {
       showQuickMessage: false, // Quick message modal
       quickMessageText: "", // Quick message content
       selectedSeniorForMessage: null, // Senior selected for quick message
+      showChatInterface: false, // Chat interface visibility
+      showChatInterface: false, // Control chat interface visibility
     };
   },
   methods: {
@@ -29,9 +35,11 @@ Vue.component("family-dashboard", {
       })
         .then(response => response.json())
         .then(data => {
+          console.log("Family Dashboard - User profile data received:", data);
           this.user.username = data.username;
           this.user.email = data.email;
           this.user.profile_pic = data.profile_pic;
+          console.log("Family Dashboard - Profile pic set to:", this.user.profile_pic);
         })
         .catch(error => console.error("Error fetching profile:", error));
     },
@@ -137,37 +145,64 @@ Vue.component("family-dashboard", {
 
     // Method to handle profile update
     updateProfile() {
-      const updatedData = {
-        username: this.user.username,
-        email: this.user.email,
-      };
+      console.log("Family Dashboard - Starting profile update");
+      console.log("Family Dashboard - Profile picture file:", this.profilePictureFile);
+      const formData = new FormData();
+      formData.append("username", this.user.username);
+      formData.append("email", this.user.email);
 
       // If passwords are provided, include them in the request
       if (this.passwordFields.old_password && this.passwordFields.new_password) {
-        updatedData.old_password = this.passwordFields.old_password;
-        updatedData.new_password = this.passwordFields.new_password;
+        formData.append("old_password", this.passwordFields.old_password);
+        formData.append("new_password", this.passwordFields.new_password);
+      }
+
+      // Include profile picture if selected
+      if (this.profilePictureFile) {
+        formData.append("profile_picture", this.profilePictureFile);
       }
 
       fetch("/api/v1/user/update", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${sessionStorage.getItem("token")}`,
-          "Content-Type": "application/json"
+          "Authorization": `Bearer ${sessionStorage.getItem("token")}`
+          // Don't set Content-Type, let the browser set it for FormData
         },
-        body: JSON.stringify(updatedData)
+        body: formData
       })
         .then(response => response.json())
         .then(data => {
+          console.log("Family Dashboard - Profile update response:", data);
           if (data.error) {
             alert(`Error: ${data.error}`);
           } else {
             alert("Profile updated successfully!");
+            // Update profile picture if returned from server
+            if (data.profile_pic) {
+              console.log("Family Dashboard - Updating profile pic to:", data.profile_pic);
+              this.user.profile_pic = data.profile_pic;
+            }
             this.showEditProfile = false;
             this.fetchUserProfile();
             this.passwordFields = { old_password: "", new_password: "" }; // Clear password fields
+            this.profilePictureFile = null; // Clear file
+            this.profilePicturePreview = null; // Clear preview
           }
         })
         .catch(error => console.error("Error updating profile:", error));
+    },
+
+    // Handle profile picture file selection
+    handleProfilePictureUpload(event) {
+      const file = event.target.files[0];
+      if (file) {
+        this.profilePictureFile = file;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          this.profilePicturePreview = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
     },
     viewSeniorProfile(senior) {
       this.selectedSenior = senior;
@@ -626,6 +661,20 @@ Vue.component("family-dashboard", {
 
             <div class="modal-body">
               <form @submit.prevent="updateProfile">
+                <!-- Profile Picture Section -->
+                <div class="mb-4 text-center">
+                  <label class="form-label fw-semibold text-dark">Profile Picture</label>
+                  <div class="d-flex flex-column align-items-center">
+                    <img :src="profilePicturePreview || user.profile_pic || '/static/profile-placeholder.png'" 
+                         class="rounded-circle mb-3 border border-3 border-white shadow" 
+                         width="100" height="100" alt="Profile Preview">
+                    <input type="file" @change="handleProfilePictureUpload" 
+                           class="form-control" accept="image/*" 
+                           style="max-width: 300px;">
+                    <small class="text-muted mt-1">Upload PNG, JPG, JPEG, or GIF files</small>
+                  </div>
+                </div>
+
                 <div class="mb-3">
                   <label class="form-label fw-semibold text-dark">Username</label>
                   <input type="text" v-model="user.username" class="form-control" required>
