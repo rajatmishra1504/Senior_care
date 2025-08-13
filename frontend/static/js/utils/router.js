@@ -49,6 +49,7 @@ const Terms = {
 };
 
 const SeniorMedication = { template: "<senior-medication></senior-medication>" };
+const DailyActivities = { template: "<daily-activities></daily-activities>" };
 
 const routes = [
   { path: "/", component: HomePage },
@@ -68,6 +69,7 @@ const routes = [
   { path: "/senior/messages", component: MessagesPage, meta: { requiresAuth: true } },
   { path: "/messages", component: MessagesPage, meta: { requiresAuth: true } },
   { path: "/senior/events", component: EventsPage, meta: { requiresAuth: true } },
+  { path: "/daily-activities", component: DailyActivities, meta: { requiresAuth: true } },
   { path: "/caregiver/settings", component: CaregiverSettingsPage, meta: { requiresAuth: true } },
   { path: "/senior/:id", component: SeniorProfile, meta: { requiresAuth: true } },
   { path: "/senior/:id/medicine", component: MedicineManager, meta: { requiresAuth: true } },
@@ -77,6 +79,7 @@ const routes = [
   { path: "/caregiver/call-scheduler/:id", component: CallScheduler, meta: { requiresAuth: true } },
   { path: "/caregiver/emergency-management/:id", component: EmergencyManagement, meta: { requiresAuth: true } },
   { path: "/caregiver/schedule-reminder/:id", component: ScheduleReminder, meta: { requiresAuth: true } },
+  { path: "/daily-activities", component: DailyActivities, meta: { requiresAuth: true } },
   
 ];
 

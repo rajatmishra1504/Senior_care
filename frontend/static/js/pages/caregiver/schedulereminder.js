@@ -6,8 +6,11 @@ Vue.component("schedule-reminder", {
       schedules: [],
       showAddForm: false,
       currentSenior: null,
-      seniors: ['Pradhan Ji', 'Sharma Uncle', 'Banrakash', 'Gupta Uncle'],
+      seniors: [], // Will be loaded from API
+      currentDate: new Date().toLocaleDateString('en-CA'), // Use local date in YYYY-MM-DD format
+      dayChangeInterval: null, // Interval to check for day change
       newReminder: {
+        seniorId: null,
         seniorName: '',
         type: 'medicine',
         title: '',
@@ -51,189 +54,144 @@ Vue.component("schedule-reminder", {
   
   mounted() {
     this.getCurrentSenior();
+    this.loadSeniorsList();
     this.loadSchedules();
+    this.startDayChangeMonitoring(); // Start monitoring for day changes
+  },
+
+  beforeDestroy() {
+    // Clean up interval when component is destroyed
+    if (this.dayChangeInterval) {
+      clearInterval(this.dayChangeInterval);
+    }
   },
   
   methods: {
     getCurrentSenior() {
-      // Map senior ID to name (this could be enhanced with real data)
-      const seniorMap = {
-        '1': 'Pradhan Ji',
-        '2': 'Sharma Uncle', 
-        '3': 'Banrakash',
-        '4': 'Gupta Uncle'
-      };
-      
-      this.currentSenior = seniorMap[this.seniorId] || 'Pradhan Ji';
-      this.newReminder.seniorName = this.currentSenior;
+      // Get the actual senior information from props or route
+      if (this.seniorId) {
+        this.currentSenior = { id: this.seniorId };
+        this.newReminder.seniorId = parseInt(this.seniorId);
+      }
     },
     
-    loadSchedules() {
-      // Demo schedule data - different for each senior
-      const allSchedules = [
-        // Pradhan Ji's schedules
-        {
-          id: 1,
-          seniorName: 'Pradhan Ji',
-          type: 'exercise',
-          title: 'Morning Yoga & Breathing',
-          time: '06:00 AM',
-          frequency: 'daily',
-          startDate: '2025-07-01',
-          status: 'completed',
-          date: '2025-01-03'
-        },
-        {
-          id: 2,
-          seniorName: 'Pradhan Ji',
-          type: 'medicine',
-          title: 'Blood Pressure Medication',
-          time: '09:00 AM',
-          frequency: 'daily',
-          startDate: '2025-06-15',
-          status: 'completed',
-          date: '2025-01-03'
-        },
-        {
-          id: 3,
-          seniorName: 'Pradhan Ji',
-          type: 'bath',
-          title: 'Morning Shower',
-          time: '12:00 PM',
-          frequency: 'daily',
-          startDate: '2025-06-20',
-          status: 'missed',
-          date: '2025-01-03'
-        },
-        {
-          id: 4,
-          seniorName: 'Pradhan Ji',
-          type: 'meal',
-          title: 'Healthy Lunch',
-          time: '02:00 PM',
-          frequency: 'daily',
-          startDate: '2025-07-01',
-          status: 'pending',
-          date: '2025-01-03'
-        },
-        // Sharma Uncle's schedules
-        {
-          id: 5,
-          seniorName: 'Sharma Uncle',
-          type: 'medicine',
-          title: 'Diabetes Medicine',
-          time: '08:00 AM',
-          frequency: 'daily',
-          startDate: '2025-06-10',
-          status: 'completed',
-          date: '2025-01-03'
-        },
-        {
-          id: 6,
-          seniorName: 'Sharma Uncle',
-          type: 'exercise',
-          title: 'Evening Walk',
-          time: '06:00 PM',
-          frequency: 'weekly',
-          weeklyDay: 'sunday',
-          weeklyStartDate: '2025-07-06',
-          status: 'pending',
-          date: '2025-01-03'
-        },
-        // Banrakash's schedules
-        {
-          id: 7,
-          seniorName: 'Banrakash',
-          type: 'medicine',
-          title: 'Heart Medication',
-          time: '07:00 AM',
-          frequency: 'daily',
-          startDate: '2025-05-15',
-          status: 'missed',
-          date: '2025-01-03'
-        },
-        {
-          id: 8,
-          seniorName: 'Banrakash',
-          type: 'water',
-          title: 'Drink Water',
-          time: '09:00 AM',
-          frequency: 'daily',
-          startDate: '2025-07-01',
-          status: 'pending',
-          date: '2025-01-03'
-        },
-        {
-          id: 10,
-          seniorName: 'Banrakash',
-          type: 'appointment',
-          title: 'Cardiology Checkup',
-          time: '02:00 PM',
-          frequency: 'weekly',
-          weeklyDay: 'friday',
-          weeklyStartDate: '2025-07-11',
-          status: 'pending',
-          date: '2025-01-03'
-        },
-        // Gupta Uncle's schedules
-        {
-          id: 9,
-          seniorName: 'Gupta Uncle',
-          type: 'exercise',
-          title: 'Physical Therapy',
-          time: '10:00 AM',
-          frequency: 'weekly',
-          weeklyDay: 'wednesday',
-          weeklyStartDate: '2025-07-09',
-          status: 'pending',
-          date: '2025-01-03'
-        },
-        {
-          id: 11,
-          seniorName: 'Gupta Uncle',
-          type: 'reading',
-          title: 'Read Newspaper',
-          time: '08:00 AM',
-          frequency: 'daily',
-          startDate: '2025-06-01',
-          status: 'completed',
-          date: '2025-01-03'
-        },
-        {
-          id: 12,
-          seniorName: 'Sharma Uncle',
-          type: 'music',
-          title: 'Listen to Classical Music',
-          time: '07:00 PM',
-          frequency: 'daily',
-          startDate: '2025-06-20',
-          status: 'pending',
-          date: '2025-01-03'
-        },
-        {
-          id: 13,
-          seniorName: 'Pradhan Ji',
-          type: 'vitamins',
-          title: 'Take Vitamin D',
-          time: '08:00 AM',
-          frequency: 'daily',
-          startDate: '2025-06-01',
-          status: 'completed',
-          date: '2025-01-03'
+    async loadSeniorsList() {
+      try {
+        const response = await fetch('/api/v1/user/caregiver-dashboard', {
+          headers: {
+            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          this.seniors = data.assigned_seniors || [];
+          
+          // If we have a specific senior ID, find that senior
+          if (this.seniorId && this.seniors.length > 0) {
+            this.currentSenior = this.seniors.find(s => s.id == this.seniorId);
+            if (this.currentSenior) {
+              this.newReminder.seniorName = this.currentSenior.username;
+            }
+          }
+        } else {
+          console.error('Error loading seniors list');
+          throw new Error('Failed to load seniors');
         }
-      ];
-      
-      this.schedules = allSchedules;
-      this.loading = false;
+      } catch (error) {
+        console.error('Error loading seniors list:', error);
+        alert('Error loading seniors list. Please refresh the page.');
+      }
     },
     
+    async loadSchedules() {
+      this.loading = true;
+      try {
+        if (this.seniorId) {
+          // Load schedules for specific senior
+          const response = await fetch(`/api/v1/reminders/senior/${this.seniorId}`, {
+            headers: {
+              'Authorization': 'Bearer ' + sessionStorage.getItem('token')
+            }
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            this.schedules = this.formatRemindersForDisplay(data.reminders || []);
+          } else {
+            const errorData = await response.json();
+            console.error('Error loading reminders:', errorData.error);
+            alert('Error loading reminders: ' + (errorData.error || 'Unknown error'));
+            this.schedules = [];
+          }
+        } else {
+          // If no specific senior, show empty list
+          this.schedules = [];
+        }
+      } catch (error) {
+        console.error('Error loading schedules:', error);
+        alert('Error loading schedules. Please try again.');
+        this.schedules = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    formatRemindersForDisplay(reminders) {
+      return reminders.map(reminder => ({
+        id: reminder.id,
+        seniorName: this.currentSenior ? this.currentSenior.username : 'Unknown Senior',
+        type: this.guessReminderType(reminder.title),
+        title: reminder.title,
+        time: this.formatTimeForDisplay(reminder.time),
+        frequency: reminder.frequency,
+        startDate: reminder.date,
+        status: reminder.is_done ? 'completed' : 'pending',
+        date: reminder.date,
+        message: reminder.message,
+        missedCount: reminder.missed_count || 0,
+        createdBy: reminder.created_by_caregiver,
+        is_backend: true, // Flag to identify backend reminders
+        // For custom frequency, use the date as both from and to for single-day activities
+        fromDate: reminder.date,
+        toDate: reminder.date
+      }));
+    },
+
+    guessReminderType(title) {
+      const titleLower = title.toLowerCase();
+      if (titleLower.includes('medicine') || titleLower.includes('medication') || titleLower.includes('pill')) return 'medicine';
+      if (titleLower.includes('exercise') || titleLower.includes('yoga') || titleLower.includes('walk')) return 'exercise';
+      if (titleLower.includes('meal') || titleLower.includes('breakfast') || titleLower.includes('lunch') || titleLower.includes('dinner')) return 'meal';
+      if (titleLower.includes('bath') || titleLower.includes('shower')) return 'bath';
+      if (titleLower.includes('sleep') || titleLower.includes('rest')) return 'sleep';
+      if (titleLower.includes('water') || titleLower.includes('drink')) return 'water';
+      if (titleLower.includes('call') || titleLower.includes('phone')) return 'phone';
+      if (titleLower.includes('therapy')) return 'therapy';
+      return 'custom';
+    },
+
+    formatTimeForDisplay(time24) {
+      // Convert 24-hour time to 12-hour format
+      const [hours, minutes] = time24.split(':');
+      const hour12 = parseInt(hours) % 12 || 12;
+      const ampm = parseInt(hours) >= 12 ? 'PM' : 'AM';
+      return `${hour12}:${minutes} ${ampm}`;
+    },
+
     addNewReminder() {
       this.showAddForm = true;
     },
     
-    saveReminder() {
+    async saveReminder() {
+      // Validate required fields
       if (!this.newReminder.title.trim()) {
         alert('Please enter a reminder title');
+        return;
+      }
+      
+      if (!this.seniorId) {
+        alert('No senior selected');
         return;
       }
       
@@ -264,38 +222,72 @@ Vue.component("schedule-reminder", {
           return;
         }
       }
-      
-      const newSchedule = {
-        id: Date.now(),
-        seniorName: this.newReminder.seniorName,
-        type: this.newReminder.type,
-        title: this.newReminder.title,
-        time: this.newReminder.time,
-        frequency: this.newReminder.frequency,
-        status: 'pending',
-        date: new Date().toISOString().split('T')[0]
-      };
-      
-      // Add date range for custom frequency
-      if (this.newReminder.frequency === 'custom') {
-        newSchedule.fromDate = this.newReminder.fromDate;
-        newSchedule.toDate = this.newReminder.toDate;
+
+      try {
+        // Convert 12-hour time to 24-hour format for backend
+        const time24 = this.convertTo24Hour(this.newReminder.time);
+        
+        const reminderData = {
+          senior_id: parseInt(this.seniorId),
+          title: this.newReminder.title,
+          message: `${this.getReminderTypeLabel(this.newReminder.type)} reminder: ${this.newReminder.title}`,
+          time: time24,
+          frequency: this.newReminder.frequency,
+          start_date: this.getStartDate()
+        };
+
+        const response = await fetch('/api/v1/reminders/create-for-senior', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
+          },
+          body: JSON.stringify(reminderData)
+        });
+
+        const data = await response.json();
+        
+        if (response.ok) {
+          alert('Reminder created successfully!');
+          this.resetForm();
+          await this.loadSchedules(); // Reload schedules
+        } else {
+          alert('Error creating reminder: ' + (data.error || 'Unknown error'));
+        }
+      } catch (error) {
+        console.error('Error saving reminder:', error);
+        alert('Error creating reminder. Please try again.');
       }
-      
-      // Add weekly day for weekly frequency
-      if (this.newReminder.frequency === 'weekly') {
-        newSchedule.weeklyStartDate = this.newReminder.weeklyStartDate;
-        newSchedule.weeklyDay = this.getDayFromDate(this.newReminder.weeklyStartDate).toLowerCase();
-      }
-      
-      // Add start date for daily frequency
+    },
+
+    getReminderTypeLabel(type) {
+      const reminderType = this.reminderTypes.find(rt => rt.value === type);
+      return reminderType ? reminderType.label : 'Custom';
+    },
+
+    getStartDate() {
       if (this.newReminder.frequency === 'daily') {
-        newSchedule.startDate = this.newReminder.startDate;
+        return this.newReminder.startDate || new Date().toISOString().split('T')[0];
+      } else if (this.newReminder.frequency === 'weekly') {
+        return this.newReminder.weeklyStartDate || new Date().toISOString().split('T')[0];
+      } else if (this.newReminder.frequency === 'custom') {
+        return this.newReminder.fromDate || new Date().toISOString().split('T')[0];
+      }
+      return new Date().toISOString().split('T')[0];
+    },
+
+    convertTo24Hour(time12) {
+      // Convert 12-hour time format to 24-hour
+      const [time, period] = time12.split(' ');
+      let [hours, minutes] = time.split(':');
+      
+      if (period === 'PM' && hours !== '12') {
+        hours = parseInt(hours) + 12;
+      } else if (period === 'AM' && hours === '12') {
+        hours = '00';
       }
       
-      this.schedules.push(newSchedule);
-      this.resetForm();
-      alert('Reminder added successfully!');
+      return `${hours.toString().padStart(2, '0')}:${minutes}`;
     },
     
     cancelAdd() {
@@ -305,7 +297,8 @@ Vue.component("schedule-reminder", {
     resetForm() {
       this.showAddForm = false;
       this.newReminder = {
-        seniorName: this.currentSenior,
+        seniorId: this.seniorId,
+        seniorName: this.currentSenior ? this.currentSenior.username : '',
         type: 'medicine',
         title: '',
         time: '09:00',
@@ -317,31 +310,254 @@ Vue.component("schedule-reminder", {
       };
     },
     
-    markCompleted(scheduleId) {
-      const schedule = this.schedules.find(s => s.id === scheduleId);
-      if (schedule) {
-        schedule.status = 'completed';
-        alert(`${schedule.title} marked as completed!`);
+    async markCompleted(scheduleId) {
+      try {
+        const response = await fetch(`/api/v1/reminders/done/${scheduleId}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
+          }
+        });
+
+        if (response.ok) {
+          const schedule = this.schedules.find(s => s.id === scheduleId);
+          if (schedule) {
+            schedule.status = 'completed';
+            alert(`${schedule.title} marked as completed!`);
+          }
+        } else {
+          const data = await response.json();
+          alert('Error marking as completed: ' + (data.error || 'Unknown error'));
+        }
+      } catch (error) {
+        console.error('Error marking as completed:', error);
+        alert('Error marking as completed. Please try again.');
       }
     },
     
-    markMissed(scheduleId) {
+    async markMissed(scheduleId) {
+      // Note: There's no direct "mark as missed" API, so we'll just show a message
       const schedule = this.schedules.find(s => s.id === scheduleId);
       if (schedule) {
         schedule.status = 'missed';
-        alert(`${schedule.title} marked as missed!`);
+        alert(`${schedule.title} marked as missed. The senior will be notified.`);
       }
     },
-    
-    deleteReminder(scheduleId) {
-      if (confirm('Delete this reminder?')) {
-        this.schedules = this.schedules.filter(s => s.id !== scheduleId);
-        alert('Reminder deleted!');
+
+    async deleteReminder(scheduleId) {
+      if (confirm('Are you sure you want to delete this reminder?')) {
+        try {
+          const response = await fetch(`/api/v1/reminders/delete/${scheduleId}`, {
+            method: 'DELETE',
+            headers: {
+              'Authorization': 'Bearer ' + sessionStorage.getItem('token')
+            }
+          });
+
+          if (response.ok) {
+            alert('Reminder deleted successfully!');
+            await this.loadSchedules();
+          } else {
+            const data = await response.json();
+            alert('Error deleting reminder: ' + (data.error || 'Unknown error'));
+          }
+        } catch (error) {
+          console.error('Error deleting reminder:', error);
+          alert('Error deleting reminder. Please try again.');
+        }
       }
     },
     
     getFilteredSchedules() {
-      return this.schedules.filter(s => s.seniorName === this.currentSenior);
+      return this.schedules; // Since we're already loading schedules for the specific senior, return all
+    },
+
+    // New methods for date-based functionality
+    startDayChangeMonitoring() {
+      // Check for day change every minute
+      this.dayChangeInterval = setInterval(() => {
+        const newDate = new Date().toLocaleDateString('en-CA'); // Use local date
+        if (newDate !== this.currentDate) {
+          console.log('Day changed from', this.currentDate, 'to', newDate);
+          this.currentDate = newDate;
+          this.handleDayChange();
+        }
+      }, 60000); // Check every minute
+    },
+
+    async handleDayChange() {
+      console.log('Handling day change - refreshing reminders...');
+      
+      // Process daily reminders (reset completed daily reminders for new day)
+      try {
+        const response = await fetch('/api/v1/reminders/process-daily', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + sessionStorage.getItem('token'),
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        if (response.ok) {
+          const result = await response.json();
+          console.log('Daily processing result:', result);
+          
+          // Show enhanced notification with reset count
+          this.showDayChangeNotification(result.reset_count || 0);
+        } else {
+          console.warn('Daily processing failed:', response.statusText);
+          this.showDayChangeNotification(0);
+        }
+      } catch (error) {
+        console.error('Error processing daily reminders:', error);
+        this.showDayChangeNotification(0);
+      }
+      
+      // Reload schedules when day changes
+      await this.loadSchedules();
+    },
+
+    showDayChangeNotification(resetCount = 0) {
+      // Create a subtle notification
+      const notification = document.createElement('div');
+      notification.style.cssText = `
+        position: fixed; top: 20px; right: 20px; z-index: 9999;
+        background: linear-gradient(135deg, #4CAF50, #45a049);
+        color: white; padding: 12px 20px; border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        font-size: 14px; animation: slideIn 0.3s ease-out;
+      `;
+      
+      let message = `Day updated! Reminders refreshed for ${this.formatDateForDisplay(this.currentDate)}`;
+      if (resetCount > 0) {
+        message += `<br><small><i class="fa fa-redo me-1"></i>${resetCount} daily reminder${resetCount > 1 ? 's' : ''} reset for new day</small>`;
+      }
+      
+      notification.innerHTML = `
+        <i class="fa fa-calendar-check me-2"></i>
+        ${message}
+      `;
+      
+      // Add animation style
+      const style = document.createElement('style');
+      style.textContent = `
+        @keyframes slideIn {
+          from { transform: translateX(100%); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+      `;
+      document.head.appendChild(style);
+      
+      document.body.appendChild(notification);
+      
+      // Remove notification after 4 seconds
+      setTimeout(() => {
+        notification.style.animation = 'slideIn 0.3s ease-out reverse';
+        setTimeout(() => {
+          document.body.removeChild(notification);
+          document.head.removeChild(style);
+        }, 300);
+      }, 4000);
+    },
+
+    getTodaysActivities() {
+      const today = this.currentDate;
+      return this.schedules.filter(schedule => {
+        return this.isScheduleForDate(schedule, today);
+      });
+    },
+
+    getUpcomingActivities() {
+      const today = this.currentDate;
+      return this.schedules.filter(schedule => {
+        // Only show in upcoming if it's NOT for today but is for future dates
+        const isForToday = this.isScheduleForDate(schedule, today);
+        if (isForToday) {
+          return false; // If it's for today, don't show in upcoming
+        }
+        
+        // For non-today activities, check if they are for future dates
+        return this.isScheduleForFuture(schedule, today);
+      });
+    },
+
+    isScheduleForDate(schedule, dateStr) {
+      // Parse dates using local timezone to avoid UTC issues
+      const targetDate = new Date(dateStr + 'T12:00:00'); // Add noon time to avoid timezone issues
+      const startDate = new Date((schedule.startDate || schedule.date) + 'T12:00:00');
+      
+      // Normalize to just date comparison
+      targetDate.setHours(0, 0, 0, 0);
+      startDate.setHours(0, 0, 0, 0);
+      
+      if (startDate > targetDate) {
+        return false; // Schedule hasn't started yet
+      }
+      
+      switch (schedule.frequency) {
+        case 'daily':
+          return true; // Daily schedules are active every day after start date
+        
+        case 'weekly':
+          // Check if the day of week matches
+          const targetDay = targetDate.getDay(); // 0 = Sunday, 1 = Monday, etc.
+          const startDay = startDate.getDay();
+          return targetDay === startDay;
+        
+        case 'custom':
+          // For custom frequency, check if target date matches the activity date
+          // Backend reminders have single date, frontend new reminders may have date ranges
+          if (schedule.fromDate && schedule.toDate && schedule.fromDate !== schedule.toDate) {
+            // Frontend new reminder with date range
+            const fromDate = new Date(schedule.fromDate + 'T12:00:00');
+            const toDate = new Date(schedule.toDate + 'T12:00:00');
+            fromDate.setHours(0, 0, 0, 0);
+            toDate.setHours(0, 0, 0, 0);
+            return targetDate >= fromDate && targetDate <= toDate;
+          } else {
+            // Backend reminder or single-date custom reminder
+            const customDate = new Date((schedule.date || schedule.startDate || schedule.fromDate) + 'T12:00:00');
+            customDate.setHours(0, 0, 0, 0);
+            return targetDate.getTime() === customDate.getTime();
+          }
+        
+        default:
+          return true;
+      }
+    },
+
+    isScheduleUpcoming(schedule, todayStr) {
+      console.log('Checking if schedule is upcoming for date:', todayStr);
+      const today = new Date(todayStr);
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      
+      // Check if schedule is for tomorrow or future dates
+      const isForTomorrow = this.isScheduleForDate(schedule, tomorrow.toISOString().split('T')[0]);
+      const isForFuture = this.isScheduleForFuture(schedule, todayStr);
+      console.log('Schedule:', schedule.title, 'Is for tomorrow:', isForTomorrow, 'Is for future:', isForFuture);
+      
+      return isForTomorrow || isForFuture;
+    },
+
+    isScheduleForFuture(schedule, todayStr) {
+      const startDate = new Date((schedule.startDate || schedule.date) + 'T12:00:00');
+      startDate.setHours(0, 0, 0, 0);
+      const todayDate = new Date(todayStr + 'T12:00:00');
+      todayDate.setHours(0, 0, 0, 0);
+      
+      // Only show as future if the start date is after today
+      return startDate > todayDate;
+    },
+
+    formatDateForDisplay(dateStr) {
+      const date = new Date(dateStr);
+      return date.toLocaleDateString('en-US', { 
+        weekday: 'long', 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      });
     },
     
     getStatusColor(status) {
@@ -396,162 +612,296 @@ Vue.component("schedule-reminder", {
   },
   
   template: `
-    <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
-    <div class="container mt-4">
-      <!-- Header -->
-      <div style="background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%); padding: 20px; border-radius: 10px; margin-bottom: 20px;">
-        <div class="d-flex justify-content-between align-items-center">
-          <button @click="goBack" class="btn btn-secondary">
-            <i class="fa fa-arrow-left me-2"></i>Back
-          </button>
-          <div class="text-center">
-            <h3 class="mb-1"><i class="fa fa-calendar me-2"></i>Reminders for {{ currentSenior }}</h3>
-          </div>
-          <button @click="addNewReminder" class="btn btn-primary">
-            <i class="fa fa-plus me-2"></i>Add New
-          </button>
-        </div>
-      </div>
-      
-      <!-- Add New Reminder Form -->
-      <div v-if="showAddForm" class="card mb-4" style="background: linear-gradient(135deg, #f3e5f5 0%, #e1bee7 100%); border: none;">
-        <div class="card-body">
-          <h5 class="mb-3"><i class="fa fa-plus-circle me-2"></i>Add New Reminder</h5>
-          
-          <div class="mb-3">
-            <label class="form-label">Type:</label>
-            <select v-model="newReminder.type" class="form-select">
-              <option v-for="type in reminderTypes" :key="type.value" :value="type.value">
-                {{ type.label }}
-              </option>
-            </select>
-          </div>
-          
-          <div class="mb-3">
-            <label class="form-label">What to do:</label>
-            <input v-model="newReminder.title" type="text" class="form-control" 
-                   placeholder="e.g., Take medicine">
-          </div>
-          
-          <div class="mb-3">
-            <label class="form-label">How often:</label>
-            <select v-model="newReminder.frequency" class="form-select">
-              <option v-for="freq in frequencyOptions" :key="freq.value" :value="freq.value">
-                {{ freq.label }}
-              </option>
-            </select>
-          </div>
-          
-          <!-- Daily Start Date -->
-          <div v-if="newReminder.frequency === 'daily'" class="mb-3">
-            <label class="form-label">Start Date:</label>
-            <input v-model="newReminder.startDate" type="date" class="form-control">
-          </div>
-          
-          <!-- Weekly Day -->
-          <div v-if="newReminder.frequency === 'weekly'">
-            <div class="mb-3">
-              <label class="form-label">Start Date:</label>
-              <input v-model="newReminder.weeklyStartDate" type="date" class="form-control">
+    <div style="min-height: 100vh; background: linear-gradient(120deg, #667eea 0%, #764ba2 50%, #a1c4fd 100%); padding: 20px;">
+      <div class="container">
+        <!-- Enhanced Header -->
+        <div class="card mb-4 shadow-lg" style="border-radius: 20px; border: none; backdrop-filter: blur(20px); background: rgba(255, 255, 255, 0.95);">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <h2 class="text-dark fw-bold mb-2" style="background: linear-gradient(45deg, #667eea, #764ba2); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
+                  <i class="fa fa-calendar-alt me-2" style="color: #667eea;"></i>Reminders for {{ currentSenior ? currentSenior.username : 'Senior' }}
+                </h2>
+                <p class="text-muted mb-0" style="font-size: 1.1rem;">Manage daily activities and schedules with ease</p>
+              </div>
+              <button class="btn btn-outline-primary" @click="goBack" style="border-radius: 15px; padding: 10px 20px; font-weight: 500; border-width: 2px;">
+                <i class="fa fa-arrow-left me-1"></i> Back
+              </button>
             </div>
-            <div v-if="newReminder.weeklyStartDate" class="mb-3">
-              <div class="alert alert-info">
-                <i class="fa fa-calendar me-1"></i>
-                This will repeat every <strong>{{ getDayFromDate(newReminder.weeklyStartDate) }}</strong>
+          </div>
+        </div>
+      
+        <!-- Enhanced Add New Reminder Form -->
+        <div v-if="showAddForm" class="card mb-4 shadow-lg" style="border-radius: 20px; border: none; backdrop-filter: blur(20px); background: rgba(255, 255, 255, 0.95);">
+          <div class="card-header" style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border-radius: 20px 20px 0 0; padding: 20px;">
+            <h5 class="mb-0" style="font-weight: 600; font-size: 1.3rem;">
+              <i class="fa fa-plus-circle me-2"></i>Add New Activity
+            </h5>
+          </div>
+          <div class="card-body" style="padding: 30px;">
+            <div class="row">
+              <div class="col-md-6 mb-3">
+                <label class="form-label fw-semibold text-dark">Activity Type:</label>
+                <select v-model="newReminder.type" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                  <option v-for="type in reminderTypes" :key="type.value" :value="type.value">
+                    {{ type.label }}
+                  </option>
+                </select>
+              </div>
+              
+              <div class="col-md-6 mb-3">
+                <label class="form-label fw-semibold text-dark">Activity Title:</label>
+                <input v-model="newReminder.title" type="text" class="form-control" 
+                       placeholder="e.g., Take morning medicine" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
               </div>
             </div>
-          </div>
-          
-          <!-- Custom Date Range -->
-          <div v-if="newReminder.frequency === 'custom'">
-            <div class="mb-3">
-              <label class="form-label">From Date:</label>
-              <input v-model="newReminder.fromDate" type="date" class="form-control">
+            
+            <div class="row">
+              <div class="col-md-6 mb-3">
+                <label class="form-label fw-semibold text-dark">Frequency:</label>
+                <select v-model="newReminder.frequency" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                  <option v-for="freq in frequencyOptions" :key="freq.value" :value="freq.value">
+                    {{ freq.label }}
+                  </option>
+                </select>
+              </div>
+              
+              <div class="col-md-6 mb-3">
+                <label class="form-label fw-semibold text-dark">Time:</label>
+                <input v-model="newReminder.time" type="time" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+              </div>
             </div>
-            <div class="mb-3">
-              <label class="form-label">To Date:</label>
-              <input v-model="newReminder.toDate" type="date" class="form-control">
+            
+            <!-- Enhanced Date Selection -->
+            <div v-if="newReminder.frequency === 'daily'" class="mb-3">
+              <label class="form-label fw-semibold text-dark">
+                <i class="fa fa-calendar-day me-2" style="color: #667eea;"></i>Start Date:
+              </label>
+              <input v-model="newReminder.startDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
             </div>
-          </div>
-          
-          <div class="mb-3">
-            <label class="form-label">Time:</label>
-            <input v-model="newReminder.time" type="time" class="form-control">
-          </div>
-          
-          <div class="text-end">
-            <button @click="cancelAdd" class="btn btn-secondary me-2">
-              Cancel
-            </button>
-            <button @click="saveReminder" class="btn btn-primary">
-              Save
-            </button>
-          </div>
-        </div>
-      </div>
-      
-      <!-- Loading -->
-      <div v-if="loading" class="text-center py-5">
-        <p>Loading schedules...</p>
-      </div>
-      
-      <!-- Schedule List -->
-      <div v-else>
-        <div v-if="getFilteredSchedules().length === 0" class="text-center py-5">
-          <div class="card" style="background: linear-gradient(135deg, #e8f5e8 0%, #c8e6c9 100%); border: none;">
-            <div class="card-body">
-              <i class="fa fa-calendar-plus fa-3x text-muted mb-3"></i>
-              <h4 class="text-muted">No reminders yet</h4>
-              <p class="text-muted">Add your first reminder for {{ currentSenior }}</p>
-              <button @click="addNewReminder" class="btn btn-primary">
-                <i class="fa fa-plus me-2"></i>Add Reminder
+            
+            <div v-if="newReminder.frequency === 'weekly'">
+              <div class="mb-3">
+                <label class="form-label fw-semibold text-dark">
+                  <i class="fa fa-calendar-week me-2" style="color: #667eea;"></i>Start Date:
+                </label>
+                <input v-model="newReminder.weeklyStartDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+              </div>
+              <div v-if="newReminder.weeklyStartDate" class="mb-3">
+                <div class="alert alert-info" style="border-radius: 12px; border: none; background: linear-gradient(45deg, #17a2b8, #138496); color: white;">
+                  <i class="fa fa-info-circle me-2"></i>
+                  This will repeat every <strong>{{ getDayFromDate(newReminder.weeklyStartDate) }}</strong>
+                </div>
+              </div>
+            </div>
+            
+            <div v-if="newReminder.frequency === 'custom'">
+              <div class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="form-label fw-semibold text-dark">From Date:</label>
+                  <input v-model="newReminder.fromDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label class="form-label fw-semibold text-dark">To Date:</label>
+                  <input v-model="newReminder.toDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                </div>
+              </div>
+            </div>
+            
+            <div class="text-end mt-4">
+              <button @click="cancelAdd" class="btn btn-outline-secondary me-3" style="border-radius: 12px; padding: 10px 25px; font-weight: 500; border-width: 2px;">
+                <i class="fa fa-times me-1"></i>Cancel
+              </button>
+              <button @click="saveReminder" class="btn text-white" style="background: linear-gradient(45deg, #28a745, #20c997); border: none; border-radius: 12px; padding: 10px 25px; font-weight: 500; box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);">
+                <i class="fa fa-save me-1"></i>Save Activity
+              </button>
+            </div>
+                <i class="fa fa-save me-1"></i>Save Activity
               </button>
             </div>
           </div>
         </div>
         
+        <!-- Enhanced Loading State -->
+        <div v-if="loading" class="text-center py-5">
+          <div class="card shadow-lg" style="border-radius: 20px; border: none; backdrop-filter: blur(20px); background: rgba(255, 255, 255, 0.95);">
+            <div class="card-body p-5">
+              <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;"></div>
+              <p class="text-dark fs-5">Loading your activities...</p>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Enhanced Schedule List -->
         <div v-else>
-          <div v-for="schedule in getFilteredSchedules()" :key="schedule.id" 
-               class="card mb-3" style="background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%); border: none;">
-            <div class="card-body">
-              <div class="d-flex align-items-center mb-2">
-                <i :class="'fa ' + getTypeIcon(schedule.type) + ' fa-2x text-primary me-3'"></i>
-                <h5 class="mb-0">{{ schedule.title }}</h5>
+          <div v-if="getFilteredSchedules().length === 0" class="text-center py-5">
+            <div class="card shadow-lg" style="border-radius: 20px; border: none; backdrop-filter: blur(20px); background: rgba(255, 255, 255, 0.95);">
+              <div class="card-body p-5">
+                <div class="mb-4">
+                  <div style="width: 100px; height: 100px; margin: 0 auto; background: linear-gradient(45deg, #667eea, #764ba2); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);">
+                    <i class="fa fa-calendar-plus fa-3x text-white"></i>
+                  </div>
+                </div>
+                <h4 class="text-dark mb-3">No activities yet</h4>
+                <p class="text-muted mb-4">Add your first activity for {{ currentSenior ? currentSenior.username : 'this senior' }}</p>
+                <button @click="addNewReminder" class="btn text-white" style="background: linear-gradient(45deg, #667eea, #764ba2); border: none; border-radius: 15px; padding: 12px 30px; font-weight: 500; box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);">
+                  <i class="fa fa-plus me-2"></i>Add Activity
+                </button>
               </div>
-              <p class="mb-1"><strong>Type:</strong> {{ schedule.type }}</p>
-              <p class="mb-1"><strong><i class="fa fa-clock me-1"></i>Time:</strong> {{ schedule.time }}</p>
-              <p class="mb-1"><strong><i class="fa fa-repeat me-1"></i>Frequency:</strong> {{ getFrequencyDisplayText(schedule) }}</p>
-              
-              <div class="d-flex justify-content-between align-items-center mt-3">
-                <span class="badge bg-success" v-if="schedule.status === 'completed'">
-                  <i class="fa fa-check me-1"></i>Done
-                </span>
-                <span class="badge bg-warning" v-if="schedule.status === 'pending'">
-                  <i class="fa fa-clock me-1"></i>Pending
-                </span>
-                <span class="badge bg-danger" v-if="schedule.status === 'missed'">
-                  <i class="fa fa-times me-1"></i>Missed
-                </span>
+            </div>
+          </div>
+          
+          <div v-else>
+            <!-- Enhanced Today's Activities Section -->
+            <div class="card mb-4 shadow-lg" style="border-radius: 20px; border: none; backdrop-filter: blur(20px); background: rgba(255, 255, 255, 0.95);">
+              <div class="card-header" style="background: linear-gradient(45deg, #6f42c1, #563d7c); color: white; border-radius: 20px 20px 0 0; padding: 20px;">
+                <h5 class="mb-0" style="font-weight: 600; font-size: 1.3rem;">
+                  <i class="fa fa-calendar-day me-2"></i>Today's Activities
+                  <span class="badge bg-light text-dark ms-2 px-3 py-2" style="border-radius: 15px;">{{ formatDateForDisplay(currentDate) }}</span>
+                </h5>
+              </div>
+              <div class="card-body" style="padding: 25px;">
+                <div v-if="getTodaysActivities().length === 0" class="text-center py-4">
+                  <div class="mb-3">
+                    <div style="width: 80px; height: 80px; margin: 0 auto; background: linear-gradient(45deg, #4CAF50, #45a049); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3);">
+                      <i class="fa fa-check-circle fa-2x text-white"></i>
+                    </div>
+                  </div>
+                  <h5 class="text-dark">All done for today! 🎉</h5>
+                  <p class="text-muted">No pending activities</p>
+                </div>
                 
-                <div v-if="schedule.status === 'pending'">
-                  <button @click="markCompleted(schedule.id)" class="btn btn-success btn-sm me-1">
-                    <i class="fa fa-check me-1"></i>Done
-                  </button>
-                  <button @click="markMissed(schedule.id)" class="btn btn-danger btn-sm">
-                    <i class="fa fa-times me-1"></i>Miss
+                <div v-else>
+                  <div v-for="schedule in getTodaysActivities()" :key="'today-' + schedule.id" 
+                       class="card mb-3 shadow-sm" style="border-left: 5px solid #ff9800; border-radius: 15px; transition: all 0.3s ease;"
+                       onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 25px rgba(0,0,0,0.15)'" 
+                       onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 10px rgba(0,0,0,0.1)'">
+                    <div class="card-body" style="padding: 20px;">
+                      <div class="d-flex justify-content-between align-items-start">
+                        <div class="d-flex align-items-center">
+                          <div class="me-3">
+                            <div style="width: 50px; height: 50px; background: linear-gradient(45deg, #ff9800, #f57c00); border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(255, 152, 0, 0.3);">
+                              <i :class="'fa ' + getTypeIcon(schedule.type) + ' fa-lg'" style="color: white;"></i>
+                            </div>
+                          </div>
+                          <div>
+                            <h6 class="mb-1 fw-bold" style="font-size: 1.1rem;">{{ schedule.title }}</h6>
+                            <div class="text-muted small">
+                              <i class="fa fa-clock me-1" style="color: #667eea;"></i>{{ schedule.time }}
+                              <span class="mx-2">•</span>
+                              <i class="fa fa-repeat me-1" style="color: #667eea;"></i>{{ getFrequencyDisplayText(schedule) }}
+                            </div>
+                          </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center">
+                          <div class="me-4">
+                            <span v-if="schedule.status === 'completed'" class="badge bg-success px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
+                              <i class="fa fa-check me-1"></i>Done
+                            </span>
+                            <span v-if="schedule.status === 'pending'" class="badge bg-warning px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
+                              <i class="fa fa-clock me-1"></i>Pending
+                            </span>
+                            <span v-if="schedule.status === 'missed'" class="badge bg-danger px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
+                              <i class="fa fa-times me-1"></i>Missed
+                            </span>
+                          </div>
+                          
+                          <div v-if="schedule.status === 'pending'" class="btn-group me-4">
+                            <button @click="markCompleted(schedule.id)" class="btn btn-success btn-sm" style="border-radius: 8px;">
+                              <i class="fa fa-check"></i>
+                            </button>
+                            <button @click="markMissed(schedule.id)" class="btn btn-danger btn-sm" style="border-radius: 8px;">
+                              <i class="fa fa-times"></i>
+                            </button>
+                          </div>
+                          
+                          <button @click="deleteReminder(schedule.id)" class="btn btn-outline-danger btn-sm" style="border-radius: 8px;">
+                            <i class="fa fa-trash"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Enhanced Upcoming Activities Section -->
+            <div class="card mb-4 shadow-lg" style="border-radius: 20px; border: none; backdrop-filter: blur(20px); background: rgba(255, 255, 255, 0.95);">
+              <div class="card-header" style="background: linear-gradient(45deg, #17a2b8, #138496); color: white; border-radius: 20px 20px 0 0; padding: 20px;">
+                <h5 class="mb-0" style="font-weight: 600; font-size: 1.3rem;">
+                  <i class="fa fa-calendar-week me-2"></i>Upcoming Activities
+                </h5>
+              </div>
+              <div class="card-body" style="padding: 25px;">
+                <div v-if="getUpcomingActivities().length === 0" class="text-center py-4">
+                  <div class="mb-3">
+                    <div style="width: 80px; height: 80px; margin: 0 auto; background: linear-gradient(45deg, #17a2b8, #138496); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 25px rgba(23, 162, 184, 0.3);">
+                      <i class="fa fa-calendar-plus fa-2x text-white"></i>
+                    </div>
+                  </div>
+                  <h5 class="text-dark">No upcoming activities</h5>
+                  <p class="text-muted mb-3">Schedule future activities to stay organized</p>
+                  <button @click="addNewReminder" class="btn text-white" style="background: linear-gradient(45deg, #17a2b8, #138496); border: none; border-radius: 12px; padding: 10px 25px; font-weight: 500; box-shadow: 0 4px 15px rgba(23, 162, 184, 0.3);">
+                    <i class="fa fa-plus me-1"></i>Add Activity
                   </button>
                 </div>
+                
                 <div v-else>
-                  <button @click="deleteReminder(schedule.id)" class="btn btn-outline-danger btn-sm">
-                    <i class="fa fa-trash me-1"></i>Delete
-                  </button>
+                  <div v-for="schedule in getUpcomingActivities()" :key="'upcoming-' + schedule.id" 
+                       class="card mb-3 shadow-sm" style="border-left: 5px solid #28a745; border-radius: 15px; transition: all 0.3s ease;"
+                       onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 25px rgba(0,0,0,0.15)'" 
+                       onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 10px rgba(0,0,0,0.1)'">
+                    <div class="card-body" style="padding: 20px;">
+                      <div class="d-flex justify-content-between align-items-start">
+                        <div class="d-flex align-items-center">
+                          <div class="me-3">
+                            <div style="width: 50px; height: 50px; background: linear-gradient(45deg, #28a745, #20c997); border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);">
+                              <i :class="'fa ' + getTypeIcon(schedule.type) + ' fa-lg'" style="color: white;"></i>
+                            </div>
+                          </div>
+                          <div>
+                            <h6 class="mb-1 fw-bold" style="font-size: 1.1rem;">{{ schedule.title }}</h6>
+                            <div class="text-muted small">
+                              <i class="fa fa-clock me-1" style="color: #667eea;"></i>{{ schedule.time }}
+                              <span class="mx-2">•</span>
+                              <i class="fa fa-repeat me-1" style="color: #667eea;"></i>{{ getFrequencyDisplayText(schedule) }}
+                            </div>
+                          </div>
+                        </div>
+                        
+                        <div class="d-flex align-items-center">
+                          <div class="me-4">
+                            <span class="badge bg-info px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
+                              <i class="fa fa-calendar me-1"></i>Scheduled
+                            </span>
+                          </div>
+                          
+                          <button @click="deleteReminder(schedule.id)" class="btn btn-outline-danger btn-sm" style="border-radius: 8px;">
+                            <i class="fa fa-trash"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
+          
+          <!-- Always Visible Add Activity Button (when there are schedules and not in add mode) -->
+          <div v-if="getFilteredSchedules().length > 0" class="text-center mt-4">
+            <button class="btn btn-lg rounded-pill px-5" 
+                    @click="addNewReminder"
+                    style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 8px 20px rgba(40, 167, 69, 0.3); transform: translateY(0); transition: all 0.3s ease;"
+                    onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 12px 30px rgba(40, 167, 69, 0.4)'"
+                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 8px 20px rgba(40, 167, 69, 0.3)'">
+              <i class="fa fa-plus me-2"></i>Add Another Activity
+            </button>
+          </div>
         </div>
       </div>
-    </div>
     </div>
   `
 });

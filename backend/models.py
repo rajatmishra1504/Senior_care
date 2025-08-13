@@ -76,6 +76,7 @@ class Reminder(db.Model):
     #for the reminders feature. If events or appointments are accepted, they will get added as a type of reminder
     id = db.Column(db.Integer, primary_key=True)
     senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    caregiver_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)  # Who created this reminder
     title = db.Column(db.String(255), nullable=False)
     message = db.Column(db.String(255))
     time = db.Column(db.Time, nullable=False)
@@ -94,7 +95,8 @@ class Reminder(db.Model):
     start_date = db.Column(db.Date, default=lambda: datetime.now(timezone.utc))
     last_triggered = db.Column(db.DateTime, nullable=True)
     missed_count = db.Column(db.Integer, default=0)
-    senior = db.relationship('User', backref=db.backref('reminders', lazy=True))
+    senior = db.relationship('User', backref=db.backref('reminders', lazy=True), foreign_keys=[senior_id])
+    caregiver = db.relationship('User', backref=db.backref('created_reminders', lazy=True), foreign_keys=[caregiver_id])
 
 
 class Message(db.Model):

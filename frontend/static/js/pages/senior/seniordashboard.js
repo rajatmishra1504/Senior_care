@@ -617,6 +617,10 @@ Vue.component("senior-dashboard", {
       this.showMedicationsModal = true;
     },
 
+    goToDailyActivities() {
+      this.$router.push('/daily-activities');
+    },
+
     setupWebSocket() {
       if (typeof socket !== 'undefined') {
         socket.on("reminder_notification", (data) => {
@@ -680,8 +684,8 @@ Vue.component("senior-dashboard", {
             
             <!-- Action Buttons -->
             <div class="d-flex justify-content-center align-items-center mb-3">
-              <button class="btn btn-sm me-2" :disabled="loadingStates.profile"
-                      style="background: linear-gradient(45deg, #6c757d, #495057); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
+              <button class="btn btn-sm" :disabled="loadingStates.profile"
+                      style="background: linear-gradient(45deg, #6c757d, #495057); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease; margin-right: 30px;"
                       @click="showEditProfile = true">
                 <span v-if="loadingStates.profile" class="spinner-border spinner-border-sm me-1"></span>
                 <i v-else class="fa fa-edit me-1"></i> 
@@ -735,7 +739,7 @@ Vue.component("senior-dashboard", {
             </div>
             
             <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="fetchReminders"
+              <button class="btn w-100 py-4" @click="goToDailyActivities"
                       style="background: linear-gradient(45deg, #20c997, #17a085); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
                 <i class="fa fa-running d-block mb-2" style="font-size: 1.5em;"></i>
                 Daily Activities
