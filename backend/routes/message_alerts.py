@@ -32,7 +32,7 @@ def get_missed_reminder_alerts():
         and_(
             Message.receiver_id == current_user.id,
             Message.message_type == "system",
-            Message.content.like("%missed a reminder%")
+            Message.content.like("%missed their activity%")
         )
     ).order_by(Message.timestamp.desc()).all()
 

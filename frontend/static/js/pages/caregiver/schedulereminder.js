@@ -148,24 +148,33 @@ Vue.component("schedule-reminder", {
     },
 
     formatRemindersForDisplay(reminders) {
-      return reminders.map(reminder => ({
-        id: reminder.id,
-        seniorName: this.currentSenior ? this.currentSenior.username : 'Unknown Senior',
-        type: this.guessReminderType(reminder.title),
-        title: reminder.title,
-        time: this.formatTimeForDisplay(reminder.time),
-        frequency: reminder.frequency,
-        startDate: reminder.date,
-        status: reminder.is_done ? 'completed' : 'pending',
-        date: reminder.date,
-        message: reminder.message,
-        missedCount: reminder.missed_count || 0,
-        createdBy: reminder.created_by_caregiver,
-        is_backend: true, // Flag to identify backend reminders
-        // For custom frequency, use the date as both from and to for single-day activities
-        fromDate: reminder.date,
-        toDate: reminder.date
-      }));
+      return reminders.map(reminder => {
+        let status = 'pending';
+        if (reminder.is_done) {
+          status = 'completed';
+        } else if (reminder.is_missed) {
+          status = 'missed';
+        } else if (reminder.is_in_grace_period) {
+          status = 'grace';
+        }
+        return {
+          id: reminder.id,
+          seniorName: this.currentSenior ? this.currentSenior.username : 'Unknown Senior',
+          type: this.guessReminderType(reminder.title),
+          title: reminder.title,
+          time: this.formatTimeForDisplay(reminder.time),
+          frequency: reminder.frequency,
+          startDate: reminder.date,
+          status: status,
+          date: reminder.date,
+          message: reminder.message,
+          missedCount: reminder.missed_count || 0,
+          createdBy: reminder.created_by_caregiver,
+          is_backend: true, // Flag to identify backend reminders
+          fromDate: reminder.date,
+          toDate: reminder.date
+        };
+      });
     },
 
     guessReminderType(title) {
@@ -879,6 +888,9 @@ Vue.component("schedule-reminder", {
                             </span>
                             <span v-if="schedule.status === 'pending'" class="badge bg-warning px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
                               <i class="fa fa-clock me-1"></i>Pending
+                            </span>
+                            <span v-if="schedule.status === 'grace'" class="badge bg-warning text-dark px-3 py-2" style="border-radius: 12px; font-size: 0.9rem; background: linear-gradient(90deg, #ffe259, #ffa751);">
+                              <i class="fa fa-hourglass-half me-1"></i>Grace
                             </span>
                             <span v-if="schedule.status === 'missed'" class="badge bg-danger px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
                               <i class="fa fa-times me-1"></i>Missed

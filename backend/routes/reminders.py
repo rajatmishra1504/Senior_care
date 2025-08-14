@@ -327,8 +327,15 @@ def get_senior_reminders(senior_id):
         Reminder.is_active == True
     ).order_by(Reminder.start_date, Reminder.time).all()
     
+    now = datetime.now()
+    today = now.date()
+    now_time = now.time()
     results = []
     for r in reminders_q:
+        reminder_datetime = datetime.combine(r.start_date, r.time)
+        grace_deadline = reminder_datetime + timedelta(minutes=r.grace_period_minutes)
+        is_missed = (not r.is_done) and (today >= r.start_date) and (now > grace_deadline) and (not r.is_event) and (not r.is_appointment)
+        is_in_grace_period = (not r.is_done) and (today >= r.start_date) and (now > reminder_datetime) and (now <= grace_deadline) and (not r.is_event) and (not r.is_appointment)
         results.append({
             "id": r.id,
             "title": r.title,
@@ -339,7 +346,9 @@ def get_senior_reminders(senior_id):
             "is_done": r.is_done,
             "is_event": r.is_event,
             "is_appointment": r.is_appointment,
-            "missed_count": r.missed_count
+            "missed_count": r.missed_count,
+            "is_missed": is_missed,
+            "is_in_grace_period": is_in_grace_period
         })
     return jsonify({"reminders": results})
 
@@ -401,22 +410,14 @@ def is_reminder_for_date(reminder, date):
     return False
 
 def notify_caregivers_of_missed_activity(reminder):
-    '''Send notification to all caregivers about missed activity'''
-    # Get all caregivers for this senior
-    caregivers = db.session.query(User).join(
-        senior_association,
-        (senior_association.c.related_id == User.id) & 
-        (senior_association.c.senior_id == reminder.senior_id) &
-        (senior_association.c.relation_type == 'caregiver')
-    ).all()
-    
+    '''Send notification ONLY to the caregiver who created the reminder, but update missed status globally'''
     senior = User.query.get(reminder.senior_id)
     senior_name = senior.username if senior else "Senior"
-    
-    for caregiver in caregivers:
+    creator = User.query.get(reminder.created_by) if reminder.created_by else None
+    if creator and creator.role.name == 'caregiver':
         message = Message(
             sender_id=None,  # System message
-            receiver_id=caregiver.id,
+            receiver_id=creator.id,
             content=f"⚠️ MISSED ACTIVITY ALERT\n\n{senior_name} missed their activity: '{reminder.title}' scheduled at {reminder.time.strftime('%H:%M')}.\n\nGrace period of {reminder.grace_period_minutes} minutes has expired.\n\nPlease check on them and provide assistance if needed.",
             priority="High",
             message_type="system"
