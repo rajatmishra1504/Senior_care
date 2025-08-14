@@ -33,7 +33,8 @@ def get_reminders():
             "title": r.title,
             "message": r.message,
             "time": r.time.strftime("%H:%M"),
-            "date": r.start_date.strftime("%Y-%m-%d")
+            "date": r.start_date.strftime("%Y-%m-%d"),
+            "status": r.status if hasattr(r, 'status') else None
         })
     return jsonify({"upcoming_reminders": results})
 
@@ -348,7 +349,8 @@ def get_senior_reminders(senior_id):
             "is_appointment": r.is_appointment,
             "missed_count": r.missed_count,
             "is_missed": is_missed,
-            "is_in_grace_period": is_in_grace_period
+            "is_in_grace_period": is_in_grace_period,
+            "status": r.status if hasattr(r, 'status') else None
         })
     return jsonify({"reminders": results})
 

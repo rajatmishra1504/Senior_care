@@ -149,13 +149,16 @@ Vue.component("schedule-reminder", {
 
     formatRemindersForDisplay(reminders) {
       return reminders.map(reminder => {
-        let status = 'pending';
-        if (reminder.is_done) {
-          status = 'completed';
-        } else if (reminder.is_missed) {
-          status = 'missed';
-        } else if (reminder.is_in_grace_period) {
-          status = 'grace';
+        // Prefer backend status if present
+        let status = reminder.status || 'pending';
+        if (!reminder.status) {
+          if (reminder.is_done) {
+            status = 'completed';
+          } else if (reminder.is_missed) {
+            status = 'missed';
+          } else if (reminder.is_in_grace_period) {
+            status = 'grace';
+          }
         }
         return {
           id: reminder.id,
@@ -212,14 +215,27 @@ Vue.component("schedule-reminder", {
         alert('Please enter a reminder title');
         return;
       }
-      
       if (!this.seniorId) {
         alert('No senior selected');
         return;
       }
-      
-      // Validate date range for custom frequency
-      if (this.newReminder.frequency === 'custom') {
+      // Date validation for past dates
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      let selectedDate = null;
+      if (this.newReminder.frequency === 'daily') {
+        if (!this.newReminder.startDate) {
+          alert('Please select a start date for daily reminder');
+          return;
+        }
+        selectedDate = new Date(this.newReminder.startDate);
+      } else if (this.newReminder.frequency === 'weekly') {
+        if (!this.newReminder.weeklyStartDate) {
+          alert('Please select a start date for weekly reminder');
+          return;
+        }
+        selectedDate = new Date(this.newReminder.weeklyStartDate);
+      } else if (this.newReminder.frequency === 'custom') {
         if (!this.newReminder.fromDate || !this.newReminder.toDate) {
           alert('Please select both from and to dates for custom frequency');
           return;
@@ -228,28 +244,15 @@ Vue.component("schedule-reminder", {
           alert('From date must be before or equal to to date');
           return;
         }
+        selectedDate = new Date(this.newReminder.fromDate);
       }
-      
-      // Validate start date for daily frequency
-      if (this.newReminder.frequency === 'daily') {
-        if (!this.newReminder.startDate) {
-          alert('Please select a start date for daily reminder');
-          return;
-        }
+      if (selectedDate && selectedDate < today) {
+        alert('You cannot select a past date for activity.');
+        return;
       }
-
-      // Validate start date for weekly frequency
-      if (this.newReminder.frequency === 'weekly') {
-        if (!this.newReminder.weeklyStartDate) {
-          alert('Please select a start date for weekly reminder');
-          return;
-        }
-      }
-
       try {
         // Convert 12-hour time to 24-hour format for backend
         const time24 = this.convertTo24Hour(this.newReminder.time);
-        
         const reminderData = {
           senior_id: parseInt(this.seniorId),
           title: this.newReminder.title,
@@ -259,7 +262,6 @@ Vue.component("schedule-reminder", {
           start_date: this.getStartDate(),
           grace_period_minutes: this.newReminder.grace_period_minutes
         };
-
         const response = await fetch('/api/v1/reminders/create-for-senior', {
           method: 'POST',
           headers: {
@@ -268,9 +270,7 @@ Vue.component("schedule-reminder", {
           },
           body: JSON.stringify(reminderData)
         });
-
         const data = await response.json();
-        
         if (response.ok) {
           alert('Reminder created successfully!');
           this.resetForm();

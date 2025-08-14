@@ -21,4 +21,8 @@ def serve_vue(path):
     return send_from_directory("frontend/templates", "index.html")
 
 if __name__ == "__main__":
+    # Start missed reminder background thread
+    from backend.socket_io import missed_reminder_background_thread
+    import threading
+    threading.Thread(target=missed_reminder_background_thread, args=(app,), daemon=True).start()
     socketio.run(app, debug=True)

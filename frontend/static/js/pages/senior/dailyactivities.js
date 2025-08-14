@@ -318,6 +318,33 @@ Vue.component("daily-activities", {
     },
 
     async createReminder() {
+      // Date validation for past dates
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      let selectedDate = null;
+      if (this.newReminder.frequency === 'daily') {
+        if (!this.newReminder.start_date) {
+          this.showAlert('Please select a start date.', 'error');
+          return;
+        }
+        selectedDate = new Date(this.newReminder.start_date);
+      } else if (this.newReminder.frequency === 'weekly') {
+        if (!this.newReminder.weeklyStartDate) {
+          this.showAlert('Please select a start date for weekly activity.', 'error');
+          return;
+        }
+        selectedDate = new Date(this.newReminder.weeklyStartDate);
+      } else if (this.newReminder.frequency === 'custom') {
+        if (!this.newReminder.fromDate) {
+          this.showAlert('Please select a from date for custom activity.', 'error');
+          return;
+        }
+        selectedDate = new Date(this.newReminder.fromDate);
+      }
+      if (selectedDate && selectedDate < today) {
+        this.showAlert('You cannot select a past date for activity.', 'error');
+        return;
+      }
       try {
         const response = await fetch("/api/v1/reminders/create", {
           method: "POST",

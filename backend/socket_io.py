@@ -1,13 +1,107 @@
+# --- Imports (move to very top) ---
+from datetime import datetime, timezone, timedelta
+# --- Background thread for real-time missed reminder detection (no Celery needed) ---
+import threading
+import time
+from backend.models import Reminder, User, db
+from sqlalchemy import and_
+
+def missed_reminder_background_thread(app):
+    import sys
+    print("[MissedReminderThread] Background thread started", file=sys.stderr)
+    with app.app_context():
+        while True:
+            now = datetime.now(timezone.utc)
+            reminders = Reminder.query.filter_by(is_active=True).all()
+            print(f"[MissedReminderThread] Checking {len(reminders)} reminders at {now}", file=sys.stderr)
+            for reminder in reminders:
+                # Only check reminders that are not done and not already notified
+                if not reminder.is_done and not reminder.grace_period_notified:
+                    scheduled_dt = datetime.combine(now.date(), reminder.time, tzinfo=timezone.utc)
+                    grace_deadline = scheduled_dt + timedelta(minutes=reminder.grace_period_minutes or 30)
+                    if now > grace_deadline:
+                        print(f"[MissedReminderThread] Missed detected: {reminder.title} (ID: {reminder.id}) for senior {reminder.senior_id}", file=sys.stderr)
+                        # Mark as missed and notified
+                        reminder.grace_period_notified = True
+                        reminder.missed_count = (reminder.missed_count or 0) + 1
+                        reminder.status = "missed"
+                        db.session.commit()
+                        # Send real-time alert to all caregivers and create system Message
+                        senior = reminder.senior
+                        contacts = senior.get_caregivers() if hasattr(senior, 'get_caregivers') else []
+                        notification = {
+                            "type": "reminder_missed",
+                            "reminder_id": reminder.id,
+                            "title": reminder.title,
+                            "message": f"{senior.username} missed a reminder: {reminder.title}",
+                            "time": reminder.time.strftime('%H:%M'),
+                            "senior_name": senior.username,
+                            "senior_id": senior.id
+                        }
+                        for user in contacts:
+                            # Create a system message for the missed reminder
+                            missed_msg = Message(
+                                sender_id=senior.id,
+                                receiver_id=user.id,
+                                content=notification["message"],
+                                priority="High",
+                                message_type="system"
+                            )
+                            db.session.add(missed_msg)
+                            db.session.commit()
+                            print(f"[MissedReminderThread] Created missed alert Message for caregiver {user.id}", file=sys.stderr)
+                            socketio.emit(
+                                "reminder_notification",
+                                notification,
+                                room=f"user_{user.id}",
+                                namespace="/alerts"
+                            )
+            time.sleep(30)  # Check every 30 seconds
+
+
+
+# --- Imports (move to very top) ---
 from flask_socketio import SocketIO, emit, join_room, leave_room, disconnect
 from flask_jwt_extended import decode_token, get_jwt_identity
 from backend.models import User, Message, db
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from flask import request
 import logging
 
 socketio = SocketIO(cors_allowed_origins="*")
 
 # Store user sessions
+
+# --- Add Socket.IO handlers for /alerts namespace ---
+@socketio.on('connect', namespace='/alerts')
+def on_connect_alerts(auth):
+    try:
+        token = auth.get('token') if auth else None
+        if not token:
+            print("No token provided (/alerts)")
+            disconnect()
+            return False
+        decoded_token = decode_token(token)
+        user_id = int(decoded_token['sub'])
+        user_sessions[request.sid] = {
+            'user_id': user_id,
+            'connected_at': datetime.now()
+        }
+        join_room(f"user_{user_id}")
+        print(f"[ALERTS] User {user_id} connected with session {request.sid}")
+        emit('connected', {'status': 'Connected successfully (/alerts)'})
+    except Exception as e:
+        print(f"[ALERTS] Connection error: {e}")
+        disconnect()
+        return False
+
+@socketio.on('disconnect', namespace='/alerts')
+def on_disconnect_alerts():
+    if request.sid in user_sessions:
+        user_id = user_sessions[request.sid]['user_id']
+        leave_room(f"user_{user_id}")
+        del user_sessions[request.sid]
+        print(f"[ALERTS] User {user_id} disconnected (/alerts)")
 user_sessions = {}
 
 @socketio.on('connect')

@@ -31,30 +31,56 @@ Vue.component("message-alerts", {
     };
   },
 
+
   mounted() {
     this.loadAlerts();
     this.loadStatistics();
+
+    // --- Socket.IO real-time missed reminder alerts integration ---
+    if (!window.io) {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.socket.io/4.7.4/socket.io.min.js';
+      script.onload = this.initSocket;
+      document.head.appendChild(script);
+    } else {
+      this.initSocket();
+    }
   },
 
-  computed: {
-    unreadAlerts() {
-      return this.alerts.filter(alert => !alert.is_read);
-    },
-    
-    readAlerts() {
-      return this.alerts.filter(alert => alert.is_read);
-    },
-
-    selectedPriorityInfo() {
-      return this.priorityOptions.find(p => p.value === this.messageForm.priority);
-    },
-
-    selectedPingInfo() {
-      return this.pingOptions.find(p => p.value === this.pingForm.ping_type);
+  beforeDestroy() {
+    if (this.socket) {
+      this.socket.disconnect();
     }
   },
 
   methods: {
+    initSocket() {
+      // Use the same token as API
+      const token = sessionStorage.getItem('token');
+      if (!token || !window.io) return;
+      this.socket = window.io('/alerts', {
+        path: '/socket.io',
+        transports: ['websocket'],
+        auth: { token }
+      });
+
+      this.socket.on('connect', () => {
+        // console.log('Socket connected for alerts');
+      });
+
+      this.socket.on('reminder_notification', (data) => {
+        if (data.type === 'reminder_missed') {
+          // Instead of adding a temp alert, reload from backend for accuracy
+          this.loadAlerts();
+          this.loadStatistics && this.loadStatistics();
+          this.showAlert('Missed reminder alert received!', 'info');
+        }
+      });
+
+      this.socket.on('disconnect', () => {
+        // console.log('Socket disconnected for alerts');
+      });
+    },
     async loadAlerts() {
       this.loading = true;
       try {
@@ -77,7 +103,6 @@ Vue.component("message-alerts", {
         this.loading = false;
       }
     },
-
     async loadStatistics() {
       try {
         const response = await fetch('/api/v1/message-alerts/alert-statistics', {
@@ -94,7 +119,6 @@ Vue.component("message-alerts", {
         console.error('Error loading statistics:', error);
       }
     },
-
     async markAsRead(alert) {
       try {
         const response = await fetch(`/api/v1/message-alerts/mark-read/${alert.id}`, {
@@ -114,34 +138,28 @@ Vue.component("message-alerts", {
         this.showAlert('Error updating alert', 'error');
       }
     },
-
     openMessageModal(alert) {
       this.selectedAlert = alert;
       this.messageForm.content = `Hi ${alert.senior_name}, I noticed you missed your reminder for "${alert.reminder_title}". Please let me know if you need any assistance with your daily activities.`;
       this.showMessageModal = true;
-      
       // Mark as read when caregiver opens to respond
       if (!alert.is_read) {
         this.markAsRead(alert);
       }
     },
-
     openPingModal(alert) {
       this.selectedAlert = alert;
       this.showPingModal = true;
-      
       // Mark as read when caregiver opens to respond
       if (!alert.is_read) {
         this.markAsRead(alert);
       }
     },
-
     async sendMessage() {
       if (!this.messageForm.content.trim()) {
         this.showAlert('Please enter a message', 'warning');
         return;
       }
-
       try {
         const response = await fetch('/api/v1/message-alerts/send-reminder-message', {
           method: 'POST',
@@ -156,7 +174,6 @@ Vue.component("message-alerts", {
             reminder_title: this.selectedAlert.reminder_title
           })
         });
-
         if (response.ok) {
           this.showAlert('Message sent successfully!', 'success');
           this.closeMessageModal();
@@ -169,7 +186,6 @@ Vue.component("message-alerts", {
         this.showAlert('Error sending message', 'error');
       }
     },
-
     async sendPing() {
       try {
         const response = await fetch('/api/v1/message-alerts/ping-senior', {
@@ -183,7 +199,6 @@ Vue.component("message-alerts", {
             ping_type: this.pingForm.ping_type
           })
         });
-
         if (response.ok) {
           this.showAlert('Ping sent successfully!', 'success');
           this.closePingModal();
@@ -196,7 +211,6 @@ Vue.component("message-alerts", {
         this.showAlert('Error sending ping', 'error');
       }
     },
-
     goToSeniorProfile(alert) {
       if (alert.senior_id) {
         this.$router.push(`/senior/${alert.senior_id}`);
@@ -204,24 +218,20 @@ Vue.component("message-alerts", {
         this.showAlert('Senior profile not available', 'warning');
       }
     },
-
     closeMessageModal() {
       this.showMessageModal = false;
       this.selectedAlert = null;
       this.messageForm.content = '';
       this.messageForm.priority = 'Medium';
     },
-
     closePingModal() {
       this.showPingModal = false;
       this.selectedAlert = null;
       this.pingForm.ping_type = 'general';
     },
-
     formatTimestamp(timestamp) {
       return new Date(timestamp).toLocaleString();
     },
-
     formatTimeAgo(timestamp) {
       const now = new Date();
       const time = new Date(timestamp);
@@ -229,13 +239,11 @@ Vue.component("message-alerts", {
       const diffMins = Math.floor(diffMs / 60000);
       const diffHours = Math.floor(diffMs / 3600000);
       const diffDays = Math.floor(diffMs / 86400000);
-
       if (diffMins < 1) return 'Just now';
       if (diffMins < 60) return `${diffMins}m ago`;
       if (diffHours < 24) return `${diffHours}h ago`;
       return `${diffDays}d ago`;
     },
-
     showAlert(message, type = 'info') {
       const alertTypes = {
         success: "✅",
@@ -245,17 +253,28 @@ Vue.component("message-alerts", {
       };
       alert(`${alertTypes[type] || "ℹ️"} ${message}`);
     },
-
     goBack() {
       this.$router.push('/caregiver/dashboard');
     },
-
     refreshAlerts() {
       this.loadAlerts();
       this.loadStatistics();
     }
   },
-
+  computed: {
+    unreadAlerts() {
+      return this.alerts.filter(alert => !alert.is_read);
+    },
+    readAlerts() {
+      return this.alerts.filter(alert => alert.is_read);
+    },
+    selectedPriorityInfo() {
+      return this.priorityOptions.find(p => p.value === this.messageForm.priority);
+    },
+    selectedPingInfo() {
+      return this.pingOptions.find(p => p.value === this.pingForm.ping_type);
+    }
+  },
   template: `
     <div style="min-height: 100vh; background: linear-gradient(120deg, #a8edea 0%, #fed6e3 100%); padding: 20px;">
       <div class="container">
