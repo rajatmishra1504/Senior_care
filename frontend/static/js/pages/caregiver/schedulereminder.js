@@ -8,7 +8,8 @@ Vue.component("schedule-reminder", {
       currentSenior: null,
       seniors: [], // Will be loaded from API
       currentDate: new Date().toLocaleDateString('en-CA'), // Use local date in YYYY-MM-DD format
-      dayChangeInterval: null, // Interval to check for day change
+  dayChangeInterval: null, // Interval to check for day change
+  statusInterval: null, // Interval for auto-updating status
       newReminder: {
         seniorId: null,
         seniorName: '',
@@ -67,16 +68,64 @@ Vue.component("schedule-reminder", {
     this.loadSeniorsList();
     this.loadSchedules();
     this.startDayChangeMonitoring(); // Start monitoring for day changes
+    this.statusInterval = setInterval(() => {
+      this.loadSchedules();
+    }, 10000); // 10 seconds, force API reload for status sync
   },
 
   beforeDestroy() {
-    // Clean up interval when component is destroyed
+    // Clean up intervals when component is destroyed
     if (this.dayChangeInterval) {
       clearInterval(this.dayChangeInterval);
+    }
+    if (this.statusInterval) {
+      clearInterval(this.statusInterval);
     }
   },
   
   methods: {
+    async markCompleted(id) {
+      // ...existing code for marking as completed...
+      // After marking, reload schedules
+      await this.loadSchedules();
+    },
+    async markMissed(id) {
+      // ...existing code for marking as missed...
+      // After marking, reload schedules
+      await this.loadSchedules();
+    },
+    // Auto-update status for each schedule based on current time and grace period
+    updateScheduleStatuses() {
+      const now = new Date();
+      this.schedules.forEach(schedule => {
+        if (schedule.is_done) {
+          schedule.status = 'completed';
+          return;
+        }
+        // Always respect backend missed/grace flags if present
+        if (schedule.is_missed) {
+          schedule.status = 'missed';
+          return;
+        }
+        if (schedule.is_in_grace_period) {
+          schedule.status = 'grace';
+          return;
+        }
+        // Fallback to time-based logic
+        const [hours, minutes] = schedule.time.split(":");
+        const reminderTime = new Date();
+        reminderTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+        const gracePeriod = schedule.grace_period_minutes || 30;
+        const graceDeadline = new Date(reminderTime.getTime() + (gracePeriod * 60 * 1000));
+        if (now > graceDeadline) {
+          schedule.status = 'missed';
+        } else if (now > reminderTime) {
+          schedule.status = 'grace';
+        } else {
+          schedule.status = 'pending';
+        }
+      });
+    },
     getCurrentSenior() {
       // Get the actual senior information from props or route
       if (this.seniorId) {
@@ -144,6 +193,7 @@ Vue.component("schedule-reminder", {
         this.schedules = [];
       } finally {
         this.loading = false;
+        this.updateScheduleStatuses(); // Ensure statuses are set after loading
       }
     },
 
@@ -175,7 +225,9 @@ Vue.component("schedule-reminder", {
           createdBy: reminder.created_by_caregiver,
           is_backend: true, // Flag to identify backend reminders
           fromDate: reminder.date,
-          toDate: reminder.date
+          toDate: reminder.date,
+          is_missed: reminder.is_missed,
+          is_in_grace_period: reminder.is_in_grace_period
         };
       });
     },
