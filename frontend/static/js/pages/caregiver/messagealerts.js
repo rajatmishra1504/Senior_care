@@ -6,47 +6,6 @@ Vue.component("message-alerts", {
       selectedAlert: null,
       showMessageModal: false,
       showPingModal: false,
-      messageForm: {
-        content: '',
-        priority: 'Medium'
-      },
-      pingForm: {
-        ping_type: 'general'
-      },
-      stats: {
-        unread_alerts: 0,
-        today_alerts: 0,
-        total_seniors: 0
-      },
-      priorityOptions: [
-        { value: 'Low', label: 'Low Priority', color: '#28a745', icon: 'fa-info-circle' },
-        { value: 'Medium', label: 'Medium Priority', color: '#ffc107', icon: 'fa-exclamation-triangle' },
-        { value: 'High', label: 'High Priority', color: '#dc3545', icon: 'fa-exclamation-circle' }
-      ],
-      pingOptions: [
-        { value: 'general', label: 'General Check-in', icon: 'fa-hand-wave', color: '#17a2b8' },
-        { value: 'reminder', label: 'Reminder Follow-up', icon: 'fa-bell', color: '#ffc107' },
-        { value: 'urgent', label: 'Urgent Attention', icon: 'fa-exclamation-circle', color: '#dc3545' }
-      ]
-    };
-  },
-
-
-  mounted() {
-    this.loadAlerts();
-    this.loadStatistics();
-
-    // --- Socket.IO real-time missed reminder alerts integration ---
-    if (!window.io) {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.socket.io/4.7.4/socket.io.min.js';
-      script.onload = this.initSocket;
-      document.head.appendChild(script);
-    } else {
-      this.initSocket();
-    }
-  },
-
   beforeDestroy() {
     if (this.socket) {
       this.socket.disconnect();
@@ -344,35 +303,46 @@ Vue.component("message-alerts", {
             <div class="card-body">
               <div class="row">
                 <div v-for="alert in unreadAlerts" :key="alert.id" class="col-lg-6 mb-3">
-                  <div class="card border-danger h-100" style="border-width: 2px;">
-                    <div class="card-body">
+                  <div class="unread-alert-card h-100">
+                    <div class="card-body p-0">
                       <div class="d-flex justify-content-between align-items-start mb-3">
                         <div class="flex-grow-1">
-                          <h6 class="text-danger fw-bold mb-2">
+                          <div class="unread-alert-title">
                             <i class="fa fa-user-circle me-2"></i>{{ alert.senior_name }}
-                          </h6>
-                          <p class="text-muted mb-2">{{ alert.content }}</p>
-                          <small class="text-muted">
+                          </div>
+                          <div class="unread-alert-content">{{ alert.content }}</div>
+                          <div class="unread-alert-time">
                             <i class="fa fa-clock me-1"></i>{{ formatTimeAgo(alert.timestamp) }}
-                          </small>
+                          </div>
                         </div>
-                        <span class="badge bg-danger">Unread</span>
-                      </div>
-                      
-                      <div class="d-flex flex-wrap gap-2">
-                        <button class="btn btn-sm btn-primary" @click="openMessageModal(alert)" :disabled="!alert.senior_id">
-                          <i class="fa fa-paper-plane me-1"></i>Send Message
-                        </button>
-                        <button class="btn btn-sm btn-warning" @click="openPingModal(alert)" :disabled="!alert.senior_id">
-                          <i class="fa fa-bell me-1"></i>Ping Senior
-                        </button>
                         <button class="btn btn-sm btn-info" @click="goToSeniorProfile(alert)" :disabled="!alert.senior_id">
                           <i class="fa fa-user me-1"></i>View Profile
                         </button>
-                        <button class="btn btn-sm btn-outline-secondary" @click="markAsRead(alert)">
-                          <i class="fa fa-check me-1"></i>Mark Read
-                        </button>
                       </div>
+                      
+                      <div class="d-flex flex-column align-items-center mt-3">
+                        <div class="btn-group" role="group" aria-label="Alert Actions">
+                          <button class="btn btn-sm btn-primary mx-1 alert-action-btn" @click="openMessageModal(alert)" :disabled="!alert.senior_id">
+                            <i class="fa fa-paper-plane me-1"></i>Send Message
+                          </button>
+                          <button class="btn btn-sm btn-outline-secondary mx-1 alert-action-btn" @click="markAsRead(alert)">
+                            <i class="fa fa-check me-1"></i>Ignore
+                          </button>
+                        </div>
+                      </div>
+<style scoped>
+.alert-action-btn {
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.alert-action-btn:hover:not(:disabled), .alert-action-btn:focus:not(:disabled) {
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+  background: #f0f4ff;
+  color: #3a3a3a;
+}
+.btn-group {
+  gap: 0.5rem;
+}
+</style>
                     </div>
                   </div>
                 </div>
