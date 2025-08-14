@@ -322,16 +322,6 @@ def get_caregiver_dashboard(caregiver_id):
         if not caregiver or caregiver.role.name != "caregiver":
             return jsonify({"error": "Unauthorized or not a caregiver"}), 403
 
-        # Get all seniors where this caregiver is listed as a related_id in the association
-        assigned_seniors_query = db.session.query(User).join(
-            senior_association,
-            and_(
-                senior_association.c.senior_id == User.id,
-                senior_association.c.related_id == current_user_id,
-                senior_association.c.relation_type == 'caregiver'
-            )
-        ).all()
-
         assigned_seniors = [
             {
                 "id": s.id,
@@ -339,7 +329,7 @@ def get_caregiver_dashboard(caregiver_id):
                 "email": s.email,
                 "profile_pic": s.profile_pic
             }
-            for s in assigned_seniors_query
+            for s in caregiver.related_seniors
         ]
 
         return jsonify({
@@ -354,20 +344,12 @@ def get_caregiver_dashboard(caregiver_id):
     if not caregiver or caregiver.role.name != "caregiver":
         return jsonify({"error": "Caregiver not found"}), 404
 
-    # Get senior count for public profile
-    senior_count = db.session.query(senior_association).filter(
-        and_(
-            senior_association.c.related_id == caregiver_id,
-            senior_association.c.relation_type == 'caregiver'
-        )
-    ).count()
-
     public_profile = {
         #for public viewers
         "id": caregiver.id,
         "username": caregiver.username,
         "profile_pic": caregiver.profile_pic,
-        "assigned_senior_count": senior_count
+        "assigned_senior_count": len(caregiver.related_seniors) if hasattr(caregiver, "related_seniors") else 0
     }
 
     return jsonify(public_profile), 200

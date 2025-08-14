@@ -14,12 +14,14 @@ Vue.component("schedule-reminder", {
         seniorName: '',
         type: 'medicine',
         title: '',
+        message: '',
         time: '09:00',
         frequency: 'daily',
         weeklyStartDate: '',
         startDate: '',
         fromDate: '',
-        toDate: ''
+        toDate: '',
+        grace_period_minutes: 30
       },
       reminderTypes: [
         { value: 'medicine', label: '💊 Medicine', icon: 'fa-pills' },
@@ -39,6 +41,14 @@ Vue.component("schedule-reminder", {
         { value: 'daily', label: 'Daily' },
         { value: 'weekly', label: 'Weekly' },
         { value: 'custom', label: 'Custom' }
+      ],
+      gracePeriodOptions: [
+        { value: 15, label: '15 minutes' },
+        { value: 30, label: '30 minutes' },
+        { value: 45, label: '45 minutes' },
+        { value: 60, label: '1 hour' },
+        { value: 90, label: '1 hour 30 minutes' },
+        { value: 120, label: '2 hours' }
       ],
       weeklyDayOptions: [
         { value: 'monday', label: 'Monday' },
@@ -182,6 +192,10 @@ Vue.component("schedule-reminder", {
     addNewReminder() {
       this.showAddForm = true;
     },
+
+    cancelAdd() {
+      this.resetForm();
+    },
     
     async saveReminder() {
       // Validate required fields
@@ -230,10 +244,11 @@ Vue.component("schedule-reminder", {
         const reminderData = {
           senior_id: parseInt(this.seniorId),
           title: this.newReminder.title,
-          message: `${this.getReminderTypeLabel(this.newReminder.type)} reminder: ${this.newReminder.title}`,
+          message: this.newReminder.message || `${this.getReminderTypeLabel(this.newReminder.type)} reminder: ${this.newReminder.title}`,
           time: time24,
           frequency: this.newReminder.frequency,
-          start_date: this.getStartDate()
+          start_date: this.getStartDate(),
+          grace_period_minutes: this.newReminder.grace_period_minutes
         };
 
         const response = await fetch('/api/v1/reminders/create-for-senior', {
@@ -301,12 +316,14 @@ Vue.component("schedule-reminder", {
         seniorName: this.currentSenior ? this.currentSenior.username : '',
         type: 'medicine',
         title: '',
+        message: '',
         time: '09:00',
         frequency: 'daily',
         weeklyStartDate: '',
         startDate: '',
         fromDate: '',
-        toDate: ''
+        toDate: '',
+        grace_period_minutes: 30
       };
     },
     
@@ -347,7 +364,7 @@ Vue.component("schedule-reminder", {
     async deleteReminder(scheduleId) {
       if (confirm('Are you sure you want to delete this reminder?')) {
         try {
-          const response = await fetch(`/api/v1/reminders/delete/${scheduleId}`, {
+          const response = await fetch(`/api/v1/reminders/delete-for-senior/${scheduleId}`, {
             method: 'DELETE',
             headers: {
               'Authorization': 'Bearer ' + sessionStorage.getItem('token')
@@ -607,7 +624,35 @@ Vue.component("schedule-reminder", {
     },
     
     goBack() {
-      this.$router.push(`/senior/${this.seniorId}`);
+      // Debug: Log all available information
+      console.log('goBack() called');
+      console.log('this.seniorId:', this.seniorId);
+      console.log('this.$route.params:', this.$route.params);
+      console.log('this.$route.params.id:', this.$route.params.id);
+      console.log('Current route path:', this.$route.path);
+      console.log('Current route fullPath:', this.$route.fullPath);
+      
+      // Extract senior ID from current route if available
+      let seniorId = this.seniorId || this.$route.params.id;
+      
+      // If we're on a caregiver route, try to extract senior ID from the URL
+      if (!seniorId && this.$route.path.includes('/caregiver/schedule-reminder/')) {
+        const pathParts = this.$route.path.split('/');
+        seniorId = pathParts[pathParts.length - 1];
+      }
+      
+      console.log('Resolved seniorId:', seniorId);
+      console.log('Type of seniorId:', typeof seniorId);
+      
+      // Validate senior ID and navigate
+      if (seniorId && seniorId !== 'undefined' && seniorId !== 'dashboard' && !isNaN(seniorId)) {
+        const targetRoute = `/senior/${seniorId}`;
+        console.log('Navigating to:', targetRoute);
+        this.$router.push(targetRoute);
+      } else {
+        console.log('No valid senior ID found, navigating to caregiver dashboard');
+        this.$router.push('/caregiver/dashboard');
+      }
     }
   },
   
@@ -630,6 +675,17 @@ Vue.component("schedule-reminder", {
             </div>
           </div>
         </div>
+
+        <!-- Add Activity Button - Prominent Position (Only when activities exist) -->
+        <div v-if="!showAddForm && getFilteredSchedules().length > 0" class="text-center mb-4">
+          <button class="btn btn-lg text-white shadow-lg" 
+                  @click="addNewReminder"
+                  style="background: linear-gradient(45deg, #28a745, #20c997); border: none; border-radius: 25px; padding: 15px 40px; font-weight: 600; font-size: 1.2rem; box-shadow: 0 10px 30px rgba(40, 167, 69, 0.4); transform: translateY(0); transition: all 0.3s ease; min-width: 250px;"
+                  onmouseover="this.style.transform='translateY(-5px) scale(1.05)'; this.style.boxShadow='0 15px 40px rgba(40, 167, 69, 0.5)'"
+                  onmouseout="this.style.transform='translateY(0) scale(1)'; this.style.boxShadow='0 10px 30px rgba(40, 167, 69, 0.4)'">
+            <i class="fa fa-plus-circle me-3" style="font-size: 1.3rem;"></i>Add Activity
+          </button>
+        </div>
       
         <!-- Enhanced Add New Reminder Form -->
         <div v-if="showAddForm" class="card mb-4 shadow-lg" style="border-radius: 20px; border: none; backdrop-filter: blur(20px); background: rgba(255, 255, 255, 0.95);">
@@ -639,86 +695,108 @@ Vue.component("schedule-reminder", {
             </h5>
           </div>
           <div class="card-body" style="padding: 30px;">
-            <div class="row">
-              <div class="col-md-6 mb-3">
-                <label class="form-label fw-semibold text-dark">Activity Type:</label>
-                <select v-model="newReminder.type" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
-                  <option v-for="type in reminderTypes" :key="type.value" :value="type.value">
-                    {{ type.label }}
-                  </option>
-                </select>
-              </div>
-              
-              <div class="col-md-6 mb-3">
-                <label class="form-label fw-semibold text-dark">Activity Title:</label>
-                <input v-model="newReminder.title" type="text" class="form-control" 
-                       placeholder="e.g., Take morning medicine" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
-              </div>
-            </div>
-            
-            <div class="row">
-              <div class="col-md-6 mb-3">
-                <label class="form-label fw-semibold text-dark">Frequency:</label>
-                <select v-model="newReminder.frequency" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
-                  <option v-for="freq in frequencyOptions" :key="freq.value" :value="freq.value">
-                    {{ freq.label }}
-                  </option>
-                </select>
-              </div>
-              
-              <div class="col-md-6 mb-3">
-                <label class="form-label fw-semibold text-dark">Time:</label>
-                <input v-model="newReminder.time" type="time" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
-              </div>
-            </div>
-            
-            <!-- Enhanced Date Selection -->
-            <div v-if="newReminder.frequency === 'daily'" class="mb-3">
-              <label class="form-label fw-semibold text-dark">
-                <i class="fa fa-calendar-day me-2" style="color: #667eea;"></i>Start Date:
-              </label>
-              <input v-model="newReminder.startDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
-            </div>
-            
-            <div v-if="newReminder.frequency === 'weekly'">
-              <div class="mb-3">
-                <label class="form-label fw-semibold text-dark">
-                  <i class="fa fa-calendar-week me-2" style="color: #667eea;"></i>Start Date:
-                </label>
-                <input v-model="newReminder.weeklyStartDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
-              </div>
-              <div v-if="newReminder.weeklyStartDate" class="mb-3">
-                <div class="alert alert-info" style="border-radius: 12px; border: none; background: linear-gradient(45deg, #17a2b8, #138496); color: white;">
-                  <i class="fa fa-info-circle me-2"></i>
-                  This will repeat every <strong>{{ getDayFromDate(newReminder.weeklyStartDate) }}</strong>
-                </div>
-              </div>
-            </div>
-            
-            <div v-if="newReminder.frequency === 'custom'">
+            <form @submit.prevent="saveReminder">
               <div class="row">
                 <div class="col-md-6 mb-3">
-                  <label class="form-label fw-semibold text-dark">From Date:</label>
-                  <input v-model="newReminder.fromDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                  <label class="form-label fw-semibold text-dark">Activity Type:</label>
+                  <select v-model="newReminder.type" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                    <option v-for="type in reminderTypes" :key="type.value" :value="type.value">
+                      {{ type.label }}
+                    </option>
+                  </select>
                 </div>
+                
                 <div class="col-md-6 mb-3">
-                  <label class="form-label fw-semibold text-dark">To Date:</label>
-                  <input v-model="newReminder.toDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                  <label class="form-label fw-semibold text-dark">Activity Title:</label>
+                  <input v-model="newReminder.title" type="text" class="form-control" 
+                         placeholder="e.g., Take morning medicine" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;" required>
                 </div>
               </div>
-            </div>
-            
-            <div class="text-end mt-4">
-              <button @click="cancelAdd" class="btn btn-outline-secondary me-3" style="border-radius: 12px; padding: 10px 25px; font-weight: 500; border-width: 2px;">
-                <i class="fa fa-times me-1"></i>Cancel
-              </button>
-              <button @click="saveReminder" class="btn text-white" style="background: linear-gradient(45deg, #28a745, #20c997); border: none; border-radius: 12px; padding: 10px 25px; font-weight: 500; box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);">
-                <i class="fa fa-save me-1"></i>Save Activity
-              </button>
-            </div>
-                <i class="fa fa-save me-1"></i>Save Activity
-              </button>
-            </div>
+              
+              <!-- Description Field -->
+              <div class="mb-3">
+                <label class="form-label fw-semibold text-dark">Description:</label>
+                <textarea v-model="newReminder.message" class="form-control" rows="3"
+                          placeholder="Additional details about this activity..." style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;"></textarea>
+              </div>
+              
+              <div class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="form-label fw-semibold text-dark">Frequency:</label>
+                  <select v-model="newReminder.frequency" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                    <option v-for="freq in frequencyOptions" :key="freq.value" :value="freq.value">
+                      {{ freq.label }}
+                    </option>
+                  </select>
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                  <label class="form-label fw-semibold text-dark">Time:</label>
+                  <input v-model="newReminder.time" type="time" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;" required>
+                </div>
+              </div>
+              
+              <!-- Grace Period Field -->
+              <div class="mb-3">
+                <label class="form-label fw-semibold text-dark">
+                  <i class="fa fa-hourglass-half me-2" style="color: #f093fb;"></i>Grace Period:
+                </label>
+                <select v-model="newReminder.grace_period_minutes" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                  <option v-for="period in gracePeriodOptions" :key="period.value" :value="period.value">
+                    {{ period.label }}
+                  </option>
+                </select>
+                <div class="form-text text-muted">
+                  <i class="fa fa-info-circle me-1"></i>
+                  Time allowed after the deadline before marking as missed
+                </div>
+              </div>
+              
+              <!-- Enhanced Date Selection -->
+              <div v-if="newReminder.frequency === 'daily'" class="mb-3">
+                <label class="form-label fw-semibold text-dark">
+                  <i class="fa fa-calendar-day me-2" style="color: #667eea;"></i>Start Date:
+                </label>
+                <input v-model="newReminder.startDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+              </div>
+              
+              <div v-if="newReminder.frequency === 'weekly'">
+                <div class="mb-3">
+                  <label class="form-label fw-semibold text-dark">
+                    <i class="fa fa-calendar-week me-2" style="color: #667eea;"></i>Start Date:
+                  </label>
+                  <input v-model="newReminder.weeklyStartDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                </div>
+                <div v-if="newReminder.weeklyStartDate" class="mb-3">
+                  <div class="alert alert-info" style="border-radius: 12px; border: none; background: linear-gradient(45deg, #17a2b8, #138496); color: white;">
+                    <i class="fa fa-info-circle me-2"></i>
+                    This will repeat every <strong>{{ getDayFromDate(newReminder.weeklyStartDate) }}</strong>
+                  </div>
+                </div>
+              </div>
+              
+              <div v-if="newReminder.frequency === 'custom'">
+                <div class="row">
+                  <div class="col-md-6 mb-3">
+                    <label class="form-label fw-semibold text-dark">From Date:</label>
+                    <input v-model="newReminder.fromDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                  </div>
+                  <div class="col-md-6 mb-3">
+                    <label class="form-label fw-semibold text-dark">To Date:</label>
+                    <input v-model="newReminder.toDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                  </div>
+                </div>
+              </div>
+              
+              <div class="text-end mt-4">
+                <button type="button" @click="cancelAdd" class="btn btn-outline-secondary me-3" style="border-radius: 12px; padding: 10px 25px; font-weight: 500; border-width: 2px;">
+                  <i class="fa fa-times me-1"></i>Cancel
+                </button>
+                <button type="submit" class="btn text-white" style="background: linear-gradient(45deg, #28a745, #20c997); border: none; border-radius: 12px; padding: 10px 25px; font-weight: 500; box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);">
+                  <i class="fa fa-save me-1"></i>Save Activity
+                </button>
+              </div>
+            </form>
           </div>
         </div>
         
@@ -888,17 +966,6 @@ Vue.component("schedule-reminder", {
                 </div>
               </div>
             </div>
-          </div>
-          
-          <!-- Always Visible Add Activity Button (when there are schedules and not in add mode) -->
-          <div v-if="getFilteredSchedules().length > 0" class="text-center mt-4">
-            <button class="btn btn-lg rounded-pill px-5" 
-                    @click="addNewReminder"
-                    style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 8px 20px rgba(40, 167, 69, 0.3); transform: translateY(0); transition: all 0.3s ease;"
-                    onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 12px 30px rgba(40, 167, 69, 0.4)'"
-                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 8px 20px rgba(40, 167, 69, 0.3)'">
-              <i class="fa fa-plus me-2"></i>Add Another Activity
-            </button>
           </div>
         </div>
       </div>

@@ -6,11 +6,11 @@ medicine_bp = Blueprint("medicines", __name__, url_prefix="/api/v1/medicines")
 
 def is_caregiver(user):
     '''Function to check if a user is a caregiver'''
-    return user.role and user.role.name.lower() == "caregiver"
+    return getattr(user.role, "name", "").lower() == "caregiver"
 
 def is_senior(user):
     '''Function to check if a user is a senior'''
-    return user.role and user.role.name.lower() == "senior"
+    return getattr(user.role, "name", "").lower() == "senior"
 
 @medicine_bp.route("/add", methods=["POST"])
 @jwt_required()
@@ -26,35 +26,16 @@ def add_medicine():
     purpose = data.get("purpose", "")
     image = data.get("image")
 
-    if not caregiver:
-        return jsonify({"error": "User not found."}), 404
-
     if not is_caregiver(caregiver):
         return jsonify({"error": "Only caregivers can add medicines."}), 403
 
-    if not senior_id:
-        return jsonify({"error": "Senior ID is required."}), 400
-
     senior = User.query.get(senior_id)
-    if not senior:
+    if not (senior and is_senior(senior)):
         return jsonify({"error": "Senior not found."}), 404
-        
-    if not is_senior(senior):
-        return jsonify({"error": "User is not a senior."}), 400
 
-    # Check if caregiver has relationship with senior using the senior_association table
-    from backend.models import senior_association
-    from sqlalchemy import and_
-    
-    relationship_exists = db.session.query(senior_association).filter(
-        and_(
-            senior_association.c.senior_id == senior_id,
-            senior_association.c.related_id == user_id,
-            senior_association.c.relation_type == 'caregiver'
-        )
-    ).first()
-    
-    if not relationship_exists:
+
+    related_caregivers = senior.get_caregivers()
+    if not any(rel.id == caregiver.id for rel in related_caregivers):
         return jsonify({"error": "You are not a caregiver for this senior."}), 403
 
     medicine = MedicineManager(

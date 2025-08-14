@@ -22,7 +22,6 @@ Vue.component("senior-profile", {
       seniorAlerts: [],
       messageHistory: [],
       upcomingMeetings: [],
-      reminders: [],
       showMessageForm: false,
       showSidebar: false,
       showMeetingsModal: false,
@@ -48,7 +47,6 @@ Vue.component("senior-profile", {
     this.loadSeniorData();
     this.loadMessageHistory();
     this.loadUpcomingMeetings();
-    this.loadReminders();
     // Listen for storage changes to refresh meetings
     window.addEventListener('storage', (e) => {
       if (e.key === 'scheduledCalls') {
@@ -259,30 +257,6 @@ Vue.component("senior-profile", {
     goToScheduleReminder() {
       this.$router.push(`/caregiver/schedule-reminder/${this.id}`);
     },
-
-    async loadReminders() {
-      try {
-        if (!this.id) return;
-        
-        const response = await fetch(`/api/v1/reminders/senior/${this.id}`, {
-          headers: {
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
-          }
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          this.reminders = (data.reminders || []).map(reminder => ({
-            ...reminder,
-            created_by_display: reminder.created_by_caregiver || 'Unknown Caregiver'
-          }));
-        } else {
-          console.error('Error loading reminders');
-        }
-      } catch (error) {
-        console.error('Error loading reminders:', error);
-      }
-    },
     
     toggleSideContainer() {
       this.showSidebar = !this.showSidebar;
@@ -418,45 +392,6 @@ Vue.component("senior-profile", {
             <button class="btn btn-warning w-100" @click="goToScheduleReminder" style="color: white;">
               <i class="fa fa-calendar-check me-2"></i> Schedule Reminder
             </button>
-          </div>
-        </div>
-
-        <!-- Active Reminders Section -->
-        <div class="card mb-4">
-          <div class="card-header">
-            <h5 class="mb-0">
-              <i class="fa fa-bell me-2"></i> Active Reminders
-            </h5>
-          </div>
-          <div class="card-body">
-            <div v-if="reminders.length === 0" class="text-center text-muted py-3">
-              <i class="fa fa-calendar-times fa-2x mb-2"></i>
-              <p class="mb-0">No active reminders for this senior</p>
-            </div>
-            <div v-else>
-              <div v-for="reminder in reminders" :key="reminder.id" 
-                   class="border-bottom pb-3 mb-3 last:border-bottom-0">
-                <div class="d-flex justify-content-between align-items-start">
-                  <div class="flex-grow-1">
-                    <h6 class="mb-1">
-                      <i class="fa fa-clock me-2 text-primary"></i>
-                      {{ reminder.title }}
-                    </h6>
-                    <p class="mb-1 text-muted">{{ reminder.message }}</p>
-                    <div class="small text-muted">
-                      <i class="fa fa-calendar me-1"></i> {{ reminder.date }} at {{ reminder.time }}
-                      <span class="mx-2">•</span>
-                      <i class="fa fa-repeat me-1"></i> {{ reminder.frequency }}
-                      <br>
-                      <i class="fa fa-user me-1"></i> Created by: <strong>{{ reminder.created_by_display }}</strong>
-                    </div>
-                  </div>
-                  <span :class="['badge', reminder.is_done ? 'bg-success' : 'bg-warning']">
-                    {{ reminder.is_done ? 'Completed' : 'Pending' }}
-                  </span>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
 

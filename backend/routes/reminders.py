@@ -1,8 +1,8 @@
 from flask import Blueprint, request, jsonify
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from backend.models import Events, Reminder, User, db
+from backend.models import Events, Reminder, User, db, Message, senior_association
 
 reminders = Blueprint("reminders", __name__, url_prefix="/api/v1/reminders")
 from datetime import datetime
@@ -133,6 +133,8 @@ def create_reminder():
             time=time_obj,
             frequency=data.get('frequency', 'daily'),
             start_date=start_date,
+            grace_period_minutes=data.get('grace_period_minutes', 30),  # Default 30 minutes
+            created_by=user_id,  # Senior created their own reminder
             is_event=False,
             is_appointment=False
         )
@@ -168,17 +170,6 @@ def get_all_reminders():
     
     results = []
     for r in reminders_q:
-        # Get caregiver info if reminder was created by a caregiver
-        caregiver_info = None
-        if r.caregiver_id:
-            caregiver_user = User.query.get(r.caregiver_id)
-            if caregiver_user:
-                caregiver_info = {
-                    "id": caregiver_user.id,
-                    "username": caregiver_user.username,
-                    "profile_pic": caregiver_user.profile_pic
-                }
-        
         results.append({
             "id": r.id,
             "title": r.title,
@@ -190,7 +181,8 @@ def get_all_reminders():
             "is_event": r.is_event,
             "is_appointment": r.is_appointment,
             "missed_count": r.missed_count,
-            "created_by_caregiver": caregiver_info
+            "grace_period_minutes": r.grace_period_minutes,
+            "grace_period_notified": r.grace_period_notified
         })
     return jsonify({"reminders": results})
 
@@ -199,101 +191,70 @@ def get_all_reminders():
 def delete_reminder(reminder_id):
     '''Function to delete a reminder'''
     user_id = get_jwt_identity()
-    
-    # First check if the reminder exists
-    reminder = Reminder.query.get(reminder_id)
+    reminder = Reminder.query.filter_by(id=reminder_id, senior_id=user_id).first()
     if not reminder:
         return jsonify({"error": "Reminder not found"}), 404
-    
-    # Check authorization: user can delete if they are:
-    # 1. The senior who owns the reminder
-    # 2. The caregiver who created the reminder  
-    # 3. A caregiver associated with the senior
-    # 4. A family member associated with the senior
-    authorized = False
-    
-    if reminder.senior_id == user_id:
-        # User is the senior who owns the reminder
-        authorized = True
-    elif reminder.caregiver_id == user_id:
-        # User is the caregiver who created the reminder
-        authorized = True
-    else:
-        # Check if user is associated with this senior (caregiver or family)
-        try:
-            from sqlalchemy import text
-            
-            # Query to check if current user is associated with the senior
-            association_query = text("""
-                SELECT 1 FROM senior_association 
-                WHERE senior_id = :senior_id AND related_id = :user_id 
-                AND relation_type IN ('caregiver', 'family')
-            """)
-            
-            result = db.session.execute(association_query, {
-                'senior_id': reminder.senior_id,
-                'user_id': user_id
-            }).fetchone()
-            
-            if result:
-                authorized = True
-        except Exception as e:
-            print(f"Error checking association: {e}")
-            # Fallback: if there's an error, deny access
-            authorized = False
-    
-    if not authorized:
-        return jsonify({"error": "Unauthorized to delete this reminder"}), 403
     
     # Only allow deletion of custom reminders (not event/appointment based)
     if reminder.is_event or reminder.is_appointment:
         return jsonify({"error": "Cannot delete event or appointment reminders"}), 403
     
-    try:
-        db.session.delete(reminder)
-        db.session.commit()
-        return jsonify({"message": "Reminder deleted successfully"})
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": f"Failed to delete reminder: {str(e)}"}), 500
+    db.session.delete(reminder)
+    db.session.commit()
+    return jsonify({"message": "Reminder deleted successfully"})
+
+@reminders.route("/delete-for-senior/<int:reminder_id>", methods=["DELETE"])
+@jwt_required()
+def delete_reminder_for_senior(reminder_id):
+    '''Function for caregiver to delete a reminder for a senior'''
+    caregiver_id = get_jwt_identity()
+    
+    # Get the reminder first
+    reminder = Reminder.query.get(reminder_id)
+    if not reminder:
+        return jsonify({"error": "Reminder not found"}), 404
+    
+    # Verify the caregiver has access to this senior
+    from backend.models import senior_association
+    relationship = db.session.query(senior_association).filter_by(
+        senior_id=reminder.senior_id,
+        related_id=caregiver_id,
+        relation_type='caregiver'
+    ).first()
+    
+    if not relationship:
+        return jsonify({"error": "You don't have permission to delete reminders for this senior"}), 403
+    
+    # Only allow deletion of custom reminders (not event/appointment based)
+    if reminder.is_event or reminder.is_appointment:
+        return jsonify({"error": "Cannot delete event or appointment reminders"}), 403
+    
+    db.session.delete(reminder)
+    db.session.commit()
+    return jsonify({"message": "Reminder deleted successfully"})
 
 @reminders.route("/create-for-senior", methods=["POST"])
 @jwt_required()
 def create_reminder_for_senior():
-    '''Function for caregivers to create a reminder for a senior'''
+    '''Function for caregiver to create a reminder for a senior'''
     caregiver_id = get_jwt_identity()
     data = request.json
     
     try:
-        # Check if the user is a caregiver
-        from backend.models import User
-        caregiver = User.query.get(caregiver_id)
-        if not caregiver or not caregiver.role or caregiver.role.name.lower() != 'caregiver':
-            return jsonify({"error": "Only caregivers can create reminders for seniors"}), 403
-        
         # Validate required fields
-        senior_id = data.get('senior_id')
-        if not senior_id:
-            return jsonify({"error": "Senior ID is required"}), 400
+        if not data.get('title') or not data.get('time') or not data.get('senior_id'):
+            return jsonify({"error": "Title, time, and senior_id are required"}), 400
         
         # Verify the caregiver has access to this senior
         from backend.models import senior_association
-        from sqlalchemy import and_
-        
-        relationship = db.session.query(senior_association).filter(
-            and_(
-                senior_association.c.senior_id == senior_id,
-                senior_association.c.related_id == caregiver_id,
-                senior_association.c.relation_type == 'caregiver'
-            )
+        relationship = db.session.query(senior_association).filter_by(
+            senior_id=data.get('senior_id'),
+            related_id=caregiver_id,
+            relation_type='caregiver'
         ).first()
         
         if not relationship:
             return jsonify({"error": "You don't have permission to create reminders for this senior"}), 403
-        
-        # Validate other required fields
-        if not data.get('title') or not data.get('time'):
-            return jsonify({"error": "Title and time are required"}), 400
         
         # Parse time string to time object
         time_str = data.get('time')
@@ -312,13 +273,14 @@ def create_reminder_for_senior():
                 return jsonify({"error": "Invalid date format. Use YYYY-MM-DD"}), 400
         
         reminder = Reminder(
-            senior_id=senior_id,
-            caregiver_id=caregiver_id,  # Track who created this reminder
+            senior_id=data.get('senior_id'),
             title=data.get('title'),
             message=data.get('message', ''),
             time=time_obj,
             frequency=data.get('frequency', 'daily'),
             start_date=start_date,
+            grace_period_minutes=data.get('grace_period_minutes', 30),  # Default 30 minutes
+            created_by=caregiver_id,  # Caregiver created this reminder
             is_event=False,
             is_appointment=False
         )
@@ -346,148 +308,117 @@ def create_reminder_for_senior():
 @reminders.route("/senior/<int:senior_id>", methods=["GET"])
 @jwt_required()
 def get_senior_reminders(senior_id):
-    '''Function for caregivers to get reminders for a specific senior'''
+    '''Function for caregiver to get all reminders for a specific senior'''
     caregiver_id = get_jwt_identity()
     
-    try:
-        # Check if the user is a caregiver and has relationship with the senior
-        from backend.models import User, senior_association
-        from sqlalchemy import and_
-        caregiver = User.query.get(caregiver_id)
-        if not caregiver or not caregiver.role or caregiver.role.name.lower() != 'caregiver':
-            return jsonify({"error": "Only caregivers can view senior reminders"}), 403
-        
-        # Check relationship using senior_association table
-        relationship = db.session.query(senior_association).filter(
-            and_(
-                senior_association.c.senior_id == senior_id,
-                senior_association.c.related_id == caregiver_id,
-                senior_association.c.relation_type == 'caregiver'
-            )
-        ).first()
-        
-        if not relationship:
-            return jsonify({"error": "You don't have permission to view reminders for this senior"}), 403
-        
-        # Get reminders for the senior
-        reminders_q = Reminder.query.filter(
-            Reminder.senior_id == senior_id,
-            Reminder.is_active == True
-        ).order_by(Reminder.start_date, Reminder.time).all()
-        
-        results = []
-        for r in reminders_q:
-            # Get caregiver info if reminder was created by a caregiver
-            caregiver_info = None
-            if r.caregiver_id:
-                caregiver_user = User.query.get(r.caregiver_id)
-                if caregiver_user:
-                    caregiver_info = {
-                        "id": caregiver_user.id,
-                        "username": caregiver_user.username,
-                        "profile_pic": caregiver_user.profile_pic
-                    }
-            
-            results.append({
-                "id": r.id,
-                "title": r.title,
-                "message": r.message,
-                "time": r.time.strftime("%H:%M"),
-                "date": r.start_date.strftime("%Y-%m-%d"),
-                "frequency": r.frequency,
-                "is_done": r.is_done,
-                "is_event": r.is_event,
-                "is_appointment": r.is_appointment,
-                "missed_count": r.missed_count,
-                "created_by_caregiver": caregiver_info
-            })
-        
-        return jsonify({"reminders": results})
-        
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    # Verify the caregiver has access to this senior
+    from backend.models import senior_association
+    relationship = db.session.query(senior_association).filter_by(
+        senior_id=senior_id,
+        related_id=caregiver_id,
+        relation_type='caregiver'
+    ).first()
+    
+    if not relationship:
+        return jsonify({"error": "You don't have permission to view reminders for this senior"}), 403
+    
+    reminders_q = Reminder.query.filter(
+        Reminder.senior_id == senior_id,
+        Reminder.is_active == True
+    ).order_by(Reminder.start_date, Reminder.time).all()
+    
+    results = []
+    for r in reminders_q:
+        results.append({
+            "id": r.id,
+            "title": r.title,
+            "message": r.message,
+            "time": r.time.strftime("%H:%M"),
+            "date": r.start_date.strftime("%Y-%m-%d"),
+            "frequency": r.frequency,
+            "is_done": r.is_done,
+            "is_event": r.is_event,
+            "is_appointment": r.is_appointment,
+            "missed_count": r.missed_count
+        })
+    return jsonify({"reminders": results})
 
-
-@reminders.route("/process-daily", methods=["POST"])
+@reminders.route("/check-missed", methods=["POST"])
 @jwt_required()
-def process_daily_reminders():
-    '''Process daily reminders - reset completed daily reminders for new day'''
-    try:
-        from datetime import datetime, timedelta
-        from sqlalchemy import text, and_
-        
-        current_date = datetime.now().date()
-        yesterday = current_date - timedelta(days=1)
-        
-        # Reset daily reminders that were completed yesterday
-        # This simulates the auto-reset when date changes
-        reset_query = text("""
-            UPDATE reminder 
-            SET is_done = 0, last_triggered = NULL
-            WHERE frequency = 'daily' 
-            AND is_active = 1 
-            AND is_done = 1
-            AND DATE(last_triggered) < :current_date
-        """)
-        
-        result = db.session.execute(reset_query, {"current_date": current_date})
-        reset_count = result.rowcount
-        db.session.commit()
-        
-        return jsonify({
-            "message": f"Daily processing completed. Reset {reset_count} daily reminders for new day.",
-            "reset_count": reset_count,
-            "processed_date": current_date.strftime("%Y-%m-%d")
-        }), 200
-        
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": str(e)}), 500
-
-
-@reminders.route("/test-daily-reset", methods=["POST"]) 
-@jwt_required()
-def test_daily_reset():
-    '''Test endpoint to simulate daily reset for demonstration'''
-    try:
-        from datetime import datetime
-        from sqlalchemy import text
-        
-        # Get the reminder ID from request
-        data = request.get_json()
-        reminder_id = data.get('reminder_id')
-        
-        if not reminder_id:
-            return jsonify({"error": "reminder_id is required"}), 400
-        
-        # Simulate the daily reset for a specific reminder
-        reset_query = text("""
-            UPDATE reminder 
-            SET is_done = 0, last_triggered = NULL
-            WHERE id = :reminder_id 
-            AND frequency = 'daily' 
-            AND is_active = 1
-        """)
-        
-        result = db.session.execute(reset_query, {"reminder_id": reminder_id})
-        db.session.commit()
-        
-        if result.rowcount > 0:
-            # Get the updated reminder
-            reminder = Reminder.query.get(reminder_id)
-            return jsonify({
-                "message": "Daily reminder reset successfully",
-                "reminder": {
-                    "id": reminder.id,
-                    "title": reminder.title,
-                    "is_done": reminder.is_done,
-                    "last_triggered": reminder.last_triggered,
-                    "status": "reset for new day"
-                }
-            }), 200
-        else:
-            return jsonify({"error": "No reminder found or not eligible for daily reset"}), 404
+def check_missed_reminders():
+    '''Function to check and update missed reminders, notify caregivers'''
+    user_id = get_jwt_identity()
+    now = datetime.now()
+    today = now.date()
+    
+    # Get today's reminders that are not done
+    reminders = Reminder.query.filter(
+        Reminder.senior_id == user_id,
+        Reminder.is_active == True,
+        Reminder.is_done == False,
+        Reminder.start_date <= today
+    ).all()
+    
+    missed_reminders = []
+    
+    for reminder in reminders:
+        # Check if this is scheduled for today
+        if not is_reminder_for_date(reminder, today):
+            continue
             
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": str(e)}), 500
+        # Calculate deadline with grace period
+        reminder_datetime = datetime.combine(today, reminder.time)
+        grace_deadline = reminder_datetime + timedelta(minutes=reminder.grace_period_minutes)
+        
+        # Check if grace period has expired
+        if now > grace_deadline and not reminder.grace_period_notified:
+            # Mark as missed and notify caregivers
+            reminder.missed_count += 1
+            reminder.grace_period_notified = True
+            
+            # Notify all caregivers
+            notify_caregivers_of_missed_activity(reminder)
+            missed_reminders.append(reminder)
+    
+    db.session.commit()
+    
+    return jsonify({
+        "message": f"Checked reminders, found {len(missed_reminders)} missed activities",
+        "missed_count": len(missed_reminders)
+    })
+
+def is_reminder_for_date(reminder, date):
+    '''Check if a reminder is scheduled for a specific date'''
+    if reminder.frequency == 'daily':
+        return reminder.start_date <= date
+    elif reminder.frequency == 'weekly':
+        start_date = reminder.start_date
+        target_weekday = date.weekday()
+        start_weekday = start_date.weekday()
+        return target_weekday == start_weekday and date >= start_date
+    elif reminder.frequency == 'custom':
+        return reminder.start_date == date
+    return False
+
+def notify_caregivers_of_missed_activity(reminder):
+    '''Send notification to all caregivers about missed activity'''
+    # Get all caregivers for this senior
+    caregivers = db.session.query(User).join(
+        senior_association,
+        (senior_association.c.related_id == User.id) & 
+        (senior_association.c.senior_id == reminder.senior_id) &
+        (senior_association.c.relation_type == 'caregiver')
+    ).all()
+    
+    senior = User.query.get(reminder.senior_id)
+    senior_name = senior.username if senior else "Senior"
+    
+    for caregiver in caregivers:
+        message = Message(
+            sender_id=None,  # System message
+            receiver_id=caregiver.id,
+            content=f"⚠️ MISSED ACTIVITY ALERT\n\n{senior_name} missed their activity: '{reminder.title}' scheduled at {reminder.time.strftime('%H:%M')}.\n\nGrace period of {reminder.grace_period_minutes} minutes has expired.\n\nPlease check on them and provide assistance if needed.",
+            priority="High",
+            message_type="system"
+        )
+        db.session.add(message)

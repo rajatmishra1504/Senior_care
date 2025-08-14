@@ -63,7 +63,13 @@ Vue.component("emergency-management", {
     },
     
     goBack() {
-      this.$router.push('/caregiver/dashboard');
+      // Check if we have a senior_id in query params to go back to senior profile
+      const seniorId = this.$route.query.senior_id;
+      if (seniorId) {
+        this.$router.push(`/senior/${seniorId}`);
+      } else {
+        this.$router.push('/caregiver/dashboard');
+      }
     }
   },
   

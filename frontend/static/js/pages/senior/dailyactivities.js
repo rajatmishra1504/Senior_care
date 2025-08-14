@@ -15,24 +15,38 @@ Vue.component("daily-activities", {
         time: '09:00',
         frequency: 'daily',
         start_date: '',
-        type: 'custom'
+        type: 'medicine',
+        weeklyStartDate: '',
+        fromDate: '',
+        toDate: '',
+        grace_period_minutes: 30
       },
       reminderTypes: [
-        { value: 'medicine', label: '💊 Medicine', icon: 'fa-pills', color: '#e74c3c' },
-        { value: 'exercise', label: '🏃 Exercise', icon: 'fa-running', color: '#3498db' },
-        { value: 'meal', label: '🍽️ Meal', icon: 'fa-utensils', color: '#f39c12' },
-        { value: 'bath', label: '🛁 Bath', icon: 'fa-shower', color: '#9b59b6' },
-        { value: 'sleep', label: '😴 Sleep', icon: 'fa-bed', color: '#34495e' },
-        { value: 'water', label: '💧 Drink Water', icon: 'fa-tint', color: '#1abc9c' },
-        { value: 'walk', label: '🚶 Walk', icon: 'fa-walking', color: '#27ae60' },
-        { value: 'phone', label: '📞 Phone Call', icon: 'fa-phone', color: '#8e44ad' },
-        { value: 'therapy', label: '🧘 Therapy', icon: 'fa-heart', color: '#e67e22' },
-        { value: 'custom', label: '📝 Other', icon: 'fa-clock', color: '#95a5a6' }
+        { value: 'medicine', label: '💊 Medicine', icon: 'fa-pills' },
+        { value: 'bath', label: '🛁 Bath', icon: 'fa-shower' },
+        { value: 'exercise', label: '🏃 Exercise', icon: 'fa-running' },
+        { value: 'meal', label: '🍽️ Meal', icon: 'fa-utensils' },
+        { value: 'appointment', label: '🏥 Doctor Visit', icon: 'fa-stethoscope' },
+        { value: 'therapy', label: '🧘 Therapy', icon: 'fa-heart' },
+        { value: 'sleep', label: '😴 Sleep', icon: 'fa-bed' },
+        { value: 'walk', label: '� Walk', icon: 'fa-walking' },
+        { value: 'water', label: '� Drink Water', icon: 'fa-tint' },
+        { value: 'social', label: '� Social Time', icon: 'fa-users' },
+        { value: 'phone', label: '📞 Phone Call', icon: 'fa-phone' },
+        { value: 'custom', label: '📝 Other', icon: 'fa-clock' }
       ],
       frequencyOptions: [
         { value: 'daily', label: 'Daily' },
         { value: 'weekly', label: 'Weekly' },
         { value: 'custom', label: 'Custom' }
+      ],
+      gracePeriodOptions: [
+        { value: 15, label: '15 minutes' },
+        { value: 30, label: '30 minutes' },
+        { value: 45, label: '45 minutes' },
+        { value: 60, label: '1 hour' },
+        { value: 90, label: '1 hour 30 minutes' },
+        { value: 120, label: '2 hours' }
       ],
       currentDate: new Date().toLocaleDateString('en-CA'), // Use local date in YYYY-MM-DD format
       selectedDate: new Date().toLocaleDateString('en-CA'),
@@ -40,14 +54,27 @@ Vue.component("daily-activities", {
         totalToday: 0,
         completed: 0,
         pending: 0,
-        missed: 0
-      }
+        missed: 0,
+        gracePeriod: 0
+      },
+      currentTime: new Date(),
+      timeUpdateInterval: null
     };
   },
 
   mounted() {
     this.loadReminders();
     this.updateStats();
+    this.startTimeUpdater();
+  },
+
+  beforeDestroy() {
+    if (this.timeUpdateInterval) {
+      clearInterval(this.timeUpdateInterval);
+    }
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+    }
   },
 
   computed: {
@@ -159,10 +186,135 @@ Vue.component("daily-activities", {
     },
 
     updateStats() {
-      this.stats.totalToday = this.filteredTodayReminders.length;
-      this.stats.completed = this.filteredTodayReminders.filter(r => r.is_done).length;
-      this.stats.pending = this.filteredTodayReminders.filter(r => !r.is_done).length;
-      this.stats.missed = this.filteredTodayReminders.filter(r => r.missed_count > 0).length;
+      const todayReminders = this.filteredTodayReminders;
+      this.stats.totalToday = todayReminders.length;
+      this.stats.completed = todayReminders.filter(r => r.is_done).length;
+      
+      // Update status based on current time and grace periods
+      const now = this.currentTime;
+      const today = now.toLocaleDateString('en-CA');
+      
+      todayReminders.forEach(reminder => {
+        const [hours, minutes] = reminder.time.split(':');
+        const reminderTime = new Date();
+        reminderTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+        
+        const gracePeriod = reminder.grace_period_minutes || 30;
+        const graceDeadline = new Date(reminderTime.getTime() + (gracePeriod * 60 * 1000));
+        
+        if (!reminder.is_done) {
+          if (now > graceDeadline) {
+            reminder.isMissed = true;
+            reminder.inGracePeriod = false;
+          } else if (now > reminderTime) {
+            reminder.isMissed = false;
+            reminder.inGracePeriod = true;
+          } else {
+            reminder.isMissed = false;
+            reminder.inGracePeriod = false;
+          }
+        } else {
+          reminder.isMissed = false;
+          reminder.inGracePeriod = false;
+        }
+      });
+      
+      this.stats.missed = todayReminders.filter(r => r.isMissed).length;
+      this.stats.gracePeriod = todayReminders.filter(r => r.inGracePeriod).length;
+      this.stats.pending = todayReminders.filter(r => !r.is_done && !r.isMissed && !r.inGracePeriod).length;
+    },
+
+    startTimeUpdater() {
+      // Update current time every minute and check for missed reminders
+      this.timeUpdateInterval = setInterval(() => {
+        this.currentTime = new Date();
+        this.updateStats();
+        this.checkMissedReminders(); // Auto-check for missed reminders
+      }, 60000); // Update every minute
+      
+      // Also update every 10 seconds for more responsive timer display
+      this.timerInterval = setInterval(() => {
+        this.currentTime = new Date();
+      }, 10000);
+    },
+
+    async checkMissedReminders() {
+      // Call backend to check and update missed reminders
+      try {
+        const response = await fetch("/api/v1/reminders/check-missed", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + sessionStorage.getItem("token"),
+          },
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.missed_count > 0) {
+            console.log(`Found ${data.missed_count} missed activities, caregivers notified`);
+            // Reload reminders to get updated status
+            await this.loadReminders();
+          }
+        }
+      } catch (error) {
+        console.error("Error checking missed reminders:", error);
+      }
+    },
+
+    getTimeLeft(reminder) {
+      if (reminder.is_done) return null;
+      
+      const now = this.currentTime;
+      const [hours, minutes] = reminder.time.split(':');
+      const reminderTime = new Date();
+      reminderTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+      
+      const gracePeriod = reminder.grace_period_minutes || 30;
+      const graceDeadline = new Date(reminderTime.getTime() + (gracePeriod * 60 * 1000));
+      
+      if (now > graceDeadline) {
+        return 'MISSED';
+      } else if (now > reminderTime) {
+        // In grace period
+        const graceTimeLeft = graceDeadline - now;
+        const minutesLeft = Math.floor(graceTimeLeft / (1000 * 60));
+        return `Grace: ${minutesLeft}m left`;
+      } else {
+        // Before deadline
+        const timeDiff = reminderTime - now;
+        const hoursLeft = Math.floor(timeDiff / (1000 * 60 * 60));
+        const minutesLeft = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
+        
+        if (hoursLeft > 0) {
+          return `${hoursLeft}h ${minutesLeft}m left`;
+        } else {
+          return `${minutesLeft}m left`;
+        }
+      }
+    },
+
+    getReminderStatus(reminder) {
+      if (reminder.is_done) {
+        return { status: 'Completed', class: 'bg-success', icon: 'fa-check-circle' };
+      } else if (reminder.isMissed) {
+        return { status: 'Missed', class: 'bg-danger', icon: 'fa-exclamation-triangle' };
+      } else if (reminder.inGracePeriod) {
+        return { status: 'Grace Period', class: 'bg-warning', icon: 'fa-hourglass-half' };
+      } else {
+        return { status: 'Pending', class: 'bg-info', icon: 'fa-clock' };
+      }
+    },
+
+    getReminderCardClass(reminder) {
+      if (reminder.is_done) {
+        return 'border-success';
+      } else if (reminder.isMissed) {
+        return 'border-danger';
+      } else if (reminder.inGracePeriod) {
+        return 'border-warning';
+      } else {
+        return 'border-info';
+      }
     },
 
     async createReminder() {
@@ -249,11 +401,21 @@ Vue.component("daily-activities", {
         time: '09:00',
         frequency: 'daily',
         start_date: new Date().toISOString().split('T')[0],
-        type: 'custom'
+        type: 'medicine',
+        weeklyStartDate: '',
+        fromDate: '',
+        toDate: '',
+        grace_period_minutes: 30
       };
       this.showAddForm = false;
       this.showEditForm = false;
       this.currentEditReminder = null;
+    },
+
+    getDayFromDate(dateString) {
+      const date = new Date(dateString);
+      const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      return days[date.getDay()];
     },
 
     getReminderTypeInfo(title) {
@@ -286,7 +448,17 @@ Vue.component("daily-activities", {
     },
 
     goBack() {
-      this.$router.push('/senior-dashboard');
+      console.log('goBack() called from daily activities');
+      console.log('Current route:', this.$route.path);
+      console.log('Navigating to: /senior/dashboard');
+      console.log('Token exists:', !!sessionStorage.getItem('token'));
+      console.log('User role:', sessionStorage.getItem('role'));
+      
+      this.$router.push('/senior/dashboard').catch(err => {
+        console.error('Navigation error:', err);
+        // Fallback: try going to root and let auth guard redirect
+        this.$router.push('/');
+      });
     }
   },
 
@@ -315,16 +487,16 @@ Vue.component("daily-activities", {
         <div v-else>
           <!-- Stats Cards -->
           <div class="row mb-4">
-            <div class="col-md-3 mb-3">
+            <div class="col-md-2 mb-3">
               <div class="card h-100" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
                 <div class="card-body text-white text-center">
                   <i class="fa fa-calendar-day fa-2x mb-2"></i>
                   <h4 class="mb-1">{{ stats.totalToday }}</h4>
-                  <p class="mb-0 small">Today's Activities</p>
+                  <p class="mb-0 small">Total Today</p>
                 </div>
               </div>
             </div>
-            <div class="col-md-3 mb-3">
+            <div class="col-md-2 mb-3">
               <div class="card h-100" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
                 <div class="card-body text-white text-center">
                   <i class="fa fa-check-circle fa-2x mb-2"></i>
@@ -333,8 +505,8 @@ Vue.component("daily-activities", {
                 </div>
               </div>
             </div>
-            <div class="col-md-3 mb-3">
-              <div class="card h-100" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+            <div class="col-md-2 mb-3">
+              <div class="card h-100" style="background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);">
                 <div class="card-body text-white text-center">
                   <i class="fa fa-clock fa-2x mb-2"></i>
                   <h4 class="mb-1">{{ stats.pending }}</h4>
@@ -342,12 +514,21 @@ Vue.component("daily-activities", {
                 </div>
               </div>
             </div>
-            <div class="col-md-3 mb-3">
-              <div class="card h-100" style="background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);">
-                <div class="card-body text-dark text-center">
-                  <i class="fa fa-percentage fa-2x mb-2"></i>
-                  <h4 class="mb-1">{{ completionPercentage }}%</h4>
-                  <p class="mb-0 small">Completion Rate</p>
+            <div class="col-md-2 mb-3">
+              <div class="card h-100" style="background: linear-gradient(135deg, #ffc107 0%, #ff8f00 100%);">
+                <div class="card-body text-white text-center">
+                  <i class="fa fa-hourglass-half fa-2x mb-2"></i>
+                  <h4 class="mb-1">{{ stats.gracePeriod }}</h4>
+                  <p class="mb-0 small">Grace Period</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-2 mb-3">
+              <div class="card h-100" style="background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);">
+                <div class="card-body text-white text-center">
+                  <i class="fa fa-exclamation-triangle fa-2x mb-2"></i>
+                  <h4 class="mb-1">{{ stats.missed }}</h4>
+                  <p class="mb-0 small">Missed</p>
                 </div>
               </div>
             </div>
@@ -365,6 +546,12 @@ Vue.component("daily-activities", {
                      :style="{width: completionPercentage + '%'}"
                      role="progressbar"></div>
               </div>
+              <div class="d-flex justify-content-between mt-2 small text-muted">
+                <span><i class="fa fa-check-circle text-success me-1"></i>Completed: {{ stats.completed }}</span>
+                <span><i class="fa fa-clock text-info me-1"></i>Pending: {{ stats.pending }}</span>
+                <span><i class="fa fa-hourglass-half text-warning me-1"></i>Grace: {{ stats.gracePeriod }}</span>
+                <span><i class="fa fa-exclamation-triangle text-danger me-1"></i>Missed: {{ stats.missed }}</span>
+              </div>
             </div>
           </div>
 
@@ -377,6 +564,109 @@ Vue.component("daily-activities", {
             </button>
           </div>
 
+          <!-- Grace Period Activities -->
+          <div v-if="filteredTodayReminders.filter(r => r.inGracePeriod).length > 0" class="card mb-4">
+            <div class="card-header" style="background: linear-gradient(45deg, #ffc107, #ff8f00); color: white;">
+              <h5 class="mb-0">
+                <i class="fa fa-hourglass-half me-2"></i>Activities in Grace Period
+              </h5>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-warning" style="border-radius: 12px; border: none;">
+                <i class="fa fa-exclamation-triangle me-2"></i>
+                <strong>Attention!</strong> These activities are past their scheduled time but still within the grace period. Please complete them soon to avoid missing them.
+              </div>
+              <div class="row">
+                <div v-for="reminder in filteredTodayReminders.filter(r => r.inGracePeriod)" :key="'grace-' + reminder.id" class="col-md-6 mb-3">
+                  <div class="card h-100 border-warning" style="background: rgba(255, 193, 7, 0.1);">
+                    <div class="card-body">
+                      <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="flex-grow-1">
+                          <div class="d-flex align-items-center mb-2">
+                            <i :class="getReminderTypeInfo(reminder.title).icon" 
+                               class="fa me-2 text-warning"></i>
+                            <h6 class="mb-0 text-warning">{{ reminder.title }}</h6>
+                          </div>
+                          <p class="text-muted small mb-2">{{ reminder.message }}</p>
+                          <div class="small">
+                            <span class="badge bg-warning me-1">
+                              <i class="fa fa-clock me-1"></i>Scheduled: {{ formatTime(reminder.time) }}
+                            </span>
+                            <span class="badge bg-warning">
+                              <i class="fa fa-hourglass-half me-1"></i>{{ getTimeLeft(reminder) }}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="d-flex gap-1">
+                        <button class="btn btn-sm btn-success" 
+                                @click="markReminderDone(reminder.id)">
+                          <i class="fa fa-check"></i> Complete Now
+                        </button>
+                        <button v-if="!reminder.is_event && !reminder.is_appointment" 
+                                class="btn btn-sm btn-outline-danger" 
+                                @click="deleteReminder(reminder.id)">
+                          <i class="fa fa-trash"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+            <div class="card mb-4">
+            <div class="card-header" style="background: linear-gradient(45deg, #f093fb, #f5576c); color: white;">
+              <h5 class="mb-0">
+                <i class="fa fa-exclamation-triangle me-2"></i>Missed Activities
+              </h5>
+            </div>
+            <div class="card-body">
+              <div v-if="filteredTodayReminders.filter(r => r.isMissed).length === 0" class="text-center py-3">
+                <i class="fa fa-smile fa-2x text-success mb-2"></i>
+                <p class="text-muted mb-0">Great! No missed activities today</p>
+              </div>
+              <div v-else class="row">
+                <div v-for="reminder in filteredTodayReminders.filter(r => r.isMissed)" :key="'missed-' + reminder.id" class="col-md-6 mb-3">
+                  <div class="card h-100 border-danger" style="background: rgba(248, 215, 218, 0.3);">
+                    <div class="card-body">
+                      <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="flex-grow-1">
+                          <div class="d-flex align-items-center mb-2">
+                            <i :class="getReminderTypeInfo(reminder.title).icon" 
+                               class="fa me-2 text-danger"></i>
+                            <h6 class="mb-0 text-danger">{{ reminder.title }}</h6>
+                          </div>
+                          <p class="text-muted small mb-2">{{ reminder.message }}</p>
+                          <div class="small">
+                            <span class="badge bg-danger me-1">
+                              <i class="fa fa-exclamation-triangle me-1"></i>Missed at {{ formatTime(reminder.time) }}
+                            </span>
+                            <span class="badge bg-secondary">
+                              <i class="fa fa-clock me-1"></i>{{ getTimeLeft(reminder) }}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="d-flex gap-1">
+                        <button class="btn btn-sm btn-success" 
+                                @click="markReminderDone(reminder.id)">
+                          <i class="fa fa-check"></i> Mark Done
+                        </button>
+                        <button v-if="!reminder.is_event && !reminder.is_appointment" 
+                                class="btn btn-sm btn-outline-danger" 
+                                @click="deleteReminder(reminder.id)">
+                          <i class="fa fa-trash"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Today's Activities -->
           <div class="card mb-4">
             <div class="card-header" style="background: linear-gradient(45deg, #6f42c1, #563d7c); color: white;">
@@ -385,7 +675,7 @@ Vue.component("daily-activities", {
               </h5>
             </div>
             <div class="card-body">
-              <div v-if="filteredTodayReminders.length === 0" class="text-center py-4">
+              <div v-if="filteredTodayReminders.filter(r => !r.isMissed && !r.inGracePeriod).length === 0" class="text-center py-4">
                 <i class="fa fa-clock fa-3x text-muted mb-3"></i>
                 <p class="text-muted">No activities scheduled for today</p>
                 <button class="btn btn-primary" @click="openAddForm">
@@ -393,16 +683,14 @@ Vue.component("daily-activities", {
                 </button>
               </div>
               <div v-else class="row">
-                <div v-for="reminder in filteredTodayReminders" :key="reminder.id" class="col-md-6 mb-3">
-                  <div class="card h-100" :class="{'border-success': reminder.is_done, 'border-warning': !reminder.is_done}">
+                <div v-for="reminder in filteredTodayReminders.filter(r => !r.isMissed && !r.inGracePeriod)" :key="reminder.id" class="col-md-6 mb-3">
+                  <div class="card h-100" :class="getReminderCardClass(reminder)">
                     <div class="card-body">
                       <div class="d-flex justify-content-between align-items-start mb-2">
                         <div class="flex-grow-1">
                           <div class="d-flex align-items-center mb-2">
-                            <i :class="getReminderTypeInfo(reminder.title).icon" 
-                               class="fa me-2"
-                               :style="{color: getReminderTypeInfo(reminder.title).color}"></i>
-                            <h6 class="mb-0" :class="{'text-decoration-line-through text-muted': reminder.is_done}">
+                            <i :class="[getReminderTypeInfo(reminder.title).icon, 'fa', 'me-2', {'text-success': reminder.is_done, 'text-danger': reminder.isMissed, 'text-warning': !reminder.is_done && !reminder.isMissed}]"></i>
+                            <h6 class="mb-0" :class="{'text-decoration-line-through text-muted': reminder.is_done, 'text-danger': reminder.isMissed}">
                               {{ reminder.title }}
                             </h6>
                           </div>
@@ -412,8 +700,14 @@ Vue.component("daily-activities", {
                               <i class="fa fa-clock me-1"></i>{{ formatTime(reminder.time) }}
                             </span>
                             <span class="badge me-1" 
-                                  :class="reminder.is_done ? 'bg-success' : 'bg-warning'">
-                              {{ reminder.is_done ? 'Completed' : 'Pending' }}
+                                  :class="getReminderStatus(reminder).class">
+                              <i :class="getReminderStatus(reminder).icon" class="fa me-1"></i>
+                              {{ getReminderStatus(reminder).status }}
+                            </span>
+                            <span v-if="getTimeLeft(reminder) && !reminder.is_done" 
+                                  class="badge" 
+                                  :class="reminder.isMissed ? 'bg-danger' : 'bg-primary'">
+                              <i class="fa fa-hourglass-half me-1"></i>{{ getTimeLeft(reminder) }}
                             </span>
                           </div>
                         </div>
@@ -473,61 +767,116 @@ Vue.component("daily-activities", {
 
         </div>
 
-        <!-- Add Reminder Modal -->
+        <!-- Enhanced Add Reminder Modal -->
         <div v-if="showAddForm" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-          <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 16px;">
-              <div class="modal-header" style="background: linear-gradient(45deg, #28a745, #20c997); color: white;">
-                <h5 class="modal-title">Add New Activity</h5>
+          <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content" style="border-radius: 20px; border: none; backdrop-filter: blur(20px); background: rgba(255, 255, 255, 0.95);">
+              <div class="modal-header" style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border-radius: 20px 20px 0 0; padding: 20px;">
+                <h5 class="modal-title" style="font-weight: 600; font-size: 1.3rem;">
+                  <i class="fa fa-plus-circle me-2"></i>Add New Activity
+                </h5>
                 <button type="button" class="btn-close btn-close-white" @click="resetForm"></button>
               </div>
-              <div class="modal-body">
+              <div class="modal-body" style="padding: 30px;">
                 <form @submit.prevent="createReminder">
-                  <div class="mb-3">
-                    <label class="form-label fw-semibold">Activity Type</label>
-                    <select v-model="newReminder.type" class="form-control">
-                      <option v-for="type in reminderTypes" :value="type.value" :key="type.value">
-                        {{ type.label }}
-                      </option>
-                    </select>
+                  <div class="row">
+                    <div class="col-md-6 mb-3">
+                      <label class="form-label fw-semibold text-dark">Activity Type:</label>
+                      <select v-model="newReminder.type" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                        <option v-for="type in reminderTypes" :key="type.value" :value="type.value">
+                          {{ type.label }}
+                        </option>
+                      </select>
+                    </div>
+                    
+                    <div class="col-md-6 mb-3">
+                      <label class="form-label fw-semibold text-dark">Activity Title:</label>
+                      <input v-model="newReminder.title" type="text" class="form-control" 
+                             placeholder="e.g., Take morning medicine" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;" required>
+                    </div>
                   </div>
                   
+                  <!-- Description Field -->
                   <div class="mb-3">
-                    <label class="form-label fw-semibold">Title *</label>
-                    <input type="text" v-model="newReminder.title" class="form-control" 
-                           placeholder="e.g., Take morning medication" required>
-                  </div>
-                  
-                  <div class="mb-3">
-                    <label class="form-label fw-semibold">Description</label>
+                    <label class="form-label fw-semibold text-dark">Description:</label>
                     <textarea v-model="newReminder.message" class="form-control" rows="3"
-                              placeholder="Additional details about this activity..."></textarea>
+                              placeholder="Additional details about this activity..." style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;"></textarea>
                   </div>
                   
                   <div class="row">
                     <div class="col-md-6 mb-3">
-                      <label class="form-label fw-semibold">Time *</label>
-                      <input type="time" v-model="newReminder.time" class="form-control" required>
+                      <label class="form-label fw-semibold text-dark">Frequency:</label>
+                      <select v-model="newReminder.frequency" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                        <option v-for="freq in frequencyOptions" :key="freq.value" :value="freq.value">
+                          {{ freq.label }}
+                        </option>
+                      </select>
                     </div>
+                    
                     <div class="col-md-6 mb-3">
-                      <label class="form-label fw-semibold">Start Date</label>
-                      <input type="date" v-model="newReminder.start_date" class="form-control">
+                      <label class="form-label fw-semibold text-dark">Time:</label>
+                      <input v-model="newReminder.time" type="time" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;" required>
                     </div>
                   </div>
                   
+                  <!-- Grace Period Field -->
                   <div class="mb-3">
-                    <label class="form-label fw-semibold">Frequency</label>
-                    <select v-model="newReminder.frequency" class="form-control">
-                      <option v-for="freq in frequencyOptions" :value="freq.value" :key="freq.value">
-                        {{ freq.label }}
+                    <label class="form-label fw-semibold text-dark">
+                      <i class="fa fa-hourglass-half me-2" style="color: #f093fb;"></i>Grace Period:
+                    </label>
+                    <select v-model="newReminder.grace_period_minutes" class="form-select" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                      <option v-for="period in gracePeriodOptions" :key="period.value" :value="period.value">
+                        {{ period.label }}
                       </option>
                     </select>
+                    <div class="form-text text-muted">
+                      <i class="fa fa-info-circle me-1"></i>
+                      Time allowed after the deadline before marking as missed
+                    </div>
                   </div>
                   
-                  <div class="text-end">
-                    <button type="button" class="btn btn-secondary me-2" @click="resetForm">Cancel</button>
-                    <button type="submit" class="btn btn-success">
-                      <i class="fa fa-plus me-1"></i>Create Activity
+                  <!-- Enhanced Date Selection -->
+                  <div v-if="newReminder.frequency === 'daily'" class="mb-3">
+                    <label class="form-label fw-semibold text-dark">
+                      <i class="fa fa-calendar-day me-2" style="color: #667eea;"></i>Start Date:
+                    </label>
+                    <input v-model="newReminder.start_date" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                  </div>
+                  
+                  <div v-if="newReminder.frequency === 'weekly'">
+                    <div class="mb-3">
+                      <label class="form-label fw-semibold text-dark">
+                        <i class="fa fa-calendar-week me-2" style="color: #667eea;"></i>Start Date:
+                      </label>
+                      <input v-model="newReminder.weeklyStartDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                    </div>
+                    <div v-if="newReminder.weeklyStartDate" class="mb-3">
+                      <div class="alert alert-info" style="border-radius: 12px; border: none; background: linear-gradient(45deg, #17a2b8, #138496); color: white;">
+                        <i class="fa fa-info-circle me-2"></i>
+                        This will repeat every <strong>{{ getDayFromDate(newReminder.weeklyStartDate) }}</strong>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div v-if="newReminder.frequency === 'custom'">
+                    <div class="row">
+                      <div class="col-md-6 mb-3">
+                        <label class="form-label fw-semibold text-dark">From Date:</label>
+                        <input v-model="newReminder.fromDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                      </div>
+                      <div class="col-md-6 mb-3">
+                        <label class="form-label fw-semibold text-dark">To Date:</label>
+                        <input v-model="newReminder.toDate" type="date" class="form-control" style="border-radius: 12px; border: 2px solid #e9ecef; padding: 12px;">
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div class="text-end mt-4">
+                    <button type="button" class="btn btn-outline-secondary me-3" @click="resetForm" style="border-radius: 12px; padding: 10px 25px; font-weight: 500; border-width: 2px;">
+                      <i class="fa fa-times me-1"></i>Cancel
+                    </button>
+                    <button type="submit" class="btn text-white" style="background: linear-gradient(45deg, #28a745, #20c997); border: none; border-radius: 12px; padding: 10px 25px; font-weight: 500; box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);">
+                      <i class="fa fa-save me-1"></i>Save Activity
                     </button>
                   </div>
                 </form>

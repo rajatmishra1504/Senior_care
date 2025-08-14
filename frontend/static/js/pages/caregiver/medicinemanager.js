@@ -232,7 +232,7 @@ Vue.component("medicine-manager", {
 
     // Go back to senior profile
     goBack() {
-      this.$router.push(`/caregiver/senior-profile/${this.senior.id}`);
+      this.$router.push(`/senior/${this.senior.id}`);
     },
 
     // Show large image popup on hover

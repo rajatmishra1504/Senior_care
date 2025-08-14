@@ -20,6 +20,7 @@ from backend.routes.reminders import reminders
 from backend.routes.settings import settings_bp
 from backend.routes.appointments import appointments
 from backend.routes.messages import chat_bp
+from backend.routes.message_alerts import message_alerts_bp
 
 def register_all_blueprints(app):
     '''Function to register all blueprints'''
@@ -35,5 +36,6 @@ def register_all_blueprints(app):
     app.register_blueprint(reminders)
     app.register_blueprint(settings_bp)
     app.register_blueprint(chat_bp)
+    app.register_blueprint(message_alerts_bp)
 
 

@@ -126,16 +126,27 @@
 
     // Method to fetch alert counts (emergency and message alerts)
     fetchAlertCounts() {
+      // Fetch emergency alerts count
       fetch("/api/v1/user/messages/counts", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
         .then(response => response.json())
         .then(data => {
           this.emergencyCount = data.emergency || 0;
-          this.messageCount = data.message || 0;
-          console.log("Alert counts fetched:", data);
+          console.log("Emergency alerts count:", this.emergencyCount);
       })
-      .catch(error => console.error("Error fetching alert counts:", error));
+      .catch(error => console.error("Error fetching emergency alert counts:", error));
+
+      // Fetch missed reminder alerts count  
+      fetch("/api/v1/message-alerts/alert-statistics", {
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
+      })
+        .then(response => response.json())
+        .then(data => {
+          this.messageCount = data.unread_alerts || 0;
+          console.log("Message alerts count:", this.messageCount);
+      })
+      .catch(error => console.error("Error fetching message alert counts:", error));
     },
 
     openSettings() {
@@ -149,9 +160,9 @@
       this.$router.push(`/caregiver/emergency-management/${demoEmergencyId}?senior_id=1`);
     },
 
-    // Method to toggle Message Alerts panel visibility
+    // Method to navigate to Message Alerts page
     toggleMessageAlerts() {
-      this.showMessageAlerts = !this.showMessageAlerts;
+      this.$router.push('/caregiver/message-alerts');
     },
 
     // Method to close (clear) a specific message alert
@@ -231,31 +242,48 @@
 
     // Method to refresh message alerts (when using real backend)
     refreshMessageAlerts() {
-      // Fetch latest alerts from the backend
-      fetch("/api/v1/user/messages/system", {
+      // Fetch latest missed reminder alerts from the new API
+      fetch("/api/v1/message-alerts/missed-reminders", {
         headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
       })
       .then(response => response.json())
       .then(data => {
-        // Transform backend message data to match frontend alert structure
-        this.messageAlerts = (data.messages || []).map(msg => ({
-          id: msg.id,
-          type: 'medication', // Default type, could be extracted from content
-          title: 'System Alert',
-          message: msg.content,
-          senior: 'Senior', // Default, could be enhanced to get actual senior name
-          timestamp: new Date(msg.timestamp),
-          isRead: msg.is_read
+        // Transform backend alert data to match frontend alert structure
+        this.messageAlerts = (data.alerts || []).map(alert => ({
+          id: alert.id,
+          type: 'missed_reminder',
+          title: 'Missed Reminder Alert',
+          message: alert.content,
+          seniorName: alert.senior_name,
+          senior: alert.senior_name, // Keep for backward compatibility
+          timestamp: new Date(alert.timestamp),
+          isRead: alert.is_read
         }));
         
-        // Update count with only unread messages
+        // Update count with only unread alerts
         this.messageCount = this.messageAlerts.filter(alert => !alert.isRead).length;
         console.log("Message alerts refreshed:", this.messageAlerts.length, "total alerts,", this.messageCount, "unread");
       })
       .catch(error => {
         console.error("Error refreshing message alerts:", error);
-        // Keep demo data as fallback if API fails
-        console.log("Using demo data as fallback");
+        // Fallback to old system messages API
+        fetch("/api/v1/user/messages/system", {
+          headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
+        })
+        .then(response => response.json())
+        .then(data => {
+          this.messageAlerts = (data.messages || []).map(msg => ({
+            id: msg.id,
+            type: 'system',
+            title: 'System Alert',
+            message: msg.content,
+            senior: 'Senior',
+            timestamp: new Date(msg.timestamp),
+            isRead: msg.is_read
+          }));
+          this.messageCount = this.messageAlerts.filter(alert => !alert.isRead).length;
+        })
+        .catch(err => console.error("Fallback API also failed:", err));
       });
     },
 
