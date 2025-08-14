@@ -52,6 +52,7 @@ const SeniorMedication = { template: "<senior-medication></senior-medication>" }
 const DailyActivities = { template: "<daily-activities></daily-activities>" };
 const MessageAlerts = { template: "<message-alerts></message-alerts>" };
 
+const AlertsPage = { template: "<alerts-page></alerts-page>" };
 const routes = [
   { path: "/", component: HomePage },
   { path: "/login", component: LoginPage },
@@ -68,6 +69,7 @@ const routes = [
   { path: "/senior/explore", component: ExplorePage, meta: { requiresAuth: true } },
   { path: "/senior/tutorial", component: TutorialPage, meta: { requiresAuth: true } },
   { path: "/senior/settings", component: SettingsPage, meta: { requiresAuth: true } },
+  { path: "/senior/alerts", component: AlertsPage, meta: { requiresAuth: true } },
   { path: "/senior/messages", component: MessagesPage, meta: { requiresAuth: true } },
   { path: "/messages", component: MessagesPage, meta: { requiresAuth: true } },
   { path: "/senior/events", component: EventsPage, meta: { requiresAuth: true } },

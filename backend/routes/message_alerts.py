@@ -32,7 +32,7 @@ def get_missed_reminder_alerts():
         and_(
             Message.receiver_id == current_user.id,
             Message.message_type == "system",
-            Message.content.like("%missed their activity%")
+            Message.content.like("%missed a reminder%")
         )
     ).order_by(Message.timestamp.desc()).all()
 
@@ -40,21 +40,25 @@ def get_missed_reminder_alerts():
     for alert in missed_alerts:
         # Extract senior name and reminder info from content
         content_parts = alert.content.split(" missed a reminder: ")
-        senior_name = content_parts[0] if len(content_parts) > 1 else "Unknown Senior"
+        senior_name = content_parts[0] if len(content_parts) > 1 else "Senior"
         reminder_title = content_parts[1] if len(content_parts) > 1 else alert.content
-        
-        # Find the senior user to get their ID
-        senior_user = User.query.join(User.role).filter(
-            User.username == senior_name,
-            Role.name == 'senior'
-        ).first()
-        
+
+        # Try to find the reminder and check if it was set by the senior
+        reminder = Reminder.query.filter_by(title=reminder_title.strip()).first()
+        added_by_senior = False
+        if reminder and reminder.created_by == reminder.senior_id:
+            added_by_senior = True
+
+        # Append extra info if added by senior
+        display_content = alert.content
+        if added_by_senior:
+            display_content += " (This activity was added by the senior)"
+
         alerts_data.append({
             "id": alert.id,
             "senior_name": senior_name,
-            "senior_id": senior_user.id if senior_user else None,
             "reminder_title": reminder_title,
-            "content": alert.content,
+            "content": display_content,
             "timestamp": alert.timestamp.isoformat(),
             "is_read": alert.is_read,
             "priority": alert.priority

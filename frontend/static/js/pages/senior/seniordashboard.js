@@ -682,21 +682,24 @@ Vue.component("senior-dashboard", {
               </div>
             </div>
             
-            <!-- Action Buttons -->
-            <div class="d-flex justify-content-center align-items-center mb-3">
+            <!-- Action Buttons + Alerts -->
+            <div class="d-flex justify-content-center align-items-center mb-3" style="gap: 18px;">
               <button class="btn btn-sm" :disabled="loadingStates.profile"
-                      style="background: linear-gradient(45deg, #6c757d, #495057); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease; margin-right: 30px;"
+                      style="background: linear-gradient(45deg, #6c757d, #495057); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
                       @click="showEditProfile = true">
                 <span v-if="loadingStates.profile" class="spinner-border spinner-border-sm me-1"></span>
                 <i v-else class="fa fa-edit me-1"></i> 
                 {{ loadingStates.profile ? 'Loading...' : 'Edit Profile' }}
               </button>
-              
               <button class="btn btn-sm"
                       style="background: linear-gradient(45deg, #17a2b8, #138496); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
                       @click="openSettings">
                 <i class="fa fa-cog me-1"></i> Settings
                 <span v-if="pendingInvitations.length > 0" class="badge bg-danger ms-1">{{ pendingInvitations.length }}</span>
+              </button>
+              <button class="btn btn-sm" @click="$router.push('/senior/alerts')"
+                      style="background: linear-gradient(45deg, #ffc107, #ff9800); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;">
+                <i class="fa fa-bell me-1"></i> Alerts
               </button>
             </div>
             

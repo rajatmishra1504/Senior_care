@@ -381,12 +381,25 @@ def check_missed_reminders():
         
         # Check if grace period has expired
         if now > grace_deadline and not reminder.grace_period_notified:
-            # Mark as missed and notify caregivers
+            # Mark as missed
             reminder.missed_count += 1
             reminder.grace_period_notified = True
-            
-            # Notify all caregivers
+
+            # Notify all caregivers if created by caregiver
             notify_caregivers_of_missed_activity(reminder)
+
+            # If senior created their own reminder, send a system message to the senior
+            if reminder.created_by == reminder.senior_id:
+                senior = User.query.get(reminder.senior_id)
+                if senior:
+                    message = Message(
+                        sender_id=None,  # System message
+                        receiver_id=senior.id,
+                        content=f"⚠️ You missed your own activity: '{reminder.title}' scheduled at {reminder.time.strftime('%H:%M')}. Grace period of {reminder.grace_period_minutes} minutes has expired.",
+                        priority="High",
+                        message_type="system"
+                    )
+                    db.session.add(message)
             missed_reminders.append(reminder)
     
     db.session.commit()

@@ -1,3 +1,105 @@
+# Senior Alerts API
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from backend.models import db, User, Reminder, Message
+from datetime import datetime, date
+
+alerts_api = Blueprint('alerts_api', __name__)
+
+
+@alerts_api.route('/api/v1/user/senior-alerts', methods=['GET'])
+@jwt_required()
+def get_senior_alerts():
+    try:
+        import traceback
+        user_id = get_jwt_identity()
+        user = User.query.get(user_id)
+        if not user or user.role != 'senior':
+            return jsonify({'error': 'Unauthorized'}), 403
+
+        alerts = []
+
+        # 1. Missed activities set by senior (self) - always show
+        missed_own = Reminder.query.filter(
+            Reminder.senior_id == user_id,
+            Reminder.created_by == user_id,
+            Reminder.is_done == False,
+            Reminder.missed_count > 0
+        ).all()
+        for rem in missed_own:
+            alerts.append({
+                'id': f'self-{rem.id}',
+                'type': 'missed',
+                'message': f"You missed your own activity: {rem.title}",
+                'from': user.username,
+                'date': str(rem.date) if hasattr(rem, 'date') and rem.date else None,
+                'time': str(rem.time) if hasattr(rem, 'time') and rem.time else None
+            })
+
+        # 2. Missed activities set by caregiver - only show if a related message from caregiver exists
+        missed_caregiver = Reminder.query.filter(
+            Reminder.senior_id == user_id,
+            Reminder.created_by != user_id,
+            Reminder.is_done == False,
+            Reminder.missed_count > 0
+        ).all()
+        # Get all messages from caregivers to this senior about missed reminders
+        caregiver_msgs = Message.query.filter(
+            Message.receiver_id == user_id,
+            Message.sender_id != user_id,
+            Message.message_type == 'user',
+            Message.content.ilike('%reminder%')
+        ).all()
+        # Try to match messages to reminders by title (in content)
+        for rem in missed_caregiver:
+            found_msg = False
+            for msg in caregiver_msgs:
+                if rem.title.lower() in msg.content.lower():
+                    found_msg = True
+                    break
+            if found_msg:
+                creator = User.query.get(rem.created_by)
+                alerts.append({
+                    'id': f'caregiver-{rem.id}',
+                    'type': 'caregiver',
+                    'message': f"You missed an activity set by caregiver: {rem.title}",
+                    'from': creator.username if creator else 'Caregiver',
+                    'date': str(rem.date) if hasattr(rem, 'date') and rem.date else None,
+                    'time': str(rem.time) if hasattr(rem, 'time') and rem.time else None
+                })
+
+        # 3. Family alerts (messages with type 'family_alert' sent to this senior)
+        family_alerts = Message.query.filter_by(receiver_id=user_id, message_type='family_alert').order_by(Message.timestamp.desc()).all()
+        for msg in family_alerts:
+            sender = User.query.get(msg.sender_id) if msg.sender_id else None
+            alerts.append({
+                'id': f'family-{msg.id}',
+                'type': 'family',
+                'message': msg.content,
+                'from': sender.username if sender else 'Family',
+                'date': msg.timestamp.date().isoformat() if msg.timestamp else None,
+                'time': msg.timestamp.time().isoformat()[:5] if msg.timestamp else None
+            })
+
+        # 4. Other reminders/alerts (future extensibility)
+        # ...
+
+        # Sort alerts by date/time descending (most recent first)
+        def alert_sort_key(a):
+            dt = None
+            try:
+                dt = datetime.strptime(f"{a.get('date','')} {a.get('time','00:00')}", "%Y-%m-%d %H:%M")
+            except Exception:
+                dt = datetime.min
+            return dt
+        alerts.sort(key=alert_sort_key, reverse=True)
+
+        return jsonify({'alerts': alerts})
+    except Exception as e:
+        import traceback
+        print("Error in get_senior_alerts:", e)
+        traceback.print_exc()
+        return jsonify({'error': 'Internal server error', 'details': str(e)}), 500
 from flask import Blueprint, jsonify,request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
