@@ -1,4 +1,11 @@
 Vue.component("message-alerts", {
+  name: "message-alerts",
+  mounted() {
+    // Automatically load alerts and statistics when the component is mounted
+    this.loadAlerts();
+    this.loadStatistics && this.loadStatistics();
+    this.initSocket && this.initSocket();
+  },
   data() {
     return {
       loading: true,
@@ -6,6 +13,13 @@ Vue.component("message-alerts", {
       selectedAlert: null,
       showMessageModal: false,
       showPingModal: false,
+      stats: {
+        unread_alerts: 0,
+        today_alerts: 0,
+        total_seniors: 0
+      }
+    };
+  },
   beforeDestroy() {
     if (this.socket) {
       this.socket.disconnect();
@@ -232,7 +246,17 @@ Vue.component("message-alerts", {
     },
     selectedPingInfo() {
       return this.pingOptions.find(p => p.value === this.pingForm.ping_type);
-    }
+    },
+    groupedUnreadAlerts() {
+    const grouped = {};
+    this.alerts.forEach(alert => {
+      if (!alert.is_read) {
+        if (!grouped[alert.senior_name]) grouped[alert.senior_name] = [];
+        grouped[alert.senior_name].push(alert);
+      }
+    });
+    return grouped;
+  },
   },
   template: `
     <div style="min-height: 100vh; background: linear-gradient(120deg, #a8edea 0%, #fed6e3 100%); padding: 20px;">
@@ -293,56 +317,44 @@ Vue.component("message-alerts", {
         </div>
 
         <div v-else>
-          <!-- Unread Alerts Section -->
-          <div v-if="unreadAlerts.length > 0" class="card mb-4">
-            <div class="card-header" style="background: linear-gradient(45deg, #ff6b6b, #ee5a52); color: white;">
-              <h5 class="mb-0">
-                <i class="fa fa-exclamation-circle me-2"></i>Unread Alerts ({{ unreadAlerts.length }})
-              </h5>
-            </div>
-            <div class="card-body">
-              <div class="row">
-                <div v-for="alert in unreadAlerts" :key="alert.id" class="col-lg-6 mb-3">
-                  <div class="unread-alert-card h-100">
-                    <div class="card-body p-0">
-                      <div class="d-flex justify-content-between align-items-start mb-3">
-                        <div class="flex-grow-1">
-                          <div class="unread-alert-title">
-                            <i class="fa fa-user-circle me-2"></i>{{ alert.senior_name }}
-                          </div>
-                          <div class="unread-alert-content">{{ alert.content }}</div>
-                          <div class="unread-alert-time">
-                            <i class="fa fa-clock me-1"></i>{{ formatTimeAgo(alert.timestamp) }}
+          <!-- Unread Alerts Section (One Card per Senior) -->
+          <div v-if="Object.keys(groupedUnreadAlerts).length > 0">
+            <div v-for="(alerts, senior) in groupedUnreadAlerts" :key="senior" class="card mb-4">
+              <div class="card-header d-flex justify-content-between align-items-center" style="background: linear-gradient(45deg, #ff6b6b, #ee5a52); color: white;">
+                <div>
+                  <h5 class="mb-0">
+                    <i class="fa fa-user-circle me-2"></i>{{ senior }}
+                  </h5>
+                  <span class="small">Unread Alerts: {{ alerts.length }}</span>
+                </div>
+                <button class="btn btn-info" @click="goToSeniorProfile(alerts[0])" :disabled="!alerts[0].senior_id">
+                  <i class="fa fa-user me-1"></i>Visit Profile
+                </button>
+              </div>
+              <div class="card-body">
+                <div class="row">
+                  <div v-for="alert in alerts" :key="alert.id" class="col-lg-6 mb-3">
+                    <div class="unread-alert-card h-100">
+                      <div class="card-body p-0">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                          <div class="flex-grow-1">
+                            <div class="unread-alert-content">{{ alert.content }}</div>
+                            <div class="unread-alert-time">
+                              <i class="fa fa-clock me-1"></i>{{ formatTimeAgo(alert.timestamp) }}
+                            </div>
                           </div>
                         </div>
-                        <button class="btn btn-sm btn-info" @click="goToSeniorProfile(alert)" :disabled="!alert.senior_id">
-                          <i class="fa fa-user me-1"></i>View Profile
-                        </button>
-                      </div>
-                      
-                      <div class="d-flex flex-column align-items-center mt-3">
-                        <div class="btn-group" role="group" aria-label="Alert Actions">
-                          <button class="btn btn-sm btn-primary mx-1 alert-action-btn" @click="openMessageModal(alert)" :disabled="!alert.senior_id">
-                            <i class="fa fa-paper-plane me-1"></i>Send Message
-                          </button>
-                          <button class="btn btn-sm btn-outline-secondary mx-1 alert-action-btn" @click="markAsRead(alert)">
-                            <i class="fa fa-check me-1"></i>Ignore
-                          </button>
+                        <div class="d-flex flex-column align-items-center mt-3">
+                          <div class="btn-group" role="group" aria-label="Alert Actions">
+                            <button class="btn btn-sm btn-primary mx-1 alert-action-btn" @click="openMessageModal(alert)" :disabled="!alert.senior_id">
+                              <i class="fa fa-paper-plane me-1"></i>Send Message
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary mx-1 alert-action-btn" @click="markAsRead(alert)">
+                              <i class="fa fa-check me-1"></i>Ignore
+                            </button>
+                          </div>
                         </div>
                       </div>
-<style scoped>
-.alert-action-btn {
-  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
-}
-.alert-action-btn:hover:not(:disabled), .alert-action-btn:focus:not(:disabled) {
-  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
-  background: #f0f4ff;
-  color: #3a3a3a;
-}
-.btn-group {
-  gap: 0.5rem;
-}
-</style>
                     </div>
                   </div>
                 </div>
