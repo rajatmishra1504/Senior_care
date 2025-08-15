@@ -37,6 +37,8 @@ def get_missed_reminder_alerts():
     ).order_by(Message.timestamp.desc()).all()
 
     alerts_data = []
+    # Build a map of assigned senior usernames for fallback
+    assigned_seniors = {s.id: s.username for s in User.query.filter(User.id.in_(senior_ids)).all()}
     for alert in missed_alerts:
         # Extract senior name and reminder info from content
         content_parts = alert.content.split(" missed a reminder: ")
@@ -46,8 +48,24 @@ def get_missed_reminder_alerts():
         # Try to find the reminder and check if it was set by the senior
         reminder = Reminder.query.filter_by(title=reminder_title.strip()).first()
         added_by_senior = False
-        if reminder and reminder.created_by == reminder.senior_id:
-            added_by_senior = True
+        senior_id = None
+        if reminder:
+            senior_id = reminder.senior_id
+            if reminder.created_by == reminder.senior_id:
+                added_by_senior = True
+
+        # Fallback: If reminder lookup fails, try to match senior by name from assigned_seniors
+        if not senior_id:
+            # Try to match by username (case-insensitive)
+            for sid, uname in assigned_seniors.items():
+                if uname.strip().lower() == senior_name.strip().lower():
+                    senior_id = sid
+                    break
+
+        # Fallback: If still no senior_name, use assigned_seniors
+        if not senior_name or senior_name == "Senior":
+            if senior_id and senior_id in assigned_seniors:
+                senior_name = assigned_seniors[senior_id]
 
         # Append extra info if added by senior
         display_content = alert.content
@@ -56,6 +74,7 @@ def get_missed_reminder_alerts():
 
         alerts_data.append({
             "id": alert.id,
+            "senior_id": senior_id,
             "senior_name": senior_name,
             "reminder_title": reminder_title,
             "content": display_content,
@@ -76,10 +95,10 @@ def mark_alert_read(alert_id):
     if not message or message.receiver_id != current_user.id:
         return jsonify({"error": "Alert not found or unauthorized"}), 404
 
-    message.is_read = True
+    # Instead of marking as read, delete the alert from the database
+    db.session.delete(message)
     db.session.commit()
-    
-    return jsonify({"success": True, "message": "Alert marked as read"})
+    return jsonify({"success": True, "message": "Alert deleted"})
 
 @message_alerts_bp.route('/send-reminder-message', methods=['POST'])
 @jwt_required()

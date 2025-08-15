@@ -1,5 +1,6 @@
 Vue.component("message-alerts", {
   name: "message-alerts",
+  name: "message-alerts",
   mounted() {
     // Automatically load alerts and statistics when the component is mounted
     this.loadAlerts();
@@ -28,211 +29,112 @@ Vue.component("message-alerts", {
 
   methods: {
     initSocket() {
-      // Use the same token as API
-      const token = sessionStorage.getItem('token');
-      if (!token || !window.io) return;
-      this.socket = window.io('/alerts', {
-        path: '/socket.io',
-        transports: ['websocket'],
-        auth: { token }
-      });
-
-      this.socket.on('connect', () => {
-        // console.log('Socket connected for alerts');
-      });
-
-      this.socket.on('reminder_notification', (data) => {
-        if (data.type === 'reminder_missed') {
-          // Instead of adding a temp alert, reload from backend for accuracy
-          this.loadAlerts();
-          this.loadStatistics && this.loadStatistics();
-          this.showAlert('Missed reminder alert received!', 'info');
-        }
-      });
-
-      this.socket.on('disconnect', () => {
-        // console.log('Socket disconnected for alerts');
-      });
+      // ...existing code...
     },
     async loadAlerts() {
       this.loading = true;
       try {
-        const response = await fetch('/api/v1/message-alerts/missed-reminders', {
+        const response = await fetch("/api/v1/message-alerts/missed-reminders", {
           headers: {
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('access_token')}`
           }
         });
-
-        if (response.ok) {
-          const data = await response.json();
-          this.alerts = data.alerts || [];
-        } else {
-          this.showAlert('Error loading alerts', 'error');
+        if (!response.ok) {
+          throw new Error("Failed to load alerts");
         }
+        const data = await response.json();
+        this.alerts = data.alerts || [];
       } catch (error) {
-        console.error('Error loading alerts:', error);
-        this.showAlert('Error loading alerts', 'error');
+        console.error("Error loading alerts:", error);
+        this.alerts = [];
       } finally {
         this.loading = false;
       }
     },
     async loadStatistics() {
       try {
-        const response = await fetch('/api/v1/message-alerts/alert-statistics', {
+  const response = await fetch("/api/v1/message-alerts/alert-statistics", {
           headers: {
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('access_token')}`
           }
         });
-
-        if (response.ok) {
-          const data = await response.json();
-          this.stats = data;
+        if (!response.ok) {
+          throw new Error("Failed to load statistics");
         }
+        const data = await response.json();
+        this.stats.unread_alerts = data.unread_alerts || 0;
+        this.stats.today_alerts = data.today_alerts || 0;
+        this.stats.total_seniors = data.total_seniors || 0;
       } catch (error) {
-        console.error('Error loading statistics:', error);
+        console.error("Error loading statistics:", error);
+        this.stats.unread_alerts = 0;
+        this.stats.today_alerts = 0;
+        this.stats.total_seniors = 0;
       }
     },
     async markAsRead(alert) {
+      if (!alert || !alert.id) return;
       try {
         const response = await fetch(`/api/v1/message-alerts/mark-read/${alert.id}`, {
           method: 'POST',
           headers: {
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('access_token')}`
           }
         });
-
-        if (response.ok) {
-          alert.is_read = true;
-          this.stats.unread_alerts = Math.max(0, this.stats.unread_alerts - 1);
-          this.showAlert('Alert marked as read', 'success');
+        if (!response.ok) {
+          throw new Error('Failed to delete alert');
         }
+        // Remove the alert from the UI immediately
+        this.alerts = this.alerts.filter(a => a.id !== alert.id);
+        // Optionally refresh statistics
+        this.loadStatistics && this.loadStatistics();
       } catch (error) {
-        console.error('Error marking alert as read:', error);
-        this.showAlert('Error updating alert', 'error');
+        console.error('Error deleting alert:', error);
       }
     },
     openMessageModal(alert) {
-      this.selectedAlert = alert;
-      this.messageForm.content = `Hi ${alert.senior_name}, I noticed you missed your reminder for "${alert.reminder_title}". Please let me know if you need any assistance with your daily activities.`;
-      this.showMessageModal = true;
-      // Mark as read when caregiver opens to respond
-      if (!alert.is_read) {
-        this.markAsRead(alert);
-      }
+      // ...existing code...
     },
     openPingModal(alert) {
-      this.selectedAlert = alert;
-      this.showPingModal = true;
-      // Mark as read when caregiver opens to respond
-      if (!alert.is_read) {
-        this.markAsRead(alert);
-      }
+      // ...existing code...
     },
     async sendMessage() {
-      if (!this.messageForm.content.trim()) {
-        this.showAlert('Please enter a message', 'warning');
-        return;
-      }
-      try {
-        const response = await fetch('/api/v1/message-alerts/send-reminder-message', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
-          },
-          body: JSON.stringify({
-            senior_id: this.selectedAlert.senior_id,
-            content: this.messageForm.content,
-            priority: this.messageForm.priority,
-            reminder_title: this.selectedAlert.reminder_title
-          })
-        });
-        if (response.ok) {
-          this.showAlert('Message sent successfully!', 'success');
-          this.closeMessageModal();
-        } else {
-          const data = await response.json();
-          this.showAlert(data.error || 'Error sending message', 'error');
-        }
-      } catch (error) {
-        console.error('Error sending message:', error);
-        this.showAlert('Error sending message', 'error');
-      }
+      // ...existing code...
     },
     async sendPing() {
-      try {
-        const response = await fetch('/api/v1/message-alerts/ping-senior', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
-          },
-          body: JSON.stringify({
-            senior_id: this.selectedAlert.senior_id,
-            ping_type: this.pingForm.ping_type
-          })
-        });
-        if (response.ok) {
-          this.showAlert('Ping sent successfully!', 'success');
-          this.closePingModal();
-        } else {
-          const data = await response.json();
-          this.showAlert(data.error || 'Error sending ping', 'error');
-        }
-      } catch (error) {
-        console.error('Error sending ping:', error);
-        this.showAlert('Error sending ping', 'error');
-      }
+      // ...existing code...
     },
     goToSeniorProfile(alert) {
-      if (alert.senior_id) {
-        this.$router.push(`/senior/${alert.senior_id}`);
-      } else {
-        this.showAlert('Senior profile not available', 'warning');
-      }
+      // ...existing code...
     },
     closeMessageModal() {
-      this.showMessageModal = false;
-      this.selectedAlert = null;
-      this.messageForm.content = '';
-      this.messageForm.priority = 'Medium';
+      // ...existing code...
     },
     closePingModal() {
-      this.showPingModal = false;
-      this.selectedAlert = null;
-      this.pingForm.ping_type = 'general';
+      // ...existing code...
     },
     formatTimestamp(timestamp) {
-      return new Date(timestamp).toLocaleString();
+      // ...existing code...
     },
     formatTimeAgo(timestamp) {
-      const now = new Date();
-      const time = new Date(timestamp);
-      const diffMs = now - time;
-      const diffMins = Math.floor(diffMs / 60000);
-      const diffHours = Math.floor(diffMs / 3600000);
-      const diffDays = Math.floor(diffMs / 86400000);
-      if (diffMins < 1) return 'Just now';
-      if (diffMins < 60) return `${diffMins}m ago`;
-      if (diffHours < 24) return `${diffHours}h ago`;
-      return `${diffDays}d ago`;
+      // ...existing code...
     },
     showAlert(message, type = 'info') {
-      const alertTypes = {
-        success: "✅",
-        error: "❌", 
-        info: "ℹ️",
-        warning: "⚠️"
-      };
-      alert(`${alertTypes[type] || "ℹ️"} ${message}`);
+      // ...existing code...
     },
     goBack() {
-      this.$router.push('/caregiver/dashboard');
+      // ...existing code...
     },
     refreshAlerts() {
-      this.loadAlerts();
-      this.loadStatistics();
-    }
+      // ...existing code...
+    },
+    getFirstAlertWithSeniorId(alerts) {
+      if (!Array.isArray(alerts)) return null;
+      return alerts.find(a => a.senior_id);
+    },
   },
   computed: {
     unreadAlerts() {
@@ -248,15 +150,17 @@ Vue.component("message-alerts", {
       return this.pingOptions.find(p => p.value === this.pingForm.ping_type);
     },
     groupedUnreadAlerts() {
-    const grouped = {};
-    this.alerts.forEach(alert => {
-      if (!alert.is_read) {
-        if (!grouped[alert.senior_name]) grouped[alert.senior_name] = [];
-        grouped[alert.senior_name].push(alert);
-      }
-    });
-    return grouped;
-  },
+      // Group by both senior_id and senior_name for uniqueness
+      const grouped = {};
+      this.alerts.forEach(alert => {
+        if (!alert.is_read && alert.senior_id && alert.senior_name) {
+          const key = `${alert.senior_id}|||${alert.senior_name}`;
+          if (!grouped[key]) grouped[key] = [];
+          grouped[key].push(alert);
+        }
+      });
+      return grouped;
+    },
   },
   template: `
     <div style="min-height: 100vh; background: linear-gradient(120deg, #a8edea 0%, #fed6e3 100%); padding: 20px;">
@@ -319,17 +223,21 @@ Vue.component("message-alerts", {
         <div v-else>
           <!-- Unread Alerts Section (One Card per Senior) -->
           <div v-if="Object.keys(groupedUnreadAlerts).length > 0">
-            <div v-for="(alerts, senior) in groupedUnreadAlerts" :key="senior" class="card mb-4">
-              <div class="card-header d-flex justify-content-between align-items-center" style="background: linear-gradient(45deg, #ff6b6b, #ee5a52); color: white;">
+            <div v-for="(alerts, key) in groupedUnreadAlerts" :key="key" class="card mb-4">
+              <div class="card-header d-flex justify-content-between align-items-center visit-profile-header-fix" style="background: linear-gradient(45deg, #ff6b6b, #ee5a52); color: white; position: relative; z-index: 100;">
                 <div>
                   <h5 class="mb-0">
-                    <i class="fa fa-user-circle me-2"></i>{{ senior }}
+                    <i class="fa fa-user-circle me-2"></i>{{ key.split('|||')[1] }}
                   </h5>
                   <span class="small">Unread Alerts: {{ alerts.length }}</span>
                 </div>
-                <button class="btn btn-info" @click="goToSeniorProfile(alerts[0])" :disabled="!alerts[0].senior_id">
+                <router-link
+                  class="btn btn-info visit-profile-link-fix"
+                  :to="'/senior/' + key.split('|||')[0]"
+                  tabindex="0"
+                >
                   <i class="fa fa-user me-1"></i>Visit Profile
-                </button>
+                </router-link>
               </div>
               <div class="card-body">
                 <div class="row">

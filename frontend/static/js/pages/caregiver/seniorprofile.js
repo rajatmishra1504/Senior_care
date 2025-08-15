@@ -1,6 +1,13 @@
  
 Vue.component("senior-profile", {
-  props: ["id"],
+  props: {
+    id: {
+      type: [String, Number],
+      required: true,
+      // Always convert to number for backend compatibility
+      coerce: function(val) { return Number(val); }
+    }
+  },
   data() {
     return {
       loading: true,
@@ -56,10 +63,26 @@ Vue.component("senior-profile", {
   },
   
   methods: {
+    goBack() {
+      // Go to previous page if possible, else fallback to dashboard
+      if (window.history.length > 1) {
+        this.$router && this.$router.go(-1);
+        // fallback for direct navigation
+        setTimeout(() => {
+          if (this.$route && this.$route.name === 'senior-profile') {
+            this.$router.push('/caregiver/dashboard');
+          }
+        }, 300);
+      } else {
+        this.$router.push('/caregiver/dashboard');
+      }
+    },
     // Removed initializeDemoData and demo data
     async loadSeniorData() {
       this.loading = true;
-      console.log('Loading senior data for ID:', this.id, 'Type:', typeof this.id);
+  // Always use numeric ID for backend
+  const seniorId = Number(this.id);
+  console.log('Loading senior data for ID:', seniorId, 'Type:', typeof seniorId);
       const token = sessionStorage.getItem('token');
       if (!token) {
         this.error = 'No authentication token found. Please log in again.';
@@ -69,7 +92,7 @@ Vue.component("senior-profile", {
       console.log('Token found:', token);
       try {
         // Use full backend URL to avoid frontend-backend proxy issues
-        const response = await fetch(`http://localhost:5000/api/v1/user/seniors/${this.id}`, {
+  const response = await fetch(`http://localhost:5000/api/v1/user/seniors/${seniorId}`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -85,7 +108,9 @@ Vue.component("senior-profile", {
             // Not JSON, likely HTML error page
             errorMsg = `Backend error: ${response.status} ${response.statusText}\nResponse body: ${responseText}`;
           }
-          throw new Error(errorMsg);
+          this.error = errorMsg;
+          this.loading = false;
+          return;
         }
         let data;
         try {
@@ -334,19 +359,19 @@ Vue.component("senior-profile", {
       <div v-else>
         <!-- Header with Back Button -->
         <div class="d-flex justify-content-between align-items-center mb-4" style="position: relative;">
-
           <!-- Side Container Toggle Button -->
           <button @click="toggleSideContainer" class="btn btn-primary">
             <i class="fas fa-bars"></i>
           </button>
-        
+
           <h2 class="text-primary mb-0 mx-auto">
             <i class="fa fa-user me-2"></i> Senior Profile
           </h2>
-          
-          <!-- Empty div for spacing balance -->
-          <div style="width: 40px;"></div>
-          
+
+          <!-- Back Button on the right -->
+          <button @click="goBack" class="btn btn-outline-secondary" style="position: absolute; right: 0; top: 0;">
+            <i class="fa fa-arrow-right me-1"></i> Back
+          </button>
         </div>
 
         <!-- Senior Profile Header -->
