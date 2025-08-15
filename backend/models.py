@@ -97,8 +97,13 @@ class Reminder(db.Model):
     grace_period_minutes = db.Column(db.Integer, default=30)  # Grace period in minutes after deadline
     grace_period_notified = db.Column(db.Boolean, default=False)  # Track if caregiver was notified
     created_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)  # Track who created the reminder
+    # Ignored activity tracking
+    ignored = db.Column(db.Boolean, default=False)  # Whether the missed activity was ignored
+    ignored_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)  # Who ignored the activity
+    ignored_at = db.Column(db.DateTime, nullable=True)  # When was it ignored
     senior = db.relationship('User', foreign_keys=[senior_id], backref=db.backref('reminders', lazy=True))
     creator = db.relationship('User', foreign_keys=[created_by], backref='created_reminders')
+    ignorer = db.relationship('User', foreign_keys=[ignored_by], backref='ignored_reminders')
 
 
 class Message(db.Model):

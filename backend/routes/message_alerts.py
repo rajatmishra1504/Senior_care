@@ -98,6 +98,42 @@ def mark_alert_read(alert_id):
     # Instead of marking as read, delete the alert from the database
     db.session.delete(message)
     db.session.commit()
+
+@message_alerts_bp.route('/ignore-activity/<int:activity_id>', methods=['POST'])
+@jwt_required()
+def ignore_activity(activity_id):
+    """Ignore a missed activity"""
+    current_user = get_current_user()
+    if not current_user or current_user.role.name != 'caregiver':
+        return jsonify({"error": "Unauthorized"}), 403
+
+    try:
+        # Find the reminder or activity
+        reminder = Reminder.query.get(activity_id)
+        if not reminder:
+            return jsonify({"error": "Activity not found"}), 404
+
+        # Check if current user is a caregiver of the senior
+        if not reminder.senior_id in [s[0] for s in db.session.query(senior_association.c.senior_id).filter(
+            and_(
+                senior_association.c.related_id == current_user.id,
+                senior_association.c.relation_type == 'caregiver'
+            )
+        ).all()]:
+            return jsonify({"error": "Unauthorized"}), 403
+
+        # Mark the reminder as ignored
+        reminder.ignored = True
+        reminder.ignored_by = current_user.id
+        reminder.ignored_at = datetime.now(timezone.utc)
+        
+        db.session.commit()
+        
+        return jsonify({"message": "Activity ignored successfully"}), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500
     return jsonify({"success": True, "message": "Alert deleted"})
 
 @message_alerts_bp.route('/send-reminder-message', methods=['POST'])

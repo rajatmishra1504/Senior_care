@@ -87,14 +87,14 @@ const routes = [
   
 ];
 
-const router = new VueRouter({
+window.router = new VueRouter({
   mode: "history",
   routes,
 });
 
 // Navigation Guard
 
-router.beforeEach((to, from, next) => {
+window.router.beforeEach((to, from, next) => {
   const token = sessionStorage.getItem("token");
   const userRole = sessionStorage.getItem("role");  
 

@@ -42,9 +42,10 @@ socket.on("reminder_notification", (data) => {
   alert(msg);
 });
 
-new Vue({
+// Wait for window.router to be available from router.js
+const app = new Vue({
   el: "#app",
-  router,
+  router: window.router,
   template: `
     <div>
       <navbar-component></navbar-component> <!-- Navbar Component -->
