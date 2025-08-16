@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Recording Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        button { padding: 10px 20px; margin: 10px; font-size: 16px; }
+        .recording { background-color: #ff6b6b; }
+        .normal { background-color: #4ecdc4; }
+        #log { background: #f5f5f5; padding: 10px; margin: 10px 0; height: 300px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <h1>Audio Recording Test</h1>
+    <button id="recordBtn" class="normal">Start Recording</button>
+    <button id="playBtn" disabled>Play Last Recording</button>
+    <button id="downloadBtn" disabled>Download Audio</button>
+    <button id="clearBtn">Clear Log</button>
+    
+    <div>
+        <label>Select Language: </label>
+        <select id="languageSelect">
+            <option value="en">English</option>
+            <option value="hi">Hindi</option>
+        </select>
+    </div>
+    
+    <div id="log"></div>
+    <audio id="audioPlayer" controls style="width: 100%; margin: 10px 0;"></audio>
+
+    <script>
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+        let recordedBlob = null;
+
+        const recordBtn = document.getElementById('recordBtn');
+        const playBtn = document.getElementById('playBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const languageSelect = document.getElementById('languageSelect');
+        const log = document.getElementById('log');
+
+        function addLog(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            log.innerHTML += `[${timestamp}] ${message}<br>`;
+            log.scrollTop = log.scrollHeight;
+            console.log(message);
+        }
+
+        async function startRecording() {
+            try {
+                addLog('Requesting microphone access...');
+                
+                const constraints = {
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                        sampleRate: 44100,
+                        channelCount: 1
+                    }
+                };
+
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                addLog('Microphone access granted');
+
+                // Check for supported MIME types
+                let mimeType = 'audio/webm';
+                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+                    mimeType = 'audio/webm;codecs=opus';
+                } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                    mimeType = 'audio/mp4';
+                } else if (MediaRecorder.isTypeSupported('audio/wav')) {
+                    mimeType = 'audio/wav';
+                }
+                
+                addLog(`Using MIME type: ${mimeType}`);
+
+                mediaRecorder = new MediaRecorder(stream, { mimeType });
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                        addLog(`Audio chunk received: ${event.data.size} bytes`);
+                    }
+                };
+
+                mediaRecorder.onstop = () => {
+                    addLog('Recording stopped');
+                    recordedBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    addLog(`Final audio blob size: ${recordedBlob.size} bytes`);
+                    
+                    if (recordedBlob.size > 0) {
+                        const audioUrl = URL.createObjectURL(recordedBlob);
+                        audioPlayer.src = audioUrl;
+                        playBtn.disabled = false;
+                        downloadBtn.disabled = false;
+                        addLog('Audio ready for playback');
+                    } else {
+                        addLog('ERROR: No audio data captured!');
+                    }
+
+                    // Stop all tracks
+                    stream.getTracks().forEach(track => {
+                        track.stop();
+                        addLog(`Audio track stopped: ${track.kind}`);
+                    });
+                };
+
+                mediaRecorder.onerror = (event) => {
+                    addLog(`MediaRecorder error: ${event.error}`);
+                };
+
+                mediaRecorder.start(100); // 100ms timeslice
+                isRecording = true;
+                recordBtn.textContent = 'Stop Recording';
+                recordBtn.className = 'recording';
+                addLog('Recording started with 100ms timeslice');
+
+            } catch (error) {
+                addLog(`Error: ${error.message}`);
+                console.error('Error accessing microphone:', error);
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && isRecording) {
+                mediaRecorder.stop();
+                isRecording = false;
+                recordBtn.textContent = 'Start Recording';
+                recordBtn.className = 'normal';
+                addLog('Stop recording requested');
+            }
+        }
+
+        recordBtn.addEventListener('click', () => {
+            if (isRecording) {
+                stopRecording();
+            } else {
+                startRecording();
+            }
+        });
+
+        playBtn.addEventListener('click', () => {
+            if (recordedBlob) {
+                audioPlayer.play();
+                addLog('Playing recorded audio');
+            }
+        });
+
+        downloadBtn.addEventListener('click', () => {
+            if (recordedBlob) {
+                const url = URL.createObjectURL(recordedBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'recording.wav';
+                a.click();
+                URL.revokeObjectURL(url);
+                addLog('Audio download initiated');
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            log.innerHTML = '';
+            addLog('Log cleared');
+        });
+
+        // Check browser compatibility
+        window.addEventListener('load', () => {
+            addLog('Audio Recording Test Page Loaded');
+            
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                addLog('ERROR: MediaDevices not supported in this browser');
+                recordBtn.disabled = true;
+            } else {
+                addLog('MediaDevices supported');
+            }
+
+            if (!window.MediaRecorder) {
+                addLog('ERROR: MediaRecorder not supported in this browser');
+                recordBtn.disabled = true;
+            } else {
+                addLog('MediaRecorder supported');
+                
+                // List supported MIME types
+                const types = ['audio/webm', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/wav'];
+                types.forEach(type => {
+                    if (MediaRecorder.isTypeSupported(type)) {
+                        addLog(`Supported MIME type: ${type}`);
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

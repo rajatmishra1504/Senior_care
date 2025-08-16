@@ -1,18 +1,47 @@
 # import eventlet
 # eventlet.monkey_patch()
 from backend import create_app,socketio
-from flask import send_from_directory, abort
+from flask import send_from_directory, abort, render_template_string
 app = create_app()
 
 @app.route("/static/<path:filename>")
 def serve_static(filename):
     return send_from_directory("frontend/static", filename)
 
+# Specific route for voice assistant (before catch-all)
+@app.route("/voice-assistant")
+def voice_assistant():
+    try:
+        # Read and serve the voice assistant HTML file
+        with open("frontend/templates/voice-assistant.html", "r", encoding="utf-8") as f:
+            content = f.read()
+        return content
+    except Exception as e:
+        print(f"Error serving voice-assistant.html: {e}")
+        return f"<h1>Voice Assistant Unavailable</h1><p>Error: {str(e)}</p>", 404
+
+@app.route("/voice-assistant/")
+def voice_assistant_slash():
+    return voice_assistant()
+
+# Audio test page for debugging
+@app.route("/audio-test")
+def audio_test():
+    try:
+        with open("frontend/templates/audio-test.html", "r", encoding="utf-8") as f:
+            content = f.read()
+        return content
+    except Exception as e:
+        print(f"Error serving audio-test.html: {e}")
+        return f"<h1>Audio Test Unavailable</h1><p>Error: {str(e)}</p>", 404
 
 # Serve index.html for all unknown routes except static/js/css and API routes
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 def serve_vue(path):
+    # Don't handle voice-assistant - let specific routes handle it
+    if path == "voice-assistant" or path == "voice-assistant/":
+        return  # Let the specific routes handle these
     # Don't handle API routes - let Flask's routing handle them
     if path and path.startswith("api/"):
         abort(404)  # This will let other routes handle the request
