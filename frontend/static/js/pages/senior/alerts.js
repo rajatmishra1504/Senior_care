@@ -11,8 +11,8 @@ Vue.component("alerts-page", {
   },
   computed: {
     filteredAlerts() {
-      // Exclude only 'caregiver' alerts from the alerts page
-      let filtered = this.alerts.filter(a => a.type !== 'caregiver');
+      // Show all alerts including caregiver alerts
+      let filtered = this.alerts;
       if (this.filter !== 'all') {
         filtered = filtered.filter(a => a.type === this.filter);
       }
@@ -49,13 +49,52 @@ Vue.component("alerts-page", {
         socket.on("senior_alert", (data) => {
           this.alerts.unshift(data);
         });
+        
+        // Listen for caregiver alarm notifications
+        socket.on("alarm_notification", (data) => {
+          this.alerts.unshift({
+            id: `alarm-${data.id}`,
+            type: 'caregiver',
+            message: `🚨 ${data.subject}: ${data.content}`,
+            from: data.sender_name,
+            date: new Date(data.timestamp).toISOString().split('T')[0],
+            time: new Date(data.timestamp).toTimeString().slice(0, 5),
+            priority: data.priority,
+            timestamp: data.timestamp
+          });
+        });
       }
     },
     formatDate(dateString) {
-      return new Date(dateString).toLocaleDateString();
+      if (!dateString || dateString === 'null' || dateString === 'undefined') return 'Today';
+      try {
+        // Handle ISO date strings
+        if (dateString.includes('T')) {
+          return new Date(dateString).toLocaleDateString();
+        }
+        // Handle YYYY-MM-DD format
+        return new Date(dateString + 'T00:00:00').toLocaleDateString();
+      } catch (e) {
+        console.warn('Date formatting error:', e);
+        return 'Today';
+      }
     },
     formatTime(timeString) {
-      return new Date(timeString).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+      if (!timeString || timeString === 'null' || timeString === 'undefined') return '';
+      try {
+        // Handle HH:MM format
+        if (timeString.includes(':') && !timeString.includes('T')) {
+          const [hours, minutes] = timeString.split(':');
+          const date = new Date();
+          date.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+          return date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        }
+        // Handle full timestamp
+        return new Date(timeString).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+      } catch (e) {
+        console.warn('Time formatting error:', e);
+        return timeString;
+      }
     },
     getAlertIcon(type) {
       switch(type) {

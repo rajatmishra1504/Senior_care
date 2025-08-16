@@ -44,7 +44,7 @@ def send_message():
         'receiver_id': receiver_id,
         'content': content,
         'timestamp': message.timestamp.isoformat(),
-        'sender_name': f"{sender.first_name} {sender.last_name}",
+        'sender_name': sender.username,
         'is_read': False
     }
     emit_new_message(sender.id, receiver_id, message_data)
@@ -61,7 +61,8 @@ def get_messages(with_user_id):
 
     messages = Message.query.filter(
         ((Message.sender_id == current_user.id) & (Message.receiver_id == with_user_id)) |
-        ((Message.sender_id == with_user_id) & (Message.receiver_id == current_user.id))
+        ((Message.sender_id == with_user_id) & (Message.receiver_id == current_user.id)),
+        Message.message_type == 'user'  # Only show regular user messages, not caregiver_alert messages
     ).order_by(Message.timestamp.asc()).all()
 
     result = [{

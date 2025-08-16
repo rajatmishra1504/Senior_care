@@ -89,15 +89,22 @@ def get_missed_reminder_alerts():
 @jwt_required()
 def mark_alert_read(alert_id):
     """Mark a message alert as read"""
-    current_user = get_current_user()
-    
-    message = Message.query.get(alert_id)
-    if not message or message.receiver_id != current_user.id:
-        return jsonify({"error": "Alert not found or unauthorized"}), 404
+    try:
+        current_user = get_current_user()
+        
+        message = Message.query.get(alert_id)
+        if not message or message.receiver_id != current_user.id:
+            return jsonify({"error": "Alert not found or unauthorized"}), 404
 
-    # Instead of marking as read, delete the alert from the database
-    db.session.delete(message)
-    db.session.commit()
+        # Instead of marking as read, delete the alert from the database
+        db.session.delete(message)
+        db.session.commit()
+        
+        return jsonify({"success": True, "message": "Alert deleted successfully"}), 200
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": f"Database error: {str(e)}"}), 500
 
 @message_alerts_bp.route('/ignore-activity/<int:activity_id>', methods=['POST'])
 @jwt_required()
@@ -134,7 +141,152 @@ def ignore_activity(activity_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
-    return jsonify({"success": True, "message": "Alert deleted"})
+
+@message_alerts_bp.route('/send-alarm-message', methods=['POST'])
+@jwt_required()
+def send_alarm_message():
+    """Send an alarm message to senior with special high-priority notification"""
+    current_user = get_current_user()
+    if not current_user or current_user.role.name != 'caregiver':
+        return jsonify({"error": "Unauthorized"}), 403
+
+    data = request.json
+    senior_id = data.get('senior_id')
+    subject = data.get('subject')
+    message_content = data.get('content')
+    alarm_type = data.get('alarm_type', 'urgent')  # urgent, critical, reminder
+
+    if not senior_id or not subject or not message_content:
+        return jsonify({"error": "Missing required fields"}), 400
+
+    try:
+        # Verify the senior exists and caregiver has permission
+        senior = User.query.get(senior_id)
+        if not senior:
+            return jsonify({"error": "Senior not found"}), 404
+
+        # Check caregiver-senior relationship
+        relationship_exists = db.session.query(senior_association).filter(
+            and_(
+                senior_association.c.senior_id == senior_id,
+                senior_association.c.related_id == current_user.id,
+                senior_association.c.relation_type == 'caregiver'
+            )
+        ).first()
+
+        if not relationship_exists:
+            return jsonify({"error": "Not authorized for this senior"}), 403
+
+        # Create high-priority alarm message
+        alarm_message = Message(
+            sender_id=current_user.id,
+            receiver_id=senior_id,
+            content=f"🚨 ALARM: {subject}\n\n{message_content}",
+            priority='High',
+            message_type='caregiver_alert',  # Changed from 'alarm' to 'caregiver_alert'
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        db.session.add(alarm_message)
+        db.session.commit()
+
+        # Emit real-time alarm notification via WebSocket
+        alarm_data = {
+            'id': alarm_message.id,
+            'type': 'alarm',
+            'alarm_type': alarm_type,
+            'sender_id': current_user.id,
+            'sender_name': current_user.username,
+            'receiver_id': senior_id,
+            'subject': subject,
+            'content': message_content,
+            'priority': 'High',
+            'timestamp': alarm_message.timestamp.isoformat(),
+            'sound_required': True,
+            'escalation_enabled': True
+        }
+
+        # Emit to senior's active sessions
+        from backend.socket_io import socketio
+        socketio.emit('alarm_notification', alarm_data, room=f'user_{senior_id}')
+        
+        # Also emit to other caregivers of this senior
+        caregiver_ids = db.session.query(senior_association.c.related_id).filter(
+            and_(
+                senior_association.c.senior_id == senior_id,
+                senior_association.c.relation_type == 'caregiver',
+                senior_association.c.related_id != current_user.id
+            )
+        ).all()
+        
+        for caregiver_id in caregiver_ids:
+            socketio.emit('alarm_sent_notification', {
+                'message': f'Alarm sent to {senior.username} by {current_user.username}',
+                'alarm_data': alarm_data
+            }, room=f'user_{caregiver_id[0]}')
+
+        return jsonify({
+            "success": True,
+            "message": "Alarm message sent successfully",
+            "alarm_id": alarm_message.id,
+            "alarm_type": alarm_type
+        }), 201
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500
+
+@message_alerts_bp.route('/acknowledge-alarm/<int:alarm_id>', methods=['POST'])
+@jwt_required()
+def acknowledge_alarm(alarm_id):
+    """Acknowledge an alarm to stop escalation and notify caregivers"""
+    current_user = get_current_user()
+    if not current_user:
+        return jsonify({"error": "Unauthorized"}), 403
+
+    try:
+        # Find the alarm message
+        alarm_message = Message.query.get(alarm_id)
+        if not alarm_message:
+            return jsonify({"error": "Alarm not found"}), 404
+
+        # Only receiver can acknowledge the alarm
+        if alarm_message.receiver_id != current_user.id:
+            return jsonify({"error": "Not authorized to acknowledge this alarm"}), 403
+
+        # Mark alarm as acknowledged
+        alarm_message.is_read = True
+        alarm_message.acknowledged_at = datetime.now(timezone.utc)
+        db.session.commit()
+
+        # Emit acknowledgment notification to all caregivers
+        from backend.socket_io import socketio
+        caregiver_ids = db.session.query(senior_association.c.related_id).filter(
+            and_(
+                senior_association.c.senior_id == current_user.id,
+                senior_association.c.relation_type == 'caregiver'
+            )
+        ).all()
+        
+        ack_data = {
+            'alarm_id': alarm_id,
+            'acknowledged_by': current_user.username,
+            'acknowledged_at': alarm_message.acknowledged_at.isoformat(),
+            'senior_id': current_user.id
+        }
+
+        for caregiver_id in caregiver_ids:
+            socketio.emit('alarm_acknowledged', ack_data, room=f'user_{caregiver_id[0]}')
+
+        return jsonify({
+            "success": True,
+            "message": "Alarm acknowledged successfully",
+            "acknowledged_at": alarm_message.acknowledged_at.isoformat()
+        }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500
 
 @message_alerts_bp.route('/send-reminder-message', methods=['POST'])
 @jwt_required()
@@ -165,34 +317,60 @@ def send_reminder_message():
     if not association:
         return jsonify({"error": "Unauthorized to message this senior"}), 403
 
-    # Create message with priority
+    # Create structured message with priority
     priority_prefix = {
         'Low': '📝',
         'Medium': '⚠️', 
         'High': '🚨'
     }.get(priority, '📝')
 
-    formatted_content = f"{priority_prefix} Reminder Follow-up: {message_content}"
-    if reminder_title:
-        formatted_content += f"\nRegarding: {reminder_title}"
+    # Clean up the content to avoid duplication
+    # Extract subject and message from the content if it's formatted as "Subject: X\n\nMessage"
+    if message_content.startswith("Subject: "):
+        parts = message_content.split("\n\n", 1)
+        if len(parts) == 2:
+            subject_line = parts[0].replace("Subject: ", "").strip()
+            actual_message = parts[1].strip()
+            
+            # Use the extracted subject as reminder_title if not provided
+            if not reminder_title:
+                reminder_title = subject_line
+            
+            # Use the actual message content
+            clean_content = actual_message
+        else:
+            clean_content = message_content
+    else:
+        clean_content = message_content
 
-    message = Message(
-        sender_id=current_user.id,
-        receiver_id=senior_id,
-        content=formatted_content,
-        priority=priority,
-        message_type="user",
-        timestamp=datetime.now(timezone.utc)
-    )
-    
-    db.session.add(message)
-    db.session.commit()
-    
-    return jsonify({
-        "success": True,
-        "message": "Reminder message sent successfully",
-        "message_id": message.id
-    })
+    # Format the final message content properly
+    if reminder_title:
+        formatted_content = f"{priority_prefix} Reminder Follow-up\nSubject: {reminder_title}\n\n{clean_content}"
+    else:
+        formatted_content = f"{priority_prefix} Reminder Follow-up\n\n{clean_content}"
+
+    try:
+        message = Message(
+            sender_id=current_user.id,
+            receiver_id=senior_id,
+            content=formatted_content,
+            priority=priority,
+            message_type="caregiver_alert",
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        db.session.add(message)
+        db.session.commit()
+        
+        return jsonify({
+            "success": True,
+            "message": "Reminder message sent successfully",
+            "message_id": message.id
+        }), 201
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": f"Database error: {str(e)}"}), 500
 
 @message_alerts_bp.route('/ping-senior', methods=['POST'])
 @jwt_required()

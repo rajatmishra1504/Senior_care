@@ -2,7 +2,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User, Reminder, Message
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 
 alerts_api = Blueprint('alerts_api', __name__)
 
@@ -36,7 +36,51 @@ def get_senior_alerts():
                 'time': str(rem.time) if hasattr(rem, 'time') and rem.time else None
             })
 
-        # 2. Missed activities set by caregiver - only show if a related message from caregiver exists
+        # 2. Caregiver alert messages (messages with type 'caregiver_alert' sent to this senior)
+        caregiver_alerts = Message.query.filter_by(
+            receiver_id=user_id, 
+            message_type='caregiver_alert'
+        ).order_by(Message.timestamp.desc()).all()
+        
+        for msg in caregiver_alerts:
+            sender = User.query.get(msg.sender_id) if msg.sender_id else None
+            
+            # Properly format date and time
+            formatted_date = None
+            formatted_time = None
+            iso_timestamp = None
+            
+            if msg.timestamp:
+                try:
+                    # Ensure we have a proper datetime object
+                    if isinstance(msg.timestamp, str):
+                        dt = datetime.fromisoformat(msg.timestamp.replace('Z', '+00:00'))
+                    else:
+                        dt = msg.timestamp
+                    
+                    formatted_date = dt.date().isoformat()
+                    formatted_time = dt.time().strftime('%H:%M')
+                    iso_timestamp = dt.isoformat()
+                except Exception as e:
+                    print(f"Date formatting error for message {msg.id}: {e}")
+                    # Fallback to current time
+                    now = datetime.now(timezone.utc)
+                    formatted_date = now.date().isoformat()
+                    formatted_time = now.time().strftime('%H:%M')
+                    iso_timestamp = now.isoformat()
+            
+            alerts.append({
+                'id': f'caregiver-msg-{msg.id}',
+                'type': 'caregiver',
+                'message': msg.content,
+                'from': sender.username if sender else 'Caregiver',
+                'date': formatted_date,
+                'time': formatted_time,
+                'priority': msg.priority,
+                'timestamp': iso_timestamp
+            })
+
+        # 2b. Missed activities set by caregiver - only show if a related message from caregiver exists
         missed_caregiver = Reminder.query.filter(
             Reminder.senior_id == user_id,
             Reminder.created_by != user_id,
@@ -47,7 +91,7 @@ def get_senior_alerts():
         caregiver_msgs = Message.query.filter(
             Message.receiver_id == user_id,
             Message.sender_id != user_id,
-            Message.message_type == 'user',
+            Message.message_type == 'caregiver_alert',
             Message.content.ilike('%reminder%')
         ).all()
         # Try to match messages to reminders by title (in content)
@@ -72,26 +116,64 @@ def get_senior_alerts():
         family_alerts = Message.query.filter_by(receiver_id=user_id, message_type='family_alert').order_by(Message.timestamp.desc()).all()
         for msg in family_alerts:
             sender = User.query.get(msg.sender_id) if msg.sender_id else None
+            
+            # Properly format date and time
+            formatted_date = None
+            formatted_time = None
+            iso_timestamp = None
+            
+            if msg.timestamp:
+                try:
+                    # Ensure we have a proper datetime object
+                    if isinstance(msg.timestamp, str):
+                        dt = datetime.fromisoformat(msg.timestamp.replace('Z', '+00:00'))
+                    else:
+                        dt = msg.timestamp
+                    
+                    formatted_date = dt.date().isoformat()
+                    formatted_time = dt.time().strftime('%H:%M')
+                    iso_timestamp = dt.isoformat()
+                except Exception as e:
+                    print(f"Date formatting error for family message {msg.id}: {e}")
+                    # Fallback to current time
+                    now = datetime.now(timezone.utc)
+                    formatted_date = now.date().isoformat()
+                    formatted_time = now.time().strftime('%H:%M')
+                    iso_timestamp = now.isoformat()
+            
             alerts.append({
                 'id': f'family-{msg.id}',
                 'type': 'family',
                 'message': msg.content,
                 'from': sender.username if sender else 'Family',
-                'date': msg.timestamp.date().isoformat() if msg.timestamp else None,
-                'time': msg.timestamp.time().isoformat()[:5] if msg.timestamp else None
+                'date': formatted_date,
+                'time': formatted_time,
+                'timestamp': iso_timestamp
             })
 
         # 4. Other reminders/alerts (future extensibility)
         # ...
 
-        # Sort alerts by date/time descending (most recent first)
-        def alert_sort_key(a):
-            dt = None
+        # Sort alerts by timestamp descending (most recent first)
+        def alert_sort_key(alert):
+            """Sort alerts by timestamp, with proper fallback handling"""
             try:
-                dt = datetime.strptime(f"{a.get('date','')} {a.get('time','00:00')}", "%Y-%m-%d %H:%M")
-            except Exception:
-                dt = datetime.min
-            return dt
+                if alert.get('timestamp'):
+                    # Parse ISO timestamp
+                    return datetime.fromisoformat(alert['timestamp'].replace('Z', '+00:00'))
+                elif alert.get('date') and alert.get('time'):
+                    # Fallback to date + time
+                    return datetime.strptime(f"{alert['date']} {alert['time']}", "%Y-%m-%d %H:%M")
+                elif alert.get('date'):
+                    # Fallback to date only
+                    return datetime.strptime(alert['date'], "%Y-%m-%d")
+                else:
+                    # No valid date/time, put at end
+                    return datetime.min
+            except Exception as e:
+                print(f"Error sorting alert {alert.get('id', 'unknown')}: {e}")
+                return datetime.min
+                
         alerts.sort(key=alert_sort_key, reverse=True)
 
         return jsonify({'alerts': alerts})

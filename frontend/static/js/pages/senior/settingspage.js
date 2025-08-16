@@ -15,12 +15,26 @@ Vue.component("settings-page", {
       loading: false,
       loadingCaregivers: false,
       loadingFamily: false,
-      message: ""
+      message: "",
+      // User profile data
+      userProfile: {
+        id: null,
+        username: "",
+        email: "",
+        phone: "",
+        profile_pic: "",
+        date_of_birth: ""
+      },
+      connectedCaregivers: [],
+      connectedFamily: [],
+      loadingProfile: false
     };
   },
   mounted() {
     // Set default category to Family to show invitations
     this.setCategory('Family');
+    // Load user profile data
+    this.loadUserProfile();
   },
   methods: {
     setCategory(category) {
@@ -28,6 +42,48 @@ Vue.component("settings-page", {
       if (category === 'Family') {
         this.loadInvitations();
         this.loadCaregivers();
+      } else if (category === 'Account') {
+        this.loadUserProfile();
+        this.loadConnections();
+      }
+    },
+    async loadUserProfile() {
+      this.loadingProfile = true;
+      try {
+        const response = await fetch("/api/v1/user/me", {
+          headers: {
+            "Authorization": `Bearer ${sessionStorage.getItem("token")}`
+          }
+        });
+        if (response.ok) {
+          this.userProfile = await response.json();
+          console.log("User profile loaded:", this.userProfile);
+        }
+      } catch (error) {
+        console.error("Error loading user profile:", error);
+      } finally {
+        this.loadingProfile = false;
+      }
+    },
+    async loadConnections() {
+      try {
+        // Load connected caregivers and family members
+        const response = await fetch("/api/v1/user/relationships", {
+          headers: {
+            "Authorization": `Bearer ${sessionStorage.getItem("token")}`
+          }
+        });
+        if (response.ok) {
+          const data = await response.json();
+          this.connectedCaregivers = data.caregivers || [];
+          this.connectedFamily = data.family || [];
+          console.log("Connections loaded:", data);
+        }
+      } catch (error) {
+        console.error("Error loading connections:", error);
+        // Fallback: try to get caregivers and family from existing data
+        this.connectedCaregivers = this.caregivers || [];
+        this.connectedFamily = this.familyMembers || [];
       }
     },
     async loadInvitations() {
@@ -383,42 +439,196 @@ Vue.component("settings-page", {
 
               <!-- Account -->
               <div v-if="activeCategory === 'Account'">
-                <div class="row g-3 text-center">
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #6f42c1, #563d7c); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      DOB
-                    </button>
+                <div v-if="loadingProfile" class="text-center py-5">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Email ID
-                    </button>
+                  <p class="mt-2 text-muted">Loading profile information...</p>
+                </div>
+                
+                <div v-else class="row g-4">
+                  <!-- Profile Header Card -->
+                  <div class="col-12">
+                    <div class="card border-0 shadow-lg" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 20px;">
+                      <div class="card-body p-4 text-white text-center">
+                        <div class="row align-items-center">
+                          <div class="col-md-4">
+                            <div class="profile-img-container position-relative mb-3 mb-md-0">
+                              <img :src="userProfile.profile_pic || '/static/default-avatar.png'" 
+                                   alt="Profile Picture" 
+                                   class="rounded-circle border border-3 border-white shadow"
+                                   style="width: 120px; height: 120px; object-fit: cover;">
+                              <div class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
+                                   style="width: 24px; height: 24px;"></div>
+                            </div>
+                          </div>
+                          <div class="col-md-8 text-md-start">
+                            <h2 class="fw-bold mb-2">{{ userProfile.username || 'Senior User' }}</h2>
+                            <p class="mb-2 opacity-75">
+                              <i class="fas fa-envelope me-2"></i>
+                              {{ userProfile.email || 'No email provided' }}
+                            </p>
+                            <p class="mb-0 opacity-75" v-if="userProfile.phone">
+                              <i class="fas fa-phone me-2"></i>
+                              {{ userProfile.phone }}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #fd7e14, #e8560e); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Contact
-                    </button>
+
+                  <!-- Personal Information Cards -->
+                  <div class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm" style="border-radius: 15px;">
+                      <div class="card-body p-4">
+                        <div class="d-flex align-items-center mb-3">
+                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                               style="width: 50px; height: 50px; background: linear-gradient(45deg, #6f42c1, #563d7c);">
+                            <i class="fas fa-birthday-cake text-white"></i>
+                          </div>
+                          <div>
+                            <h6 class="mb-0 text-muted">Date of Birth</h6>
+                            <h5 class="mb-0 fw-bold">{{ userProfile.date_of_birth || 'Not provided' }}</h5>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Linked Accounts
-                    </button>
+
+                  <div class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm" style="border-radius: 15px;">
+                      <div class="card-body p-4">
+                        <div class="d-flex align-items-center mb-3">
+                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                               style="width: 50px; height: 50px; background: linear-gradient(45deg, #28a745, #20c997);">
+                            <i class="fas fa-id-card text-white"></i>
+                          </div>
+                          <div>
+                            <h6 class="mb-0 text-muted">User ID</h6>
+                            <h5 class="mb-0 fw-bold">#{{ userProfile.id || 'N/A' }}</h5>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #e83e8c, #d21d72); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Status
-                    </button>
+
+                  <!-- Connected Caregivers Section -->
+                  <div class="col-12">
+                    <div class="card border-0 shadow-sm" style="border-radius: 15px;">
+                      <div class="card-header bg-transparent border-0 py-3">
+                        <div class="d-flex align-items-center">
+                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                               style="width: 40px; height: 40px; background: linear-gradient(45deg, #fd7e14, #e8560e);">
+                            <i class="fas fa-user-nurse text-white"></i>
+                          </div>
+                          <h5 class="mb-0 fw-bold">Connected Caregivers</h5>
+                          <span class="badge bg-primary rounded-pill ms-auto">{{ connectedCaregivers.length }}</span>
+                        </div>
+                      </div>
+                      <div class="card-body pt-0">
+                        <div v-if="connectedCaregivers.length === 0" class="text-center py-3">
+                          <i class="fas fa-user-plus text-muted mb-2" style="font-size: 2rem;"></i>
+                          <p class="text-muted mb-0">No caregivers connected yet</p>
+                        </div>
+                        <div v-else class="row g-3">
+                          <div v-for="caregiver in connectedCaregivers" :key="caregiver.id" class="col-md-6">
+                            <div class="d-flex align-items-center p-3 bg-light rounded-3">
+                              <img :src="caregiver.profile_pic || '/static/default-avatar.png'" 
+                                   alt="Caregiver"
+                                   class="rounded-circle me-3"
+                                   style="width: 45px; height: 45px; object-fit: cover;">
+                              <div class="flex-grow-1">
+                                <h6 class="mb-0 fw-semibold">{{ caregiver.username || caregiver.name }}</h6>
+                                <small class="text-muted">{{ caregiver.email }}</small>
+                              </div>
+                              <div class="text-success">
+                                <i class="fas fa-check-circle"></i>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Language
-                    </button>
+
+                  <!-- Connected Family Members Section -->
+                  <div class="col-12">
+                    <div class="card border-0 shadow-sm" style="border-radius: 15px;">
+                      <div class="card-header bg-transparent border-0 py-3">
+                        <div class="d-flex align-items-center">
+                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                               style="width: 40px; height: 40px; background: linear-gradient(45deg, #e83e8c, #d21d72);">
+                            <i class="fas fa-users text-white"></i>
+                          </div>
+                          <h5 class="mb-0 fw-bold">Connected Family Members</h5>
+                          <span class="badge bg-primary rounded-pill ms-auto">{{ connectedFamily.length }}</span>
+                        </div>
+                      </div>
+                      <div class="card-body pt-0">
+                        <div v-if="connectedFamily.length === 0" class="text-center py-3">
+                          <i class="fas fa-user-friends text-muted mb-2" style="font-size: 2rem;"></i>
+                          <p class="text-muted mb-0">No family members connected yet</p>
+                        </div>
+                        <div v-else class="row g-3">
+                          <div v-for="family in connectedFamily" :key="family.id" class="col-md-6">
+                            <div class="d-flex align-items-center p-3 bg-light rounded-3">
+                              <img :src="family.profile_pic || '/static/default-avatar.png'" 
+                                   alt="Family Member"
+                                   class="rounded-circle me-3"
+                                   style="width: 45px; height: 45px; object-fit: cover;">
+                              <div class="flex-grow-1">
+                                <h6 class="mb-0 fw-semibold">{{ family.username || family.name }}</h6>
+                                <small class="text-muted">{{ family.email }}</small>
+                              </div>
+                              <div class="text-success">
+                                <i class="fas fa-heart"></i>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Quick Actions -->
+                  <div class="col-12">
+                    <div class="card border-0 shadow-sm" style="border-radius: 15px;">
+                      <div class="card-header bg-transparent border-0 py-3">
+                        <h5 class="mb-0 fw-bold">
+                          <i class="fas fa-cog me-2"></i>
+                          Quick Actions
+                        </h5>
+                      </div>
+                      <div class="card-body pt-0">
+                        <div class="row g-3">
+                          <div class="col-md-3 col-6">
+                            <button class="btn btn-outline-primary w-100 py-3" style="border-radius: 12px;">
+                              <i class="fas fa-edit d-block mb-2"></i>
+                              <small>Edit Profile</small>
+                            </button>
+                          </div>
+                          <div class="col-md-3 col-6">
+                            <button class="btn btn-outline-success w-100 py-3" style="border-radius: 12px;">
+                              <i class="fas fa-user-plus d-block mb-2"></i>
+                              <small>Add Contact</small>
+                            </button>
+                          </div>
+                          <div class="col-md-3 col-6">
+                            <button class="btn btn-outline-warning w-100 py-3" style="border-radius: 12px;">
+                              <i class="fas fa-key d-block mb-2"></i>
+                              <small>Change Password</small>
+                            </button>
+                          </div>
+                          <div class="col-md-3 col-6">
+                            <button class="btn btn-outline-danger w-100 py-3" style="border-radius: 12px;">
+                              <i class="fas fa-sign-out-alt d-block mb-2"></i>
+                              <small>Sign Out</small>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -1,1731 +1,677 @@
-Vue.component('message-alerts', {
-  name: 'message-alerts',
-  
+Vue.component("message-alerts", {
   data() {
     return {
-      missedActivities: [],
       loading: true,
       error: null,
-      groupedActivities: {},
-      lastUpdated: null,
-      refreshInterval: null,
+      alerts: [],
+      seniors: {},
+      showMessageForm: false,
+      currentSenior: null,
       messageForm: {
         type: 'general',
-        priority: 'medium',
+        priority: 'High',  // Default to High for alarm functionality
         subject: '',
-        message: '',
-        receiverId: null
+        message: ''
       },
-      sending: false,
-      messageModal: null,
-      currentActivity: null
+      refreshInterval: null,
+      soundEnabled: localStorage.getItem('soundEnabled') !== 'false', // Default to true
+      lastAlertCheck: null
     };
   },
 
-  created() {
-    this.fetchMissedActivities();
-    // Refresh data every minute
-    this.refreshInterval = setInterval(this.fetchMissedActivities, 60000);
+  mounted() {
+    this.loadMissedAlerts();
+    
+    // Initialize sound system
+    this.initializeSoundSystem();
+    
+    // Auto-refresh alerts every 30 seconds
+    this.refreshInterval = setInterval(() => {
+      this.loadMissedAlerts();
+    }, 30000);
+    
+    // Request notification permission
+    this.requestNotificationPermission();
   },
 
   beforeDestroy() {
-    // Clean up the interval when component is destroyed
     if (this.refreshInterval) {
       clearInterval(this.refreshInterval);
+    }
+    
+    // Stop any playing alarms
+    if (window.AlertSoundManager) {
+      window.AlertSoundManager.stopCurrentAlarm();
     }
   },
 
   methods: {
-    formatDateTime(date) {
-      return new Date(date).toLocaleString();
-    },
+    async loadMissedAlerts() {
+      this.loading = true;
+      this.error = null;
+      
+      const token = sessionStorage.getItem('token');
+      if (!token) {
+        this.error = 'No authentication token found. Please log in again.';
+        this.loading = false;
+        return;
+      }
 
-    async fetchMissedActivities() {
       try {
-        this.error = null;
-        const token = sessionStorage.getItem('token');
-        
-        if (!token) {
-          this.error = 'Not logged in. Please log in again.';
-          this.loading = false;
-          return;
-        }
-
-        const response = await fetch('/api/v1/alerts/caregiver/missed', {
+        const response = await fetch('/api/v1/message-alerts/missed-reminders', {
           headers: {
-            'Authorization': 'Bearer ' + token
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
           }
         });
 
         if (!response.ok) {
-          throw new Error('Failed to fetch missed activities');
+          const errorData = await response.json();
+          throw new Error(errorData.error || `HTTP ${response.status}`);
         }
 
         const data = await response.json();
-        this.missedActivities = data.alerts || [];
-        this.lastUpdated = new Date();
-        this.groupActivitiesBySenior();
+        const newAlerts = data.alerts || [];
         
+        // Check for new high-priority alerts before processing
+        this.checkForNewHighPriorityAlerts(newAlerts);
+        
+        this.processAlerts(newAlerts);
+        this.loading = false;
       } catch (error) {
-        console.error('Error fetching missed activities:', error);
-        this.error = error.message;
-      } finally {
+        console.error('Error loading missed alerts:', error);
+        this.error = error.message || 'Failed to load missed alerts';
         this.loading = false;
       }
     },
 
-    groupActivitiesBySenior() {
-      this.groupedActivities = this.missedActivities.reduce((groups, activity) => {
-        if (!activity.senior_id || !activity.senior_name) {
-          console.warn('Invalid activity data:', activity);
-          return groups;
+    /**
+     * Initialize sound notification system
+     */
+    initializeSoundSystem() {
+      // Load sound manager and synthesizer scripts if not already loaded
+      if (!window.AlertSoundManager && !document.querySelector('script[src*="alert-sound-manager"]')) {
+        const soundScript = document.createElement('script');
+        soundScript.src = '/static/js/utils/alert-sound-manager.js';
+        document.head.appendChild(soundScript);
+      }
+      
+      if (!window.AudioSynthesizer && !document.querySelector('script[src*="audio-synthesizer"]')) {
+        const synthScript = document.createElement('script');
+        synthScript.src = '/static/js/utils/audio-synthesizer.js';
+        document.head.appendChild(synthScript);
+      }
+    },
+
+    /**
+     * Request browser notification permission
+     */
+    requestNotificationPermission() {
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+    },
+
+    /**
+     * Check for new high-priority alerts and trigger sounds
+     */
+    checkForNewHighPriorityAlerts(newAlerts) {
+      if (!this.soundEnabled || !window.AlertSoundManager) return;
+      
+      const currentTime = new Date().toISOString();
+      
+      newAlerts.forEach(alert => {
+        // Only sound for high-priority alerts
+        if (alert.priority === 'High') {
+          // Check if this is a new alert (not seen before)
+          const isNewAlert = !this.lastAlertCheck || 
+                             new Date(alert.timestamp) > new Date(this.lastAlertCheck);
+          
+          if (isNewAlert) {
+            const soundType = this.getSoundTypeForAlert(alert);
+            window.AlertSoundManager.playAlert(alert, soundType, true);
+          }
         }
+      });
+      
+      this.lastAlertCheck = currentTime;
+    },
+
+    /**
+     * Determine sound type based on alert content and priority
+     */
+    getSoundTypeForAlert(alert) {
+      const content = alert.content.toLowerCase();
+      
+      // Critical health-related alerts
+      if (content.includes('emergency') || content.includes('medication') || 
+          content.includes('urgent') || content.includes('critical')) {
+        return 'critical';
+      }
+      
+      // High priority alerts
+      if (alert.priority === 'High') {
+        return 'urgent';
+      }
+      
+      // Medium priority alerts
+      if (alert.priority === 'Medium') {
+        return 'reminder';
+      }
+      
+      return 'gentle';
+    },
+
+    /**
+     * Toggle sound notifications on/off
+     */
+    toggleSound() {
+      this.soundEnabled = !this.soundEnabled;
+      
+      if (!this.soundEnabled && window.AlertSoundManager) {
+        window.AlertSoundManager.stopCurrentAlarm();
+      }
+      
+      // Save preference to localStorage
+      localStorage.setItem('soundEnabled', this.soundEnabled.toString());
+    },
+
+    /**
+     * Test sound system
+     */
+    testSound(soundType = 'urgent') {
+      if (window.AlertSoundManager) {
+        window.AlertSoundManager.testSound(soundType);
+      }
+    },
+
+    processAlerts(alerts) {
+      // Group alerts by senior
+      const seniorGroups = {};
+      
+      alerts.forEach(alert => {
+        const seniorId = alert.senior_id || 'unknown';
+        const seniorName = alert.senior_name || 'Unknown Senior';
         
-        if (!groups[activity.senior_id]) {
-          groups[activity.senior_id] = {
-            seniorName: activity.senior_name,
-            activities: []
+        if (!seniorGroups[seniorId]) {
+          seniorGroups[seniorId] = {
+            id: seniorId,
+            name: seniorName,
+            alerts: []
           };
         }
         
-        groups[activity.senior_id].activities.push(activity);
-        groups[activity.senior_id].activities.sort((a, b) => 
-          new Date(a.scheduled_time) - new Date(b.scheduled_time)
-        );
+        seniorGroups[seniorId].alerts.push(alert);
+      });
+
+      this.seniors = seniorGroups;
+      this.alerts = alerts;
+    },
+
+    async ignoreAlert(alertId, seniorId) {
+      if (!confirm('Are you sure you want to ignore this alert? It will be permanently removed.')) {
+        return;
+      }
+
+      const token = sessionStorage.getItem('token');
+      
+      try {
+        const response = await fetch(`/api/v1/message-alerts/mark-read/${alertId}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Failed to ignore alert');
+        }
+
+        // Remove the alert from the local state
+        if (this.seniors[seniorId]) {
+          this.seniors[seniorId].alerts = this.seniors[seniorId].alerts.filter(alert => alert.id !== alertId);
+          
+          // Remove senior if no alerts left
+          if (this.seniors[seniorId].alerts.length === 0) {
+            this.$delete(this.seniors, seniorId);
+          }
+        }
+
+        // Also remove from alerts array
+        this.alerts = this.alerts.filter(alert => alert.id !== alertId);
         
-        return groups;
-      }, {});
-    },
-
-    getActivityIcon(type) {
-      switch(type.toLowerCase()) {
-        case 'medication':
-          return 'fas fa-pills';
-        case 'appointment':
-          return 'fas fa-calendar-check';
-        case 'reminder':
-          return 'fas fa-bell';
-        default:
-          return 'fas fa-exclamation-circle';
+        // Acknowledge the alert in the sound system
+        if (window.AlertSoundManager) {
+          window.AlertSoundManager.acknowledgeAlert(alertId);
+        }
+        
+        // Show success message
+        this.showToast('Alert ignored successfully', 'success');
+        
+      } catch (error) {
+        console.error('Error ignoring alert:', error);
+        this.showToast('Failed to ignore alert: ' + error.message, 'error');
       }
     },
 
-    getActivityIconColor(type) {
-      switch(type.toLowerCase()) {
-        case 'medication':
-          return 'text-danger';
-        case 'appointment':
-          return 'text-primary';
-        case 'reminder':
-          return 'text-warning';
-        default:
-          return 'text-secondary';
-      }
-    },
-
-    openMessageForm(activity) {
-      this.currentActivity = activity;
+    openMessageForm(senior) {
+      this.currentSenior = senior;
+      this.showMessageForm = true;
       this.messageForm = {
-        type: activity.type.toLowerCase(),
-        priority: 'medium',
-        subject: `Re: Missed ${activity.title}`,
-        message: `Regarding the missed ${activity.type.toLowerCase()}: ${activity.title}`,
-        receiverId: activity.senior_id
+        type: 'general',
+        priority: 'Medium',
+        subject: `Regarding missed reminder alert for ${senior.name}`,
+        message: ''
       };
-      if (!this.messageModal) {
-        this.messageModal = new bootstrap.Modal(document.getElementById('messageModal'));
-      }
-      this.messageModal.show();
+    },
+
+    closeMessageForm() {
+      this.showMessageForm = false;
+      this.currentSenior = null;
+      this.messageForm = {
+        type: 'general',
+        priority: 'Medium',
+        subject: '',
+        message: ''
+      };
     },
 
     async sendMessage() {
-      // Form validation
-      const form = document.querySelector('.needs-validation');
-      form.classList.add('was-validated');
-      
       if (!this.messageForm.subject || !this.messageForm.message) {
+        alert('Please fill in all required fields');
         return;
       }
 
-      this.sending = true;
+      if (!this.currentSenior || !this.currentSenior.id) {
+        alert('Senior information not available');
+        return;
+      }
+
+      const token = sessionStorage.getItem('token');
+      
       try {
-        // Prepare message data with formatting based on type and priority
-        const priorityIcons = {
-          low: '📝',
-          medium: '⚠️',
-          high: '🚨'
-        };
-
-        const typePrefix = {
-          medication: '💊',
-          appointment: '📅',
-          reminder: '⏰',
-          general: '📢'
-        };
-
-        const messageData = {
-          senior_id: this.messageForm.receiverId,
-          title: this.messageForm.subject,
-          content: `${typePrefix[this.messageForm.type]} ${this.messageForm.message}`,
-          priority: this.messageForm.priority,
-          message_type: 'alert',
-          metadata: {
-            activity_type: this.messageForm.type,
-            activity_id: this.currentActivity?.id,
-            original_scheduled_time: this.currentActivity?.scheduled_time
-          }
-        };
-
-        const response = await fetch('/api/v1/message-alerts/send-reminder-message', {
+        // Use caregiver alert endpoint for reminder messages
+        const isAlarmMessage = this.messageForm.priority === 'High';
+        const endpoint = isAlarmMessage 
+          ? '/api/v1/message-alerts/send-alarm-message'
+          : '/api/v1/message-alerts/send-reminder-message';
+          
+        const requestBody = isAlarmMessage 
+          ? {
+              senior_id: this.currentSenior.id,
+              subject: this.messageForm.subject,
+              content: this.messageForm.message,
+              alarm_type: 'urgent'
+            }
+          : {
+              senior_id: this.currentSenior.id,
+              content: `Subject: ${this.messageForm.subject}\n\n${this.messageForm.message}`,
+              priority: this.messageForm.priority,
+              reminder_title: this.messageForm.subject
+            };
+        
+        const response = await fetch(endpoint, {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
           },
-          body: JSON.stringify(messageData)
+          body: JSON.stringify(requestBody)
         });
 
-        const data = await response.json();
-
         if (!response.ok) {
-          throw new Error(data.error || 'Failed to send message');
+          const errorData = await response.json();
+          throw new Error(errorData.msg || errorData.error || 'Failed to send message');
         }
 
-        // Add the priority icon to success message
-        const icon = priorityIcons[this.messageForm.priority];
-        this.messageModal.hide();
+        const result = await response.json();
         
-        // Show toast notification
-        const toast = new bootstrap.Toast(document.createElement('div'));
-        toast._element.innerHTML = `
-          <div class="toast-container position-fixed top-0 end-0 p-3">
-            <div class="toast show" role="alert">
-              <div class="toast-header bg-success text-white">
-                <i class="fas fa-check-circle me-2"></i>
-                <strong class="me-auto">Success</strong>
-                <button type="button" class="btn-close btn-close-white" data-dismiss="toast"></button>
-              </div>
-              <div class="toast-body">
-                ${icon} Message sent successfully to ${this.currentActivity?.senior_name}
-              </div>
-            </div>
-          </div>
-        `;
-        document.body.appendChild(toast._element);
-        setTimeout(() => toast._element.remove(), 3000);
-
-        // Clear form
-        this.messageForm = {
-          type: 'general',
-          priority: 'medium',
-          subject: '',
-          message: '',
-          receiverId: null
-        };
-        form.classList.remove('was-validated');
+        // If sending high-priority message, trigger alarm sound for the senior
+        if (this.messageForm.priority === 'High' && window.AlertSoundManager) {
+          const alarmAlert = {
+            id: Date.now(),
+            senior_name: this.currentSenior.name,
+            content: `Alarm Message: ${this.messageForm.subject}`,
+            priority: 'High',
+            type: 'alarm'
+          };
+          
+          // Note: In a real implementation, this would trigger an alarm on the senior's device
+          // For now, we just log it and could send a special alarm message type
+          console.log('🚨 High-priority alarm message sent to senior:', alarmAlert);
+        }
+        
+        this.showToast('Message sent successfully!', 'success');
+        this.closeMessageForm();
+        
+        // Optionally reload alerts to see if any were resolved
+        setTimeout(() => {
+          this.loadMissedAlerts();
+        }, 1000);
         
       } catch (error) {
         console.error('Error sending message:', error);
-        // Show error toast
-        const toast = new bootstrap.Toast(document.createElement('div'));
-        toast._element.innerHTML = `
-          <div class="toast-container position-fixed top-0 end-0 p-3">
-            <div class="toast show" role="alert">
-              <div class="toast-header bg-danger text-white">
-                <i class="fas fa-exclamation-circle me-2"></i>
-                <strong class="me-auto">Error</strong>
-                <button type="button" class="btn-close btn-close-white" data-dismiss="toast"></button>
-              </div>
-              <div class="toast-body">
-                ❌ ${error.message}
-              </div>
-            </div>
-          </div>
+        this.showToast('Failed to send message: ' + error.message, 'error');
+      }
+    },
+
+    visitSeniorProfile(seniorId) {
+      if (seniorId && seniorId !== 'unknown') {
+        this.$router.push(`/senior/${seniorId}`);
+      } else {
+        this.showToast('Senior profile not available', 'warning');
+      }
+    },
+
+    showToast(message, type = 'info') {
+      // Create a simple toast notification
+      const toastContainer = document.getElementById('toast-container') || this.createToastContainer();
+      
+      const toast = document.createElement('div');
+      toast.className = `alert alert-${type === 'error' ? 'danger' : type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info'} alert-dismissible fade show`;
+      toast.style.cssText = 'position: relative; margin-bottom: 10px; animation: slideIn 0.3s ease-out;';
+      toast.innerHTML = `
+        ${message}
+        <button type="button" class="close" data-dismiss="alert">
+          <span>&times;</span>
+        </button>
+      `;
+      
+      toastContainer.appendChild(toast);
+      
+      // Auto-remove after 5 seconds
+      setTimeout(() => {
+        if (toast.parentNode) {
+          toast.parentNode.removeChild(toast);
+        }
+      }, 5000);
+    },
+
+    createToastContainer() {
+      const container = document.createElement('div');
+      container.id = 'toast-container';
+      container.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999; max-width: 350px;';
+      document.body.appendChild(container);
+      
+      // Add CSS for slide-in animation
+      if (!document.getElementById('toast-styles')) {
+        const style = document.createElement('style');
+        style.id = 'toast-styles';
+        style.textContent = `
+          @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+          }
         `;
-        document.body.appendChild(toast._element);
-        setTimeout(() => toast._element.remove(), 5000);
-      } finally {
-        this.sending = false;
+        document.head.appendChild(style);
       }
+      
+      return container;
     },
 
-    async ignoreActivity(activity) {
-      if (!confirm('Are you sure you want to ignore this missed activity for today?')) {
-        return;
-      }
-
+    formatTimestamp(timestamp) {
+      if (!timestamp) return 'Unknown time';
+      
       try {
-        const response = await fetch(`/api/v1/message-alerts/ignore-activity/${activity.id}`, {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
-          }
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to ignore activity');
-        }
-
-        // Remove the activity from the list
-        this.missedActivities = this.missedActivities.filter(a => a.id !== activity.id);
-        this.groupActivitiesBySenior();
-        
+        const date = new Date(timestamp);
+        return date.toLocaleString();
       } catch (error) {
-        console.error('Error ignoring activity:', error);
-        alert('Failed to ignore activity: ' + error.message);
-      }
-    }
-  },
-  
-  template: `
-    <div class="py-4" style="min-height: 100vh; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
-      <div class="container">
-        <!-- Header Section -->
-        <div class="card shadow-sm mb-4">
-          <div class="card-body d-flex justify-content-between align-items-center">
-            <div>
-              <h2 class="mb-0">
-                <i class="fas fa-exclamation-triangle text-warning me-2"></i>
-                Missed Activities Alerts
-              </h2>
-              <p class="text-muted mb-0" v-if="!loading">
-                <small>
-                  <i class="fas fa-clock me-1"></i>
-                  Last updated: {{ lastUpdated ? formatDateTime(lastUpdated) : 'Never' }}
-                </small>
-              </p>
-            </div>
-            <button class="btn btn-primary" @click="fetchMissedActivities" :disabled="loading">
-              <i class="fas fa-sync-alt me-1" :class="{'fa-spin': loading}"></i>
-              Refresh
-            </button>
-          </div>
-        </div>
-
-        <!-- Loading State -->
-        <div v-if="loading" class="card shadow-sm">
-          <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary mb-3" role="status">
-              <span class="visually-hidden">Loading...</span>
-            </div>
-            <h5 class="text-muted">Loading missed activities...</h5>
-          </div>
-        </div>
-
-        <!-- Error State -->
-        <div v-else-if="error" class="card shadow-sm border-danger">
-          <div class="card-body text-center py-4">
-            <i class="fas fa-exclamation-circle text-danger fa-3x mb-3"></i>
-            <h5 class="text-danger">Error Loading Data</h5>
-            <p class="text-muted">{{ error }}</p>
-            <button class="btn btn-outline-primary" @click="fetchMissedActivities">
-              <i class="fas fa-redo me-1"></i> Try Again
-            </button>
-          </div>
-        </div>
-
-        <!-- No Activities State -->
-        <div v-else-if="Object.keys(groupedActivities).length === 0" class="card shadow-sm">
-          <div class="card-body text-center py-5">
-            <i class="fas fa-check-circle text-success fa-3x mb-3"></i>
-            <h5>No Missed Activities</h5>
-            <p class="text-muted mb-0">All activities are up to date!</p>
-          </div>
-        </div>
-
-        <!-- Activities List -->
-        <div v-else class="row">
-          <div v-for="(group, seniorId) in groupedActivities" 
-               :key="seniorId"
-               class="col-12 col-md-6 col-lg-4 mb-4">
-            <div class="card shadow-sm h-100 border-warning">
-              <!-- Senior Header -->
-              <div class="card-header bg-warning bg-opacity-75">
-                <div class="d-flex justify-content-between align-items-center">
-                  <h5 class="mb-0">
-                    <i class="fas fa-user me-2"></i>
-                    {{ group.seniorName }}
-                  </h5>
-                  <span class="badge bg-danger">
-                    {{ group.activities.length }} missed
-                  </span>
-                </div>
-              </div>
-              
-              <!-- Activities List -->
-              <div class="card-body p-0">
-                <div class="list-group list-group-flush">
-                  <div v-for="activity in group.activities" 
-                       :key="activity.id"
-                       class="list-group-item">
-                    <div class="d-flex align-items-start gap-3">
-                      <div class="activity-icon">
-                        <i :class="[getActivityIcon(activity.type), getActivityIconColor(activity.type)]"></i>
-                      </div>
-                      <div class="flex-grow-1">
-                        <div class="d-flex justify-content-between align-items-start">
-                          <h6 class="mb-1">{{ activity.title }}</h6>
-                          <small class="text-danger" v-if="activity.missed_count > 0">
-                            <i class="fas fa-exclamation-circle me-1"></i>
-                            Missed {{ activity.missed_count }} times
-                          </small>
-                        </div>
-                        <p class="mb-2 text-muted">
-                          <small>
-                            <i class="far fa-clock me-1"></i>
-                            {{ formatDateTime(activity.scheduled_time) }}
-                          </small>
-                        </p>
-                        <p class="mb-2 text-muted" v-if="activity.description">
-                          {{ activity.description }}
-                        </p>
-                        <div class="mb-2" v-if="activity.is_event || activity.is_appointment">
-                          <span class="badge"
-                                :class="activity.is_event ? 'bg-info' : 'bg-primary'">
-                            {{ activity.is_event ? 'Event' : 'Appointment' }}
-                          </span>
-                        </div>
-                        <div class="d-flex gap-2">
-                          <button class="btn btn-sm btn-outline-primary" @click="openMessageForm(activity)">
-                            <i class="fas fa-comment me-1"></i> Send Message
-                          </button>
-                          <button class="btn btn-sm btn-outline-secondary" @click="ignoreActivity(activity)">
-                            <i class="fas fa-times me-1"></i> Ignore
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Message Form Modal -->
-        <div class="modal fade" id="messageModal" tabindex="-1" role="dialog" aria-labelledby="messageModalLabel" aria-hidden="true">
-          <div class="modal-dialog" role="document">
-            <div class="modal-content shadow">
-              <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title" id="messageModalLabel">
-                  <i class="fa fa-paper-plane me-2"></i> Send Message to {{ currentActivity?.senior_name || 'Senior' }}
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-dismiss="modal" aria-label="Close">
-                </button>
-              </div>
-              <div class="modal-body">
-                <form @submit.prevent="sendMessage" class="needs-validation" novalidate>
-                  <div class="row">
-                    <div class="col-md-6 mb-3">
-                      <label class="form-label">Message Type</label>
-                      <select v-model="messageForm.type" class="form-select" required>
-                        <option value="medication">Medication Reminder</option>
-                        <option value="reminder">General Reminder</option>
-                        <option value="appointment">Appointment</option>
-                        <option value="general">General Message</option>
-                      </select>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                      <label class="form-label">Priority</label>
-                      <select v-model="messageForm.priority" class="form-select" required>
-                        <option value="low">Low Priority</option>
-                        <option value="medium">Medium Priority</option>
-                        <option value="high">High Priority</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="mb-3">
-                    <label class="form-label">Subject</label>
-                    <input type="text" v-model="messageForm.subject" 
-                           class="form-control" 
-                           placeholder="Enter message subject..."
-                           required>
-                    <div class="invalid-feedback">
-                      Please provide a subject.
-                    </div>
-                  </div>
-                  <div class="mb-3">
-                    <label class="form-label">Message</label>
-                    <textarea v-model="messageForm.message" 
-                              class="form-control" 
-                              rows="5" 
-                              placeholder="Type your message here..."
-                              required></textarea>
-                    <div class="invalid-feedback">
-                      Please provide a message.
-                    </div>
-                  </div>
-                </form>
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">
-                  <i class="fa fa-times me-2"></i> Cancel
-                </button>
-                <button type="button" class="btn btn-success" @click="sendMessage" :disabled="sending">
-                  <i class="fa fa-paper-plane me-2"></i>
-                  <span v-if="!sending">Send Message</span>
-                  <span v-else>
-                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-                    Sending...
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  `,
-  
-  data() {
-    return {
-      missedActivities: [],
-      loading: true,
-      error: null,
-      groupedActivities: {},
-      lastUpdated: null,
-      refreshInterval: null,
-      messageForm: {
-        type: 'general',
-        priority: 'medium',
-        subject: '',
-        message: '',
-        receiverId: null
-      },
-      sending: false,
-      messageModal: null,
-      currentActivity: null
-    };
-  },
-  
-  created() {
-    this.fetchMissedActivities();
-    // Refresh data every minute
-    this.refreshInterval = setInterval(this.fetchMissedActivities, 60000);
-  },
-
-  beforeDestroy() {
-    // Clean up the interval when component is destroyed
-    if (this.refreshInterval) {
-      clearInterval(this.refreshInterval);
-    }
-  },
-
-  methods: {
-    formatDateTime(date) {
-      return new Date(date).toLocaleString();
-    },
-    <div class="py-4" style="min-height: 100vh; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
-      <div class="container">
-        <!-- Header Section -->
-        <div class="card shadow-sm mb-4">
-          <div class="card-body d-flex justify-content-between align-items-center">
-            <div>
-              <h2 class="mb-0">
-                <i class="fas fa-exclamation-triangle text-warning me-2"></i>
-                Missed Activities Alerts
-              </h2>
-              <p class="text-muted mb-0" v-if="!loading">
-                <small>
-                  <i class="fas fa-clock me-1"></i>
-                  Last updated: {{ lastUpdated ? formatDateTime(lastUpdated) : 'Never' }}
-                </small>
-              </p>
-            </div>
-            <button class="btn btn-primary" @click="fetchMissedActivities" :disabled="loading">
-              <i class="fas fa-sync-alt me-1" :class="{'fa-spin': loading}"></i>
-              Refresh
-            </button>
-          </div>
-        </div>
-
-        <!-- Loading State -->
-        <div v-if="loading" class="card shadow-sm">
-          <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary mb-3" role="status">
-              <span class="visually-hidden">Loading...</span>
-            </div>
-            <h5 class="text-muted">Loading missed activities...</h5>
-          </div>
-        </div>
-
-        <!-- Error State -->
-        <div v-else-if="error" class="card shadow-sm border-danger">
-          <div class="card-body text-center py-4">
-            <i class="fas fa-exclamation-circle text-danger fa-3x mb-3"></i>
-            <h5 class="text-danger">Error Loading Data</h5>
-            <p class="text-muted">{{ error }}</p>
-            <button class="btn btn-outline-primary" @click="fetchMissedActivities">
-              <i class="fas fa-redo me-1"></i> Try Again
-            </button>
-          </div>
-        </div>
-
-        <!-- No Activities State -->
-        <div v-else-if="Object.keys(groupedActivities).length === 0" class="card shadow-sm">
-          <div class="card-body text-center py-5">
-            <i class="fas fa-check-circle text-success fa-3x mb-3"></i>
-            <h5>No Missed Activities</h5>
-            <p class="text-muted mb-0">All activities are up to date!</p>
-          </div>
-        </div>
-
-        <!-- Activities List -->
-        <div v-else class="row">
-          <div v-for="(group, seniorId) in groupedActivities" 
-               :key="seniorId"
-               class="col-12 col-md-6 col-lg-4 mb-4">
-            <div class="card shadow-sm h-100 border-warning">
-              <!-- Senior Header -->
-              <div class="card-header bg-warning bg-opacity-75">
-                <div class="d-flex justify-content-between align-items-center">
-                  <h5 class="mb-0">
-                    <i class="fas fa-user me-2"></i>
-                    {{ group.seniorName }}
-                  </h5>
-                  <span class="badge bg-danger">
-                    {{ group.activities.length }} missed
-                  </span>
-                </div>
-              </div>
-              
-              <!-- Activities List -->
-              <div class="card-body p-0">
-                <div class="list-group list-group-flush">
-                  <div v-for="activity in group.activities" 
-                       :key="activity.id"
-                       class="list-group-item">
-                    <div class="d-flex align-items-start gap-3">
-                      <div class="activity-icon">
-                        <i :class="[getActivityIcon(activity.type), getActivityIconColor(activity.type)]"></i>
-                      </div>
-                      <div class="flex-grow-1">
-                        <div class="d-flex justify-content-between align-items-start">
-                          <h6 class="mb-1">{{ activity.title }}</h6>
-                          <small class="text-danger" v-if="activity.missed_count > 0">
-                            <i class="fas fa-exclamation-circle me-1"></i>
-                            Missed {{ activity.missed_count }} times
-                          </small>
-                        </div>
-                        <p class="mb-2 text-muted">
-                          <small>
-                            <i class="far fa-clock me-1"></i>
-                            {{ formatDateTime(activity.scheduled_time) }}
-                          </small>
-                        </p>
-                        <p class="mb-2 text-muted" v-if="activity.description">
-                          {{ activity.description }}
-                        </p>
-                        <div class="mb-2" v-if="activity.is_event || activity.is_appointment">
-                          <span class="badge"
-                                :class="activity.is_event ? 'bg-info' : 'bg-primary'">
-                            {{ activity.is_event ? 'Event' : 'Appointment' }}
-                          </span>
-                        </div>
-                        <div class="d-flex gap-2">
-                          <button class="btn btn-sm btn-outline-primary" @click="openMessageForm(activity)">
-                            <i class="fas fa-comment me-1"></i> Send Message
-                          </button>
-                          <button class="btn btn-sm btn-outline-secondary" @click="ignoreActivity(activity)">
-                            <i class="fas fa-times me-1"></i> Ignore
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Message Form Modal -->
-        <div class="modal fade" id="messageModal" tabindex="-1" role="dialog" aria-labelledby="messageModalLabel" aria-hidden="true">
-          <div class="modal-dialog" role="document">
-            <div class="modal-content shadow">
-              <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title" id="messageModalLabel">
-                  <i class="fa fa-paper-plane me-2"></i> Send Message to {{ currentActivity?.senior_name || 'Senior' }}
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-dismiss="modal" aria-label="Close">
-                </button>
-              </div>
-              <div class="modal-body">
-                <form @submit.prevent="sendMessage" class="needs-validation" novalidate>
-                  <div class="row">
-                    <div class="col-md-6 mb-3">
-                      <label class="form-label">Message Type</label>
-                      <select v-model="messageForm.type" class="form-select" required>
-                        <option value="medication">Medication Reminder</option>
-                        <option value="reminder">General Reminder</option>
-                        <option value="appointment">Appointment</option>
-                        <option value="general">General Message</option>
-                      </select>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                      <label class="form-label">Priority</label>
-                      <select v-model="messageForm.priority" class="form-select" required>
-                        <option value="low">Low Priority</option>
-                        <option value="medium">Medium Priority</option>
-                        <option value="high">High Priority</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="mb-3">
-                    <label class="form-label">Subject</label>
-                    <input type="text" v-model="messageForm.subject" 
-                           class="form-control" 
-                           placeholder="Enter message subject..."
-                           required>
-                    <div class="invalid-feedback">
-                      Please provide a subject.
-                    </div>
-                  </div>
-                  <div class="mb-3">
-                    <label class="form-label">Message</label>
-                    <textarea v-model="messageForm.message" 
-                              class="form-control" 
-                              rows="5" 
-                              placeholder="Type your message here..."
-                              required></textarea>
-                    <div class="invalid-feedback">
-                      Please provide a message.
-                    </div>
-                  </div>
-                </form>
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">
-                  <i class="fa fa-times me-2"></i> Cancel
-                </button>
-                <button type="button" class="btn btn-success" @click="sendMessage" :disabled="sending">
-                  <i class="fa fa-paper-plane me-2"></i>
-                  <span v-if="!sending">Send Message</span>
-                  <span v-else>
-                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-                    Sending...
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  `,
-
-  data() {
-    return {
-      missedActivities: [],
-      loading: true,
-      error: null,
-      groupedActivities: {},
-      lastUpdated: null,
-      refreshInterval: null,
-      messageForm: {
-        type: 'general',
-        priority: 'medium',
-        subject: '',
-        message: '',
-        receiverId: null
-      },
-      sending: false,
-      messageModal: null,
-      currentActivity: null
-    };
-  },
-  
-  created() {
-    this.fetchMissedActivities();
-    // Refresh data every minute
-    this.refreshInterval = setInterval(this.fetchMissedActivities, 60000);
-  },
-
-  beforeDestroy() {
-    // Clean up the interval when component is destroyed
-    if (this.refreshInterval) {
-      clearInterval(this.refreshInterval);
-    }
-  },
-
-  methods: {
-    formatDateTime(date) {
-      return new Date(date).toLocaleString();
-    },
-
-    async fetchMissedActivities() {
-      try {
-        this.error = null;
-        const token = sessionStorage.getItem('token');
-        
-        if (!token) {
-          this.error = 'Not logged in. Please log in again.';
-          this.loading = false;
-          return;
-        }
-
-        const response = await fetch('/api/v1/alerts/caregiver/missed', {
-          headers: {
-            'Authorization': 'Bearer ' + token
-          }
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch missed activities');
-        }
-
-        const data = await response.json();
-        this.missedActivities = data.alerts || [];
-        this.lastUpdated = new Date();
-        this.groupActivitiesBySenior();
-        
-      } catch (error) {
-        console.error('Error fetching missed activities:', error);
-        this.error = error.message;
-      } finally {
-        this.loading = false;
+        return 'Invalid date';
       }
     },
 
-    groupActivitiesBySenior() {
-      this.groupedActivities = this.missedActivities.reduce((groups, activity) => {
-        if (!activity.senior_id || !activity.senior_name) {
-          console.warn('Invalid activity data:', activity);
-          return groups;
-        }
-        
-        if (!groups[activity.senior_id]) {
-          groups[activity.senior_id] = {
-            seniorName: activity.senior_name,
-            activities: []
-          };
-        }
-        
-        groups[activity.senior_id].activities.push(activity);
-        groups[activity.senior_id].activities.sort((a, b) => 
-          new Date(a.scheduled_time) - new Date(b.scheduled_time)
-        );
-        
-        return groups;
-      }, {});
+    getPriorityClass(priority) {
+      switch (priority?.toLowerCase()) {
+        case 'high':
+          return 'border-danger text-danger';
+        case 'medium':
+          return 'border-warning text-warning';
+        case 'low':
+          return 'border-info text-info';
+        default:
+          return 'border-secondary text-secondary';
+      }
     },
+
+    getPriorityIcon(priority) {
+      switch (priority?.toLowerCase()) {
+        case 'high':
+          return 'fas fa-exclamation-triangle';
+        case 'medium':
+          return 'fas fa-exclamation-circle';
+        case 'low':
+          return 'fas fa-info-circle';
+        default:
+          return 'fas fa-bell';
+      }
+    },
+
+    goBack() {
+      this.$router.push('/caregiver/dashboard');
+    }
+  },
 
   template: `
-    <div class="py-4" style="min-height: 100vh; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
-      <div class="container">
-        <!-- Header Section -->
-        <div class="card shadow-sm mb-4">
-          <div class="card-body d-flex justify-content-between align-items-center">
-            <div>
-              <h2 class="mb-0">
-                <i class="fas fa-exclamation-triangle text-warning me-2"></i>
-                Missed Activities Alerts
-              </h2>
-              <p class="text-muted mb-0" v-if="!loading">
-                <small>
-                  <i class="fas fa-clock me-1"></i>
-                  Last updated: {{ lastUpdated ? formatDateTime(lastUpdated) : 'Never' }}
-                </small>
-              </p>
+    <div style="background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); min-height: 100vh;">
+      <div class="container py-4">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <div>
+            <h2 class="text-primary mb-0">
+              <i class="fas fa-bell me-2"></i> Message Alerts
+            </h2>
+            <!-- Sound Controls -->
+            <div class="mt-2">
+              <button @click="toggleSound" 
+                      :class="soundEnabled ? 'btn btn-sm btn-success' : 'btn btn-sm btn-secondary'">
+                <i :class="soundEnabled ? 'fas fa-volume-up' : 'fas fa-volume-mute'"></i>
+                {{ soundEnabled ? 'Sound On' : 'Sound Off' }}
+              </button>
+              <button @click="testSound('urgent')" class="btn btn-sm btn-outline-primary ms-2">
+                <i class="fas fa-music"></i> Test Alert
+              </button>
             </div>
-            <button class="btn btn-primary" @click="fetchMissedActivities" :disabled="loading">
-              <i class="fas fa-sync-alt me-1" :class="{'fa-spin': loading}"></i>
-              Refresh
-            </button>
           </div>
+          <button @click="goBack" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+          </button>
         </div>
 
         <!-- Loading State -->
-        <div v-if="loading" class="card shadow-sm">
-          <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary mb-3" role="status">
-              <span class="visually-hidden">Loading...</span>
-            </div>
-            <h5 class="text-muted">Loading missed activities...</h5>
+        <div v-if="loading" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status">
+            <span class="sr-only">Loading alerts...</span>
           </div>
+          <p class="mt-2">Loading missed alerts...</p>
         </div>
 
         <!-- Error State -->
-        <div v-else-if="error" class="card shadow-sm border-danger">
-          <div class="card-body text-center py-4">
-            <i class="fas fa-exclamation-circle text-danger fa-3x mb-3"></i>
-            <h5 class="text-danger">Error Loading Data</h5>
-            <p class="text-muted">{{ error }}</p>
-            <button class="btn btn-outline-primary" @click="fetchMissedActivities">
-              <i class="fas fa-redo me-1"></i> Try Again
-            </button>
+        <div v-else-if="error" class="alert alert-danger">
+          <h5><i class="fas fa-exclamation-triangle me-2"></i>Error</h5>
+          {{ error }}
+          <br>
+          <button @click="loadMissedAlerts" class="btn btn-sm btn-outline-danger mt-2">
+            <i class="fas fa-redo me-1"></i> Retry
+          </button>
+        </div>
+
+        <!-- No Alerts State -->
+        <div v-else-if="Object.keys(seniors).length === 0" class="text-center py-5">
+          <div class="card border-0 shadow-sm" style="background: rgba(255, 255, 255, 0.9);">
+            <div class="card-body py-5">
+              <i class="fas fa-check-circle text-success mb-3" style="font-size: 3rem;"></i>
+              <h4 class="text-success mb-2">All Clear!</h4>
+              <p class="text-muted mb-3">No missed reminder alerts at the moment.</p>
+              <button @click="loadMissedAlerts" class="btn btn-primary">
+                <i class="fas fa-refresh me-1"></i> Refresh
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- No Activities State -->
-        <div v-else-if="Object.keys(groupedActivities).length === 0" class="card shadow-sm">
-          <div class="card-body text-center py-5">
-            <i class="fas fa-check-circle text-success fa-3x mb-3"></i>
-            <h5>No Missed Activities</h5>
-            <p class="text-muted mb-0">All activities are up to date!</p>
-          </div>
-        </div>
-
-        <!-- Activities List -->
+        <!-- Alerts by Senior -->
         <div v-else class="row">
-          <div v-for="(group, seniorId) in groupedActivities" 
-               :key="seniorId"
-               class="col-12 col-md-6 col-lg-4 mb-4">
-            <div class="card shadow-sm h-100 border-warning">
-              <!-- Senior Header -->
-              <div class="card-header bg-warning bg-opacity-75">
-                <div class="d-flex justify-content-between align-items-center">
+          <div v-for="senior in seniors" :key="senior.id" class="col-lg-6 col-xl-4 mb-4">
+            <div class="card h-100 shadow-sm border-0" style="background: rgba(255, 255, 255, 0.95);">
+              <!-- Senior Card Header -->
+              <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <div>
                   <h5 class="mb-0">
-                    <i class="fas fa-user me-2"></i>
-                    {{ group.seniorName }}
+                    <i class="fas fa-user me-2"></i>{{ senior.name }}
                   </h5>
-                  <span class="badge bg-danger">
-                    {{ group.activities.length }} missed
-                  </span>
+                  <small>{{ senior.alerts.length }} missed alert(s)</small>
+                </div>
+                <div class="dropdown">
+                  <button class="btn btn-sm btn-outline-light dropdown-toggle" 
+                          type="button" 
+                          :id="'dropdown-' + senior.id" 
+                          data-toggle="dropdown">
+                    <i class="fas fa-ellipsis-v"></i>
+                  </button>
+                  <div class="dropdown-menu dropdown-menu-right">
+                    <button @click="visitSeniorProfile(senior.id)" 
+                            class="dropdown-item">
+                      <i class="fas fa-user-circle me-2"></i>Visit Profile
+                    </button>
+                    <button @click="openMessageForm(senior)" 
+                            class="dropdown-item">
+                      <i class="fas fa-paper-plane me-2"></i>Send Message
+                    </button>
+                  </div>
                 </div>
               </div>
-              
-              <!-- Activities List -->
+
+              <!-- Alerts List -->
               <div class="card-body p-0">
-                <div class="list-group list-group-flush">
-                  <div v-for="activity in group.activities" 
-                       :key="activity.id"
-                       class="list-group-item">
-                    <div class="d-flex align-items-start gap-3">
-                      <div class="activity-icon">
-                        <i :class="[getActivityIcon(activity.type), getActivityIconColor(activity.type)]"></i>
+                <div v-for="alert in senior.alerts" :key="alert.id" 
+                     class="border-bottom p-3">
+                  <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="flex-grow-1">
+                      <div class="d-flex align-items-center mb-2">
+                        <i :class="[getPriorityIcon(alert.priority), getPriorityClass(alert.priority), 'me-2']"></i>
+                        <span class="badge" 
+                              :class="'bg-' + (alert.priority === 'High' ? 'danger' : alert.priority === 'Medium' ? 'warning' : 'info')">
+                          {{ alert.priority || 'Medium' }}
+                        </span>
                       </div>
-                      <div class="flex-grow-1">
-                        <div class="d-flex justify-content-between align-items-start">
-                          <h6 class="mb-1">{{ activity.title }}</h6>
-                          <small class="text-danger" v-if="activity.missed_count > 0">
-                            <i class="fas fa-exclamation-circle me-1"></i>
-                            Missed {{ activity.missed_count }} times
-                          </small>
-                        </div>
-                        <p class="mb-2 text-muted">
-                          <small>
-                            <i class="far fa-clock me-1"></i>
-                            {{ formatDateTime(activity.scheduled_time) }}
-                          </small>
-                        </p>
-                        <p class="mb-2 text-muted" v-if="activity.description">
-                          {{ activity.description }}
-                        </p>
-                        <div class="mb-2" v-if="activity.is_event || activity.is_appointment">
-                          <span class="badge"
-                                :class="activity.is_event ? 'bg-info' : 'bg-primary'">
-                            {{ activity.is_event ? 'Event' : 'Appointment' }}
-                          </span>
-                        </div>
-                        <div class="d-flex gap-2">
-                          <button class="btn btn-sm btn-outline-primary" @click="openMessageForm(activity)">
-                            <i class="fas fa-comment me-1"></i> Send Message
-                          </button>
-                          <button class="btn btn-sm btn-outline-secondary" @click="ignoreActivity(activity)">
-                            <i class="fas fa-times me-1"></i> Ignore
-                          </button>
-                        </div>
-                      </div>
+                      <p class="mb-1 text-dark">{{ alert.content }}</p>
+                      <small class="text-muted">
+                        <i class="fas fa-clock me-1"></i>
+                        {{ formatTimestamp(alert.timestamp) }}
+                      </small>
                     </div>
                   </div>
+                  
+                  <!-- Alert Actions -->
+                  <div class="d-flex gap-2 mt-3">
+                    <button @click="openMessageForm(senior)" 
+                            class="btn btn-sm btn-primary flex-grow-1">
+                      <i class="fas fa-paper-plane me-1"></i> Send Message
+                    </button>
+                    <button @click="ignoreAlert(alert.id, senior.id)" 
+                            class="btn btn-sm btn-outline-danger">
+                      <i class="fas fa-times me-1"></i> Ignore
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Senior Card Footer -->
+              <div class="card-footer bg-light text-center">
+                <div class="btn-group w-100" role="group">
+                  <button @click="visitSeniorProfile(senior.id)" 
+                          class="btn btn-outline-primary">
+                    <i class="fas fa-user-circle me-1"></i> Visit Profile
+                  </button>
+                  <button @click="openMessageForm(senior)" 
+                          class="btn btn-outline-success">
+                    <i class="fas fa-paper-plane me-1"></i> Send Message
+                  </button>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Message Form Modal -->
-        <div class="modal fade" id="messageModal" tabindex="-1" role="dialog" aria-labelledby="messageModalLabel" aria-hidden="true">
-          <div class="modal-dialog" role="document">
-            <div class="modal-content shadow">
-              <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title" id="messageModalLabel">
-                  <i class="fa fa-paper-plane me-2"></i> Send Message to {{ currentActivity?.senior_name || 'Senior' }}
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-dismiss="modal" aria-label="Close">
-                </button>
-              </div>
-              <div class="modal-body">
-                <form @submit.prevent="sendMessage" class="needs-validation" novalidate>
-                  <div class="row">
-                    <div class="col-md-6 mb-3">
-                      <label class="form-label">Message Type</label>
-                      <select v-model="messageForm.type" class="form-select" required>
-                        <option value="medication">Medication Reminder</option>
-                        <option value="reminder">General Reminder</option>
-                        <option value="appointment">Appointment</option>
-                        <option value="general">General Message</option>
-                      </select>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                      <label class="form-label">Priority</label>
-                      <select v-model="messageForm.priority" class="form-select" required>
-                        <option value="low">Low Priority</option>
-                        <option value="medium">Medium Priority</option>
-                        <option value="high">High Priority</option>
-                      </select>
-                    </div>
+        <!-- Refresh Button -->
+        <div class="text-center mt-4" v-if="!loading && Object.keys(seniors).length > 0">
+          <button @click="loadMissedAlerts" class="btn btn-outline-primary">
+            <i class="fas fa-sync-alt me-1"></i> Refresh Alerts
+          </button>
+        </div>
+      </div>
+
+      <!-- Message Form Modal -->
+      <div v-if="showMessageForm" class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg">
+          <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+              <h5 class="modal-title">
+                <i class="fas fa-paper-plane me-2"></i>
+                Send Message to {{ currentSenior?.name || 'Senior' }}
+              </h5>
+              <button @click="closeMessageForm" class="btn-close btn-close-white"></button>
+            </div>
+            <div class="modal-body">
+              <form @submit.prevent="sendMessage">
+                <div class="row">
+                  <div class="col-md-6 mb-3">
+                    <label class="form-label">Message Type</label>
+                    <select v-model="messageForm.type" class="form-select">
+                      <option value="medication">Medication Reminder</option>
+                      <option value="reminder">General Reminder</option>
+                      <option value="appointment">Appointment</option>
+                      <option value="general">General Message</option>
+                    </select>
                   </div>
-                  <div class="mb-3">
-                    <label class="form-label">Subject</label>
-                    <input type="text" v-model="messageForm.subject" 
-                           class="form-control" 
-                           placeholder="Enter message subject..."
-                           required>
-                    <div class="invalid-feedback">
-                      Please provide a subject.
-                    </div>
+                  <div class="col-md-6 mb-3">
+                    <label class="form-label">
+                      Priority 
+                      <span v-if="messageForm.priority === 'High'" class="badge bg-danger ms-2">
+                        <i class="fas fa-exclamation-triangle"></i> Alarm Mode
+                      </span>
+                    </label>
+                    <select v-model="messageForm.priority" class="form-select">
+                      <option value="Low">Low</option>
+                      <option value="Medium">Medium</option>
+                      <option value="High">High (Triggers Alarm Sound)</option>
+                    </select>
+                    <small v-if="messageForm.priority === 'High'" class="text-muted">
+                      <i class="fas fa-info-circle"></i> High priority messages will trigger alarm notifications on the senior's device
+                    </small>
                   </div>
-                  <div class="mb-3">
-                    <label class="form-label">Message</label>
-                    <textarea v-model="messageForm.message" 
-                              class="form-control" 
-                              rows="5" 
-                              placeholder="Type your message here..."
-                              required></textarea>
-                    <div class="invalid-feedback">
-                      Please provide a message.
-                    </div>
-                  </div>
-                </form>
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">
-                  <i class="fa fa-times me-2"></i> Cancel
-                </button>
-                <button type="button" class="btn btn-success" @click="sendMessage" :disabled="sending">
-                  <i class="fa fa-paper-plane me-2"></i>
-                  <span v-if="!sending">Send Message</span>
-                  <span v-else>
-                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-                    Sending...
-                  </span>
-                </button>
-              </div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Subject *</label>
+                  <input type="text" 
+                         v-model="messageForm.subject" 
+                         class="form-control" 
+                         placeholder="Enter message subject..."
+                         required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Message *</label>
+                  <textarea v-model="messageForm.message" 
+                            class="form-control" 
+                            rows="5" 
+                            placeholder="Type your message here..."
+                            required></textarea>
+                </div>
+              </form>
+            </div>
+            <div class="modal-footer">
+              <button @click="closeMessageForm" class="btn btn-secondary">
+                <i class="fas fa-times me-1"></i> Cancel
+              </button>
+              <button @click="sendMessage" class="btn btn-success">
+                <i class="fas fa-paper-plane me-1"></i> Send Message
+              </button>
             </div>
           </div>
         </div>
-
       </div>
     </div>
   `
-});
-  data() {
-    return {
-      missedActivities: [],
-      loading: true,
-      error: null,
-      groupedActivities: {},
-      lastUpdated: null,
-      refreshInterval: null,
-      messageForm: {
-        type: 'general',
-        priority: 'medium',
-        subject: '',
-        message: '',
-        receiverId: null
-      },
-      sending: false,
-      messageModal: null,
-      currentActivity: null
-    };
-  },
-
-  created() {
-    this.fetchMissedActivities();
-    // Refresh data every minute
-    this.refreshInterval = setInterval(this.fetchMissedActivities, 60000);
-  },
-
-  beforeDestroy() {
-    // Clean up the interval when component is destroyed
-    if (this.refreshInterval) {
-      clearInterval(this.refreshInterval);
-    }
-  },
-
-  methods: {
-    async fetchMissedActivities() {
-      try {
-        console.log('Fetching missed activities...'); // Debug log
-        this.error = null; // Clear any previous errors
-        const token = sessionStorage.getItem('token');
-        
-        if (!token) {
-          this.error = 'Not logged in. Please log in again.';
-          this.loading = false;
-          return;
-        }
-
-        const response = await fetch('/api/v1/alerts/caregiver/missed', {
-          headers: {
-            'Authorization': 'Bearer ' + token
-          }
-        });
-
-        let data;
-        const contentType = response.headers.get('content-type');
-        if (contentType && contentType.includes('application/json')) {
-          data = await response.json();
-        } else {
-          const text = await response.text();
-          console.error('Unexpected response type:', contentType);
-          console.error('Response text:', text);
-          throw new Error('Unexpected response type from server');
-        }
-
-        if (!response.ok) {
-          console.error('Server error response:', data);
-          
-          if (data.error) {
-            this.error = data.error;
-            if (data.details) console.error('Error details:', data.details);
-            if (data.trace) console.error('Stack trace:', data.trace);
-          } else {
-            this.error = 'Failed to fetch missed activities';
-          }
-          
-          this.loading = false;
-          return;
-        }
-        // Store the activities and update last updated time
-        this.missedActivities = Array.isArray(data) ? data : [];
-        this.lastUpdated = new Date();
-        
-        // Group activities by senior
-        this.groupActivitiesBySenior();
-        this.loading = false;
-      } catch (err) {
-        this.error = 'Error: ' + (err.message || 'Failed to fetch missed activities');
-        this.loading = false;
-        console.error('Error fetching missed activities:', err);
-        if (err.stack) console.error(err.stack);
-      }
-    },
-
-    groupActivitiesBySenior() {
-      this.groupedActivities = this.missedActivities.reduce((groups, activity) => {
-        if (!activity.senior_id || !activity.senior_name) {
-          console.warn('Invalid activity data:', activity);
-          return groups;
-        }
-        
-        if (!groups[activity.senior_id]) {
-          groups[activity.senior_id] = {
-            seniorName: activity.senior_name,
-            activities: []
-          };
-        }
-        
-        // Sort activities by scheduled time
-        groups[activity.senior_id].activities.push(activity);
-        groups[activity.senior_id].activities.sort((a, b) => 
-          new Date(a.scheduled_time) - new Date(b.scheduled_time)
-        );
-        
-        return groups;
-      }, {});
-    },
-
-    formatDateTime(dateTimeStr) {
-      return new Date(dateTimeStr).toLocaleString();
-    },
-
-    getActivityIcon(type) {
-      switch(type.toLowerCase()) {
-        case 'medication':
-          return 'fas fa-pills';
-        case 'appointment':
-          return 'fas fa-calendar-check';
-        case 'reminder':
-          return 'fas fa-bell';
-        default:
-          return 'fas fa-exclamation-circle';
-      }
-    },
-
-    getActivityIconColor(type) {
-      switch(type.toLowerCase()) {
-        case 'medication':
-          return 'text-danger';
-        case 'appointment':
-          return 'text-primary';
-        case 'reminder':
-          return 'text-warning';
-        default:
-          return 'text-secondary';
-      }
-    },
-
-    openMessageForm(activity) {
-      this.currentActivity = activity;
-      this.messageForm = {
-        type: activity.type.toLowerCase(),
-        priority: 'medium',
-        subject: `Re: Missed ${activity.title}`,
-        message: `Regarding the missed ${activity.type.toLowerCase()}: ${activity.title}`,
-        receiverId: activity.senior_id
-      };
-      if (!this.messageModal) {
-        this.messageModal = new bootstrap.Modal(document.getElementById('messageModal'));
-      }
-      this.messageModal.show();
-    },
-
-    async sendMessage() {
-      // Form validation
-      const form = document.querySelector('.needs-validation');
-      form.classList.add('was-validated');
-      
-      if (!this.messageForm.subject || !this.messageForm.message) {
-        return;
-      }
-
-      this.sending = true;
-      try {
-        // Prepare message data with formatting based on type and priority
-        const priorityIcons = {
-          low: '📝',
-          medium: '⚠️',
-          high: '🚨'
-        };
-
-        const typePrefix = {
-          medication: '💊',
-          appointment: '📅',
-          reminder: '⏰',
-          general: '📢'
-        };
-
-        const messageData = {
-          senior_id: this.messageForm.receiverId,
-          title: this.messageForm.subject,
-          content: `${typePrefix[this.messageForm.type]} ${this.messageForm.message}`,
-          priority: this.messageForm.priority,
-          message_type: 'alert', // Mark as alert to show in senior's alerts page
-          metadata: {
-            activity_type: this.messageForm.type,
-            activity_id: this.currentActivity?.id,
-            original_scheduled_time: this.currentActivity?.scheduled_time
-          }
-        };
-
-        const response = await fetch('/api/v1/message-alerts/send-reminder-message', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
-          },
-          body: JSON.stringify(messageData)
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || 'Failed to send message');
-        }
-
-        // Add the priority icon to success message
-        const icon = priorityIcons[this.messageForm.priority];
-        this.messageModal.hide();
-        
-        // Show toast notification
-        const toast = new bootstrap.Toast(document.createElement('div'));
-        toast._element.innerHTML = `
-          <div class="toast-container position-fixed top-0 end-0 p-3">
-            <div class="toast show" role="alert">
-              <div class="toast-header bg-success text-white">
-                <i class="fas fa-check-circle me-2"></i>
-                <strong class="me-auto">Success</strong>
-                <button type="button" class="btn-close btn-close-white" data-dismiss="toast"></button>
-              </div>
-              <div class="toast-body">
-                ${icon} Message sent successfully to ${this.currentActivity?.senior_name}
-              </div>
-            </div>
-          </div>
-        `;
-        document.body.appendChild(toast._element);
-        setTimeout(() => toast._element.remove(), 3000);
-
-        // Clear form
-        this.messageForm = {
-          type: 'general',
-          priority: 'medium',
-          subject: '',
-          message: '',
-          receiverId: null
-        };
-        form.classList.remove('was-validated');
-        
-      } catch (error) {
-        console.error('Error sending message:', error);
-        // Show error toast
-        const toast = new bootstrap.Toast(document.createElement('div'));
-        toast._element.innerHTML = `
-          <div class="toast-container position-fixed top-0 end-0 p-3">
-            <div class="toast show" role="alert">
-              <div class="toast-header bg-danger text-white">
-                <i class="fas fa-exclamation-circle me-2"></i>
-                <strong class="me-auto">Error</strong>
-                <button type="button" class="btn-close btn-close-white" data-dismiss="toast"></button>
-              </div>
-              <div class="toast-body">
-                ❌ ${error.message}
-              </div>
-            </div>
-          </div>
-        `;
-        document.body.appendChild(toast._element);
-        setTimeout(() => toast._element.remove(), 5000);
-      } finally {
-        this.sending = false;
-      }
-    },
-
-    async ignoreActivity(activity) {
-      if (!confirm('Are you sure you want to ignore this missed activity for today?')) {
-        return;
-      }
-
-      try {
-        const response = await fetch(`/api/v1/message-alerts/ignore-activity/${activity.id}`, {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
-          }
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to ignore activity');
-        }
-
-        // Remove the activity from the list
-        this.missedActivities = this.missedActivities.filter(a => a.id !== activity.id);
-        this.groupActivitiesBySenior();
-        
-      } catch (error) {
-        console.error('Error ignoring activity:', error);
-        alert('Failed to ignore activity: ' + error.message);
-      }
-    }
-  },
-
-  template: `
-    <div class="container mt-4">
-      <h2 class="mb-4">
-        <i class="fas fa-exclamation-triangle text-warning me-2"></i>
-        Missed Activities Alerts
-      </h2>
-
-      <div v-if="loading" class="text-center my-5">
-        <div class="spinner-border text-primary" role="status">
-          <span class="visually-hidden">Loading...</span>
-        </div>
-      </div>
-
-      <div v-else-if="error" class="alert alert-danger" role="alert">
-        {{ error }}
-      </div>
-
-      <div v-else-if="Object.keys(groupedActivities).length === 0" 
-           class="alert alert-info" role="alert">
-        No missed activities to display.
-      </div>
-
-      <div v-else>
-        <div class="d-flex justify-content-between align-items-center mb-4">
-          <h4 class="mb-0">Missed Activities</h4>
-          <div>
-            <small class="text-muted" v-if="lastUpdated">
-              Last updated: {{ formatDateTime(lastUpdated) }}
-            </small>
-            <button class="btn btn-sm btn-outline-primary ms-2" @click="fetchMissedActivities">
-              <i class="fas fa-sync-alt"></i> Refresh
-            </button>
-          </div>
-        </div>
-
-        <div class="row">
-          <div v-for="(group, seniorId) in groupedActivities" 
-               :key="seniorId"
-               class="col-12 col-md-6 col-lg-4 mb-4">
-            <div class="card shadow-sm">
-              <div class="card-header bg-warning text-dark">
-                <div class="d-flex justify-content-between align-items-center">
-                  <h5 class="mb-0">
-                    <i class="fas fa-user me-2"></i>
-                    {{ group.seniorName }}
-                  </h5>
-                  <small class="badge bg-danger">
-                    {{ group.activities.length }} missed
-                  </small>
-                </div>
-              </div>
-              <div class="card-body">
-                <div class="list-group list-group-flush">
-                  <div v-for="activity in group.activities" 
-                       :key="activity.id"
-                       class="list-group-item">
-                    <div class="d-flex align-items-center">
-                      <i :class="getActivityIcon(activity.type)" class="me-3"></i>
-                      <div class="flex-grow-1">
-                        <div class="d-flex justify-content-between align-items-top">
-                          <h6 class="mb-1">{{ activity.title }}</h6>
-                          <small class="text-danger" v-if="activity.missed_count > 0">
-                            Missed {{ activity.missed_count }} times
-                          </small>
-                        </div>
-                        <small class="text-muted d-block">
-                          <i class="fas fa-clock me-1"></i>
-                          {{ formatDateTime(activity.scheduled_time) }}
-                        </small>
-                        <p class="mb-0 text-muted" v-if="activity.description">
-                          {{ activity.description }}
-                        </p>
-                        <div class="mt-2" v-if="activity.is_event || activity.is_appointment">
-                          <span class="badge"
-                                :class="activity.is_event ? 'bg-info' : 'bg-primary'">
-                            {{ activity.is_event ? 'Event' : 'Appointment' }}
-                          </span>
-                        </div>
-                        <div class="mt-3 d-flex gap-2">
-                          <button class="btn btn-sm btn-outline-primary" @click="openMessageForm(activity)">
-                            <i class="fas fa-comment me-1"></i> Send Message
-                          </button>
-                          <button class="btn btn-sm btn-outline-secondary" @click="ignoreActivity(activity)">
-                            <i class="fas fa-times me-1"></i> Ignore
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Message Form Modal -->
-        <div class="modal fade" id="messageModal" tabindex="-1" role="dialog" aria-labelledby="messageModalLabel" aria-hidden="true">
-          <div class="modal-dialog" role="document">
-            <div class="modal-content">
-              <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title" id="messageModalLabel">
-                  <i class="fa fa-paper-plane mr-2"></i> Send Message to Senior
-                </h5>
-                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
-                  <span aria-hidden="true">&times;</span>
-                </button>
-              </div>
-              <div class="modal-body">
-                <form @submit.prevent="sendMessage">
-                  <div class="row">
-                    <div class="col-md-6 mb-3">
-                      <label class="form-label">Message Type</label>
-                      <select v-model="messageForm.type" class="form-select">
-                        <option value="medication">Medication Reminder</option>
-                        <option value="reminder">General Reminder</option>
-                        <option value="appointment">Appointment</option>
-                        <option value="general">General Message</option>
-                      </select>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                      <label class="form-label">Priority</label>
-                      <select v-model="messageForm.priority" class="form-select">
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="mb-3">
-                    <label class="form-label">Subject</label>
-                    <input type="text" v-model="messageForm.subject" 
-                           class="form-control" 
-                           placeholder="Enter message subject..."
-                           required>
-                  </div>
-                  <div class="mb-3">
-                    <label class="form-label">Message</label>
-                    <textarea v-model="messageForm.message" 
-                              class="form-control" 
-                              rows="5" 
-                              placeholder="Type your message here..."
-                              required></textarea>
-                  </div>
-                </form>
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">
-                  <i class="fa fa-times mr-2"></i> Cancel
-                </button>
-                <button type="button" class="btn btn-success" @click="sendMessage" :disabled="sending">
-                  <i class="fa fa-paper-plane mr-2"></i>
-                  <span v-if="sending" class="spinner-border spinner-border-sm mr-1" role="status"></span>
-                  Send Message
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  `,
-
-  created() {
-    this.fetchMissedActivities();
-    // Refresh data every minute
-    this.refreshInterval = setInterval(this.fetchMissedActivities, 60000);
-  },
-
-  beforeDestroy() {
-    // Clean up the interval when component is destroyed
-    if (this.refreshInterval) {
-      clearInterval(this.refreshInterval);
-    }
-  },
-
-  methods: {
-    formatDateTime(date) {
-      return new Date(date).toLocaleString();
-    },
-
-    async fetchMissedActivities() {
-      try {
-        this.error = null;
-        const token = sessionStorage.getItem('token');
-        
-        if (!token) {
-          this.error = 'Not logged in. Please log in again.';
-          this.loading = false;
-          return;
-        }
-
-        const response = await fetch('/api/v1/alerts/caregiver/missed', {
-          headers: {
-            'Authorization': 'Bearer ' + token
-          }
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch missed activities');
-        }
-
-        const data = await response.json();
-        this.missedActivities = data.alerts || [];
-        this.lastUpdated = new Date();
-        this.groupActivitiesBySenior();
-        
-      } catch (error) {
-        console.error('Error fetching missed activities:', error);
-        this.error = error.message;
-      } finally {
-        this.loading = false;
-      }
-    },
-
-    groupActivitiesBySenior() {
-      this.groupedActivities = this.missedActivities.reduce((groups, activity) => {
-        if (!activity.senior_id || !activity.senior_name) {
-          console.warn('Invalid activity data:', activity);
-          return groups;
-        }
-        
-        if (!groups[activity.senior_id]) {
-          groups[activity.senior_id] = {
-            seniorName: activity.senior_name,
-            activities: []
-          };
-        }
-        
-        groups[activity.senior_id].activities.push(activity);
-        groups[activity.senior_id].activities.sort((a, b) => 
-          new Date(a.scheduled_time) - new Date(b.scheduled_time)
-        );
-        
-        return groups;
-      }, {});
-    },
-
-    getActivityIcon(type) {
-      switch(type.toLowerCase()) {
-        case 'medication':
-          return 'fas fa-pills';
-        case 'appointment':
-          return 'fas fa-calendar-check';
-        case 'reminder':
-          return 'fas fa-bell';
-        default:
-          return 'fas fa-exclamation-circle';
-      }
-    },
-
-    getActivityIconColor(type) {
-      switch(type.toLowerCase()) {
-        case 'medication':
-          return 'text-danger';
-        case 'appointment':
-          return 'text-primary';
-        case 'reminder':
-          return 'text-warning';
-        default:
-          return 'text-secondary';
-      }
-    },
-
-    openMessageForm(activity) {
-      this.currentActivity = activity;
-      this.messageForm = {
-        type: activity.type.toLowerCase(),
-        priority: 'medium',
-        subject: `Re: Missed ${activity.title}`,
-        message: `Regarding the missed ${activity.type.toLowerCase()}: ${activity.title}`,
-        receiverId: activity.senior_id
-      };
-      if (!this.messageModal) {
-        this.messageModal = new bootstrap.Modal(document.getElementById('messageModal'));
-      }
-      this.messageModal.show();
-    },
-
-    async sendMessage() {
-      // Form validation
-      const form = document.querySelector('.needs-validation');
-      form.classList.add('was-validated');
-      
-      if (!this.messageForm.subject || !this.messageForm.message) {
-        return;
-      }
-
-      this.sending = true;
-      try {
-        // Prepare message data with formatting based on type and priority
-        const priorityIcons = {
-          low: '📝',
-          medium: '⚠️',
-          high: '🚨'
-        };
-
-        const typePrefix = {
-          medication: '💊',
-          appointment: '📅',
-          reminder: '⏰',
-          general: '📢'
-        };
-
-        const messageData = {
-          senior_id: this.messageForm.receiverId,
-          title: this.messageForm.subject,
-          content: `${typePrefix[this.messageForm.type]} ${this.messageForm.message}`,
-          priority: this.messageForm.priority,
-          message_type: 'alert',
-          metadata: {
-            activity_type: this.messageForm.type,
-            activity_id: this.currentActivity?.id,
-            original_scheduled_time: this.currentActivity?.scheduled_time
-          }
-        };
-
-        const response = await fetch('/api/v1/message-alerts/send-reminder-message', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
-          },
-          body: JSON.stringify(messageData)
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || 'Failed to send message');
-        }
-
-        // Add the priority icon to success message
-        const icon = priorityIcons[this.messageForm.priority];
-        this.messageModal.hide();
-        
-        // Show toast notification
-        const toast = new bootstrap.Toast(document.createElement('div'));
-        toast._element.innerHTML = `
-          <div class="toast-container position-fixed top-0 end-0 p-3">
-            <div class="toast show" role="alert">
-              <div class="toast-header bg-success text-white">
-                <i class="fas fa-check-circle me-2"></i>
-                <strong class="me-auto">Success</strong>
-                <button type="button" class="btn-close btn-close-white" data-dismiss="toast"></button>
-              </div>
-              <div class="toast-body">
-                ${icon} Message sent successfully to ${this.currentActivity?.senior_name}
-              </div>
-            </div>
-          </div>
-        `;
-        document.body.appendChild(toast._element);
-        setTimeout(() => toast._element.remove(), 3000);
-
-        // Clear form
-        this.messageForm = {
-          type: 'general',
-          priority: 'medium',
-          subject: '',
-          message: '',
-          receiverId: null
-        };
-        form.classList.remove('was-validated');
-        
-      } catch (error) {
-        console.error('Error sending message:', error);
-        // Show error toast
-        const toast = new bootstrap.Toast(document.createElement('div'));
-        toast._element.innerHTML = `
-          <div class="toast-container position-fixed top-0 end-0 p-3">
-            <div class="toast show" role="alert">
-              <div class="toast-header bg-danger text-white">
-                <i class="fas fa-exclamation-circle me-2"></i>
-                <strong class="me-auto">Error</strong>
-                <button type="button" class="btn-close btn-close-white" data-dismiss="toast"></button>
-              </div>
-              <div class="toast-body">
-                ❌ ${error.message}
-              </div>
-            </div>
-          </div>
-        `;
-        document.body.appendChild(toast._element);
-        setTimeout(() => toast._element.remove(), 5000);
-      } finally {
-        this.sending = false;
-      }
-    },
-
-    async ignoreActivity(activity) {
-      if (!confirm('Are you sure you want to ignore this missed activity for today?')) {
-        return;
-      }
-
-      try {
-        const response = await fetch(`/api/v1/message-alerts/ignore-activity/${activity.id}`, {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + sessionStorage.getItem('token')
-          }
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to ignore activity');
-        }
-
-        // Remove the activity from the list
-        this.missedActivities = this.missedActivities.filter(a => a.id !== activity.id);
-        this.groupActivitiesBySenior();
-        
-      } catch (error) {
-        console.error('Error ignoring activity:', error);
-        alert('Failed to ignore activity: ' + error.message);
-      }
-    }
-  }
 });

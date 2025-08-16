@@ -116,7 +116,8 @@ class Message(db.Model):
     timestamp = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     is_read = db.Column(db.Boolean, default=False)
     priority=db.Column(db.String(20),default="Low")
-    message_type = db.Column(db.String(20), default='user')  
+    message_type = db.Column(db.String(20), default='user')
+    acknowledged_at = db.Column(db.DateTime, nullable=True)  # For alarm acknowledgment  
 
 class Events(db.Model):
     #Events model. When an event is accepted it can be added to the reminder class
