@@ -1,0 +1,86 @@
+Problem Statement: Design a Digital Solution for Senior Citizens
+App Name: SAATHI
+
+USER IDENTIFICATION
+Primary Users
+● Senior citizens aged 60 and above
+● Includes individuals living independently, in assisted living, or with family
+Secondary Users
+● Personal caregivers
+● Family members
+● Healthcare providers assisting seniors in daily activities
+Tertiary Users
+● Organizations supporting senior well-being (e.g., community centers, volunteers,
+healthcare facilities)
+● Extended Tertiary: Software developers, ISPs, and platform providers hosting the
+solution
+
+USER STORIES
+Senior Citizens (Primary)
+
+1. As a senior citizen,
+I want an emergency assistance button within the app,
+So that I can quickly alert my caregiver or emergency services when needed.
+2. As a senior citizen,
+I want voice command functionality,
+So that I can navigate the app without relying on touch controls.
+3. As a senior citizen,
+I want medication reminders with audible alerts,
+So that I don't miss taking my prescribed medicines on time.
+4. As a senior citizen,
+I want to receive simple daily diet and exercise tips via audio,
+So that I can maintain a healthy lifestyle without confusion.
+5. As a senior citizen,
+I want a user-friendly interface that offers one-click access,
+So that I can manage my daily needs independently.
+6. As a senior citizen,
+I want simplified navigation with clear icons,
+So that I can easily find and use different features of the app.
+7. As a senior citizen,
+I want a tutorial mode that guides me through app features,
+So that I can learn to use the app independently.
+8. As a senior citizen,
+I want to receive gentle reminders for daily activities,
+So that I can maintain my routine without feeling overwhelmed.
+9. As a senior citizen,
+I want to customize the app's appearance (e.g., themes, font sizes),
+So that I can adjust it to my comfort and preferences.
+10. As a senior citizen,
+I want the platform to provide content tailored to my interests,
+So that I can engage with meaningful activities.
+11. As a senior citizen,
+I want easy access to local community resources and events,
+So that I can stay socially connected.
+12. As a senior citizen,
+I want a simple appointment scheduling system,
+So that I can manage my time and attend healthcare or social engagements.
+
+Caregivers (Secondary/Tertiary)
+
+13. As a caregiver,
+I want to receive notifications if the senior misses a scheduled activity,
+So that I can check in and provide assistance promptly.
+14. As a caregiver,
+I want access to the senior's daily activity logs,
+So that I can monitor their well-being and adjust care plans accordingly.
+15. As a caregiver,
+I want to set up and manage the senior's medication schedule within the app,
+So that I can ensure they follow their prescribed regimen.
+16. As a caregiver,
+I want to customize alerts for specific events (e.g., missed meals, inactivity),
+So that I can respond to potential issues in a timely manner.
+
+Family Members (Secondary)
+
+17. As a family member,
+I want to receive updates on the senior's health and activity status,
+So that I can be informed about their well-being.
+18. As a family member,
+I want to send reminders or messages to the senior through the app,
+So that I can communicate important information or greetings.
+19. As a family member,
+I want to schedule regular calls through the app,
+So that I can stay connected with my elderly relatives easily.
+20. As a family member,
+I want to access educational resources on senior care within the app,
+So that I can better support my elderly relative's health and well-being.
