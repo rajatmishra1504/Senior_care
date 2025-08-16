@@ -6,7 +6,7 @@
       showEditProfile: false, // Control modal visibility
       profilePictureFile: null, // For profile picture upload
       profilePicturePreview: null, // For profile picture preview
-
+      emergencyNotification: null,
       seniors: [], // List of seniors assigned to the caregiver
       selectedSenior: null, // Currently selected senior for viewing a senior's profile
 
@@ -370,7 +370,10 @@
         alert("An error occurred while responding to the invitation.");
       }
     },
-
+    joinEmergencyCall() {
+    window.open(this.emergencyNotification.jitsiUrl, "_blank");
+    this.emergencyNotification = null;
+  },
     closeInvitationsModal() {
       this.showInvitationsModal = false;
     },
@@ -424,11 +427,23 @@
     setInterval(() => {
       this.refreshMessageAlerts();
     }, 10000); // 10 seconds = 10000 milliseconds
-
+    if (window.socket) {
+    window.socket.on("emergency_alert", (data) => {
+this.emergencyNotification = {
+    seniorName: data.senior_name,
+    jitsiUrl: data.jitsi_url
+  };
+  });
+  }
   },
   template: `
     <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
       <!-- Welcome Message -->
+      <div v-if="emergencyNotification" class="alert alert-danger">
+  Emergency from {{ emergencyNotification.seniorName }}!
+  <button @click="joinEmergencyCall">Join Emergency Call</button>
+  <button @click="emergencyNotification=null">Dismiss</button>
+</div>
       <div class="container mt-4">
         <div class="bg-light p-4 rounded shadow-sm border" style="min-height: 120px; background: linear-gradient(120deg,rgb(237, 180, 240) 0%,rgb(115, 155, 211) 100%);">
           <div class="d-flex">

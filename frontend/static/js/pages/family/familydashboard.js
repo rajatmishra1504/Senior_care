@@ -6,6 +6,7 @@ Vue.component("family-dashboard", {
       showEditProfile: false, // Control modal visibility
       profilePictureFile: null, // For profile picture upload
       profilePicturePreview: null, // For profile picture preview
+      emergencyNotification: null,
 
       seniors: [], // List of seniors assigned to the family member
       selectedSenior: null, // Currently selected senior for viewing a senior's profile
@@ -189,7 +190,10 @@ Vue.component("family-dashboard", {
         })
         .catch(error => console.error("Error updating profile:", error));
     },
-
+    joinEmergencyCall() {
+    window.open(this.emergencyNotification.jitsiUrl, "_blank");
+    this.emergencyNotification = null;
+  },
     // Handle profile picture file selection
     handleProfilePictureUpload(event) {
       const file = event.target.files[0];
@@ -317,7 +321,10 @@ Vue.component("family-dashboard", {
       this.quickMessageText = "";
       this.showQuickMessage = true;
     },
-
+joinEmergencyCall() {
+    window.open(this.emergencyNotification.jitsiUrl, "_blank");
+    this.emergencyNotification = null;
+  },
     sendQuickMessage() {
       if (!this.quickMessageText.trim()) {
         alert("Please enter a message");
@@ -347,10 +354,23 @@ Vue.component("family-dashboard", {
     this.fetchUserProfile();
     this.fetchConnectedSeniors(); // Fetch seniors connected to the family member
     this.fetchAlertCounts(); // Fetch alert counts
+        if (window.socket) {
+    window.socket.on("emergency_alert", (data) => {
+this.emergencyNotification = {
+    seniorName: data.senior_name,
+    jitsiUrl: data.jitsi_url
+  };
+  });
+  }
   },
   template: `
     <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
       <!-- Welcome Message -->
+      <div v-if="emergencyNotification" class="alert alert-danger">
+  Emergency from {{ emergencyNotification.seniorName }}!
+  <button @click="joinEmergencyCall">Join Emergency Call</button>
+  <button @click="emergencyNotification=null">Dismiss</button>
+</div>
       <div class="container mt-4">
         <div class="bg-light p-4 rounded shadow-sm border" style="min-height: 120px; background: linear-gradient(120deg,rgb(180, 237, 205) 0%,rgb(155, 211, 115) 100%);">
           <div class="d-flex">

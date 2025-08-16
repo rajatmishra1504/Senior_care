@@ -19,6 +19,7 @@ def emergency_call():
     room_name = f"senior-{user_id}-emergency-{timestamp}"
     related_users = senior.related_users
     user_ids = [user.id for user in related_users]
+    print(user_ids)
     for uid in user_ids:
         socketio.emit(
             "emergency_alert",
@@ -38,7 +39,7 @@ def emergency_call():
         timestamp=datetime.now(timezone.utc),
         message_type="system"
     )
-        db.session.add(msg_to_related_users)
+    db.session.add(msg_to_related_users)
     db.session.commit() 
 
 
