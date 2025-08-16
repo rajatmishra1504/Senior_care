@@ -1,6 +1,4 @@
-# --- Imports (move to very top) ---
 from datetime import datetime, timezone, timedelta
-# --- Background thread for real-time missed reminder detection (no Celery needed) ---
 import threading
 import time
 from backend.models import Reminder, User, db
@@ -68,11 +66,8 @@ from datetime import datetime, timezone, timedelta
 from flask import request
 import logging
 
-socketio = SocketIO(cors_allowed_origins="*")
+socketio = SocketIO(cors_allowed_origins="*",logger=True, engineio_logger=True)
 
-# Store user sessions
-
-# --- Add Socket.IO handlers for /alerts namespace ---
 @socketio.on('connect', namespace='/alerts')
 def on_connect_alerts(auth):
     try:
@@ -158,10 +153,8 @@ def on_join_chat(data):
         if not other_user_id:
             return
         
-        # Ensure both IDs are integers for comparison
         other_user_id = int(other_user_id)
         
-        # Create room name (consistent ordering)
         room_name = f"chat_{min(user_id, other_user_id)}_{max(user_id, other_user_id)}"
         join_room(room_name)
         
@@ -184,10 +177,8 @@ def on_leave_chat(data):
         if not other_user_id:
             return
         
-        # Ensure both IDs are integers for comparison
         other_user_id = int(other_user_id)
         
-        # Create room name (consistent ordering)
         room_name = f"chat_{min(user_id, other_user_id)}_{max(user_id, other_user_id)}"
         leave_room(room_name)
         

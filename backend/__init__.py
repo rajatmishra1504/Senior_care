@@ -17,7 +17,7 @@ def create_app():
     )
     app.config.from_object(Config)
     make_celery(app)
-
+    
     db.init_app(app)
     migrate = Migrate(app, db)
     user_datastore = SQLAlchemyUserDatastore(db, User, Role)

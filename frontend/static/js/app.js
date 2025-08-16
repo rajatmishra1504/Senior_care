@@ -1,7 +1,8 @@
 // Vue 2 Initialization (CDN-based)
-
-const socket = io("http://localhost:5000/alerts", {
-  withCredentials: true,
+const token = sessionStorage.getItem("token");
+const socket = io("/alerts", {
+  auth: {token},
+  auth: {token},
   transports: ["websocket"]
 });
 
