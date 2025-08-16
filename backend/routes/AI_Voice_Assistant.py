@@ -64,6 +64,8 @@ def transcribe():
         if transcript.status == "error":
             return jsonify({"transcript error": transcript.error}), 400
         transcript_text = transcript.text
+        if "</think>" in transcript_text:
+            transcript_text = transcript_text.split("</think>")[1]
         chat = VoiceAssistantChat(
             user_id=user_id,
             user_message=transcript_text,
