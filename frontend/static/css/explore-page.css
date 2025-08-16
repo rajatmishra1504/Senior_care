@@ -1,0 +1,237 @@
+/* Enhanced Explore Page Styles */
+
+/* Animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate__animated {
+  animation-duration: 0.8s;
+  animation-fill-mode: both;
+}
+
+.animate__fadeInUp {
+  animation-name: fadeInUp;
+}
+
+.animate__fadeInRight {
+  animation-name: fadeInRight;
+}
+
+.animate__fadeInLeft {
+  animation-name: fadeInLeft;
+}
+
+.animate__fadeInDown {
+  animation-name: fadeInUp;
+  animation-direction: reverse;
+}
+
+/* Hover Effects */
+.hover-card {
+  transition: all 0.3s ease;
+}
+
+.hover-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .display-6 {
+    font-size: 1.8rem !important;
+  }
+  
+  .fs-5 {
+    font-size: 1rem !important;
+  }
+  
+  .p-5 {
+    padding: 2rem !important;
+  }
+}
+
+/* Content Area Styling */
+.content-area {
+  line-height: 1.8;
+}
+
+.content-area h1, .content-area h2, .content-area h3 {
+  color: var(--bs-dark);
+  margin-top: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.content-area p {
+  margin-bottom: 1.2rem;
+}
+
+.content-area ul, .content-area ol {
+  margin-bottom: 1.5rem;
+  padding-left: 2rem;
+}
+
+.content-area li {
+  margin-bottom: 0.5rem;
+}
+
+/* Badge Styling */
+.badge {
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* Button Enhancements */
+.btn {
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  transition: all 0.3s ease;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+}
+
+/* Star Rating */
+.text-warning .fas.fa-star {
+  color: #ffc107 !important;
+}
+
+/* List Group Enhancements */
+.list-group-item {
+  border: none !important;
+  padding: 0.75rem 0;
+  background: transparent !important;
+}
+
+.list-group-numbered > li::marker {
+  font-weight: bold;
+  color: var(--app-primary-color, #a1c4fd);
+}
+
+/* Scrollbar Styling for Content Areas */
+.content-area::-webkit-scrollbar {
+  width: 8px;
+}
+
+.content-area::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+
+.content-area::-webkit-scrollbar-thumb {
+  background: var(--app-primary-color, #a1c4fd);
+  border-radius: 4px;
+}
+
+.content-area::-webkit-scrollbar-thumb:hover {
+  background: var(--app-secondary-color, #c2e9fb);
+}
+
+/* Accessibility Improvements */
+.btn:focus,
+.card:focus {
+  outline: 2px solid var(--app-primary-color, #a1c4fd);
+  outline-offset: 2px;
+}
+
+/* Loading States */
+.loading-spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  border-top-color: #fff;
+  animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Enhanced Typography */
+.fw-bold {
+  font-weight: 700 !important;
+}
+
+.fw-semibold {
+  font-weight: 600 !important;
+}
+
+/* Color Scheme Integration */
+.app-primary-bg {
+  background: var(--app-primary-color, #a1c4fd) !important;
+}
+
+.app-secondary-bg {
+  background: var(--app-secondary-color, #c2e9fb) !important;
+}
+
+.app-primary-text {
+  color: var(--app-primary-color, #a1c4fd) !important;
+}
+
+/* Print Styles */
+@media print {
+  .btn, .badge {
+    display: none !important;
+  }
+  
+  .card {
+    border: 1px solid #ddd !important;
+    break-inside: avoid;
+  }
+  
+  .content-area {
+    font-size: 12pt !important;
+    line-height: 1.5 !important;
+  }
+}
+
+/* Dark Mode Support (for future implementation) */
+@media (prefers-color-scheme: dark) {
+  .card {
+    background: rgba(33, 37, 41, 0.95) !important;
+  }
+  
+  .text-dark {
+    color: #f8f9fa !important;
+  }
+  
+  .text-muted {
+    color: #adb5bd !important;
+  }
+}
