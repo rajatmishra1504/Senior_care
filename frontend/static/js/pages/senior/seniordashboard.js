@@ -634,7 +634,6 @@ Vue.component("senior-dashboard", {
                 <span v-if="loadingStates.voice" class="spinner-border spinner-border-sm d-block mb-2"></span>
                 <i v-else class="fa fa-microphone d-block mb-2" style="font-size: 1.5em;"></i>
                 AI Assistant
-                <small v-if="!loadingStates.voice" class="d-block mt-1" style="font-size: 0.7em; opacity: 0.9;">Chat & Voice</small>
               </button>
             </div>
             

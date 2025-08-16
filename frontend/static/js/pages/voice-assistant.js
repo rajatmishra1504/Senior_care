@@ -49,7 +49,11 @@ const VoiceAssistantPage = {
       voiceResponseOptions: [
         { value: true, label: 'Text + Voice Response', icon: 'fas fa-volume-up' },
         { value: false, label: 'Text Only Response', icon: 'fas fa-comment' }
-      ]
+      ],
+      
+      // Speech synthesis initialization
+      speechInitialized: false,
+      isSpeaking: false
     };
   },
   
@@ -58,6 +62,7 @@ const VoiceAssistantPage = {
     this.setupAutoScroll();
     this.checkMicrophonePermission();
     this.loadUserPreferences();
+    this.setupVisibilityHandler();
     
     // Initialize TokenManager if not already available
     if (!window.TokenManager) {
@@ -159,6 +164,9 @@ const VoiceAssistantPage = {
     async sendTextMessage() {
       if (!this.currentMessage.trim() || this.sendingMessage) return;
       
+      // Initialize speech synthesis on first user interaction
+      this.initializeSpeechSynthesis();
+      
       const userMessage = this.currentMessage.trim();
       this.currentMessage = '';
       
@@ -221,6 +229,9 @@ const VoiceAssistantPage = {
         this.stopVoiceRecording();
         return;
       }
+      
+      // Initialize speech synthesis on first user interaction
+      this.initializeSpeechSynthesis();
       
       try {
         // Enhanced audio constraints for better recording quality
@@ -402,7 +413,10 @@ const VoiceAssistantPage = {
             
             // Speak the response only if voice response is enabled
             if (this.enableVoiceResponse) {
-              this.speakResponse(data.ai_response);
+              // Use $nextTick to ensure DOM is updated before speaking
+              this.$nextTick(() => {
+                this.speakResponse(data.ai_response);
+              });
             }
             
             // Refresh conversations list
@@ -431,13 +445,83 @@ const VoiceAssistantPage = {
     },
     
     speakResponse(text) {
-      if ('speechSynthesis' in window) {
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = this.selectedLanguage === 'en' ? 'en-US' : this.selectedLanguage;
-        utterance.rate = 0.9;
-        utterance.pitch = 1;
-        window.speechSynthesis.speak(utterance);
+      if ('speechSynthesis' in window && text && text.trim()) {
+        // Cancel any ongoing speech to ensure immediate response
+        window.speechSynthesis.cancel();
+        
+        // Ensure voices are loaded
+        const ensureVoicesLoaded = () => {
+          const voices = window.speechSynthesis.getVoices();
+          if (voices.length === 0) {
+            // Voices not loaded yet, wait for them
+            window.speechSynthesis.addEventListener('voiceschanged', () => {
+              this.performSpeech(text);
+            }, { once: true });
+          } else {
+            this.performSpeech(text);
+          }
+        };
+        
+        // Short delay to ensure cancellation is processed
+        setTimeout(ensureVoicesLoaded, 50);
       }
+    },
+    
+    performSpeech(text) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = this.selectedLanguage === 'en' ? 'en-US' : this.selectedLanguage;
+      utterance.rate = 0.9;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+      
+      // Try to select the best voice for the language
+      const voices = window.speechSynthesis.getVoices();
+      const preferredVoice = voices.find(voice => 
+        voice.lang.startsWith(this.selectedLanguage) && voice.localService
+      ) || voices.find(voice => voice.lang.startsWith(this.selectedLanguage));
+      
+      if (preferredVoice) {
+        utterance.voice = preferredVoice;
+      }
+      
+      // Handle speech events for better debugging
+      utterance.onstart = () => {
+        console.log('Speech started');
+        this.isSpeaking = true;
+      };
+      
+      utterance.onend = () => {
+        console.log('Speech ended');
+        this.isSpeaking = false;
+      };
+      
+      utterance.onerror = (event) => {
+        console.error('Speech error:', event.error);
+        this.isSpeaking = false;
+        // If speech fails, try again after a short delay
+        if (event.error === 'not-allowed' || event.error === 'interrupted') {
+          setTimeout(() => {
+            console.log('Retrying speech synthesis...');
+            window.speechSynthesis.speak(utterance);
+          }, 100);
+        }
+      };
+      
+      // Ensure the speech synthesis is ready
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+      }
+      
+      // Start speaking immediately
+      window.speechSynthesis.speak(utterance);
+      
+      // Fallback: If speech doesn't start within 300ms, try to resume
+      setTimeout(() => {
+        if (window.speechSynthesis.paused) {
+          console.log('Speech was paused, resuming...');
+          window.speechSynthesis.resume();
+        }
+      }, 300);
     },
     
     startNewConversation() {
@@ -496,6 +580,43 @@ const VoiceAssistantPage = {
     saveUserPreferences() {
       // Save voice response preference to localStorage
       localStorage.setItem('voice_assistant_enable_voice_response', JSON.stringify(this.enableVoiceResponse));
+    },
+    
+    initializeSpeechSynthesis() {
+      if ('speechSynthesis' in window && !this.speechInitialized) {
+        // Create a silent utterance to initialize speech synthesis
+        const utterance = new SpeechSynthesisUtterance('');
+        utterance.volume = 0;
+        window.speechSynthesis.speak(utterance);
+        this.speechInitialized = true;
+        console.log('Speech synthesis initialized');
+      }
+    },
+    
+    setupVisibilityHandler() {
+      // Handle page visibility changes to resume speech if needed
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && window.speechSynthesis.paused) {
+          console.log('Page became visible, resuming speech');
+          window.speechSynthesis.resume();
+        }
+      });
+      
+      // Handle window focus to resume speech
+      window.addEventListener('focus', () => {
+        if (window.speechSynthesis.paused) {
+          console.log('Window focused, resuming speech');
+          window.speechSynthesis.resume();
+        }
+      });
+    },
+    
+    stopSpeech() {
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        this.isSpeaking = false;
+        console.log('Speech stopped by user');
+      }
     }
   },
   
@@ -590,6 +711,23 @@ const VoiceAssistantPage = {
               <i :class="enableVoiceResponse ? 'fas fa-volume-up' : 'fas fa-comment'"></i>
               <span class="mode-text">{{ enableVoiceResponse ? 'Voice + Text' : 'Text Only' }}</span>
             </div>
+            
+            <!-- Speech control button -->
+            <button 
+              v-if="enableVoiceResponse && isSpeaking" 
+              class="btn btn-sm btn-outline-danger speech-control-btn"
+              @click="stopSpeech"
+              title="Stop Speech"
+            >
+              <i class="fas fa-stop"></i>
+              <span class="ms-1">Stop Speech</span>
+            </button>
+            
+            <span v-if="isSpeaking && enableVoiceResponse" class="speech-indicator">
+              <i class="fas fa-volume-up fa-pulse"></i>
+              <span>Speaking...</span>
+            </span>
+            
             <span v-if="isTyping" class="typing-indicator">
               <i class="fas fa-circle"></i>
               <i class="fas fa-circle"></i>
