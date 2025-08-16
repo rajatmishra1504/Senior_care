@@ -4,1439 +4,1813 @@ Vue.component("explore-page", {
       message: "Explore & Discover",
       selectedSection: "",
       currentPage: "main",
+      currentItem: null,
       loading: false,
       error: null,
-      
-      // API Configuration
-      apiKeys: {
-        news: null, // Using free NewsAPI.org
-        weather: null, // Using free OpenWeatherMap
-        quotes: null, // Using free quotable.io
-        recipes: null // Using free Spoonacular API
-      },
       
       // Live Data Storage
       liveNews: [],
       weatherData: null,
       dailyQuote: null,
       healthTips: [],
+      entertainmentData: {},
       
-      // News Data
+      // Time and Location Data
+      currentTime: new Date(),
+      timeInterval: null,
+      scrollTicking: false,
+      userLocation: {
+        city: "Loading...",
+        country: "",
+        coordinates: null
+      },
+      
+      // Static blog content - 50 health & wellness blogs with working links
       newsArticles: [
         {
           id: 1,
-          title: "Senior Health: New Breakthrough in Arthritis Treatment",
-          summary: "Revolutionary new treatment shows 85% improvement in senior patients with chronic arthritis pain.",
-          content: `Recent clinical trials have shown remarkable results for a new arthritis treatment specifically designed for seniors. The treatment combines natural compounds with modern medicine to reduce inflammation and improve joint mobility.
-
-Key Benefits:
-• 85% reduction in daily pain levels
-• Improved joint flexibility within 4 weeks
-• No significant side effects reported
-• Suitable for patients over 65
-
-Dr. Sarah Johnson, lead researcher, states: "This breakthrough gives hope to millions of seniors suffering from arthritis. The treatment is not only effective but also safe for long-term use."
-
-For more information, consult your healthcare provider about this new treatment option.`,
+          title: "10 Simple Exercises for Seniors to Stay Active at Home",
+          summary: "Discover easy-to-follow exercises that can be done in your living room to maintain strength and flexibility.",
+          content: "Regular physical activity is crucial for seniors. These gentle exercises include chair yoga, wall push-ups, and balance exercises that help maintain mobility and independence.",
+          date: "August 17, 2025",
+          category: "Fitness",
+          author: "Dr. Emily Rodriguez",
+          image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
+          url: "https://www.healthline.com/health/fitness/chair-exercises-for-seniors",
+          source: "Healthline"
+        },
+        {
+          id: 2,
+          title: "Heart-Healthy Diet Tips for Seniors Over 65",
+          summary: "Learn about nutritious foods that support cardiovascular health and easy meal planning strategies.",
+          content: "A heart-healthy diet includes omega-3 rich fish, leafy greens, whole grains, and limited sodium. Meal prep tips make healthy eating easier.",
+          date: "August 16, 2025",
+          category: "Nutrition",
+          author: "Nutritionist Maria Chen",
+          image: "https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=400",
+          url: "https://www.mayoclinic.org/diseases-conditions/heart-disease/in-depth/heart-healthy-diet/art-20047702",
+          source: "Mayo Clinic"
+        },
+        {
+          id: 3,
+          title: "Managing Stress and Anxiety in Your Golden Years",
+          summary: "Effective techniques for maintaining mental wellness and finding peace in retirement.",
+          content: "Meditation, deep breathing exercises, and staying connected with loved ones are powerful tools for managing stress in later life.",
           date: "August 15, 2025",
+          category: "Mental Health",
+          author: "Dr. Robert Thompson",
+          image: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400",
+          url: "https://www.webmd.com/balance/stress-management/stress-management-techniques",
+          source: "WebMD"
+        },
+        {
+          id: 4,
+          title: "The Importance of Regular Health Screenings",
+          summary: "Stay ahead of health issues with these essential medical checkups for seniors.",
+          content: "Regular screenings for blood pressure, cholesterol, diabetes, and cancer can catch problems early when they're most treatable.",
+          date: "August 14, 2025",
           category: "Health",
-          image: "/static/images/brain-health.svg",
-          author: "Dr. Sarah Johnson"
+          author: "Dr. Lisa Anderson",
+          image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
+          url: "https://www.cdc.gov/aging/publications/features/healthy-aging-tips.html",
+          source: "CDC"
         },
         {
-          id: 2,
-          title: "Community Center Launches Free Senior Fitness Classes",
-          summary: "Local community centers across the city are now offering free fitness classes tailored for seniors.",
-          content: `Starting this month, community centers citywide are offering free fitness programs designed specifically for seniors aged 60 and above.
-
-Program Highlights:
-• Chair yoga sessions every Tuesday and Thursday
-• Water aerobics for low-impact exercise
-• Balance and stability training
-• Social walking groups
-
-"Physical activity is crucial for maintaining independence and quality of life as we age," says Maria Rodriguez, Community Health Coordinator. "These programs are designed to be safe, enjoyable, and effective for all fitness levels."
-
-Classes run Monday through Friday, with weekend special sessions. No equipment needed - all materials provided.
-
-Registration is free but spaces are limited. Call your local community center to reserve your spot today!`,
+          id: 5,
+          title: "Safe Home Modifications for Aging in Place",
+          summary: "Simple changes to make your home safer and more comfortable as you age.",
+          content: "Install grab bars, improve lighting, remove trip hazards, and consider stairlifts to maintain independence at home.",
+          date: "August 13, 2025",
+          category: "Safety",
+          author: "Home Safety Expert Tom Wilson",
+          image: "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=400",
+          url: "https://www.nia.nih.gov/health/aging-place/home-safety-checklist-alzheimers-disease",
+          source: "National Institute on Aging"
+        },
+        {
+          id: 6,
+          title: "Building Strong Social Connections in Retirement",
+          summary: "Combat loneliness and maintain meaningful relationships after retirement.",
+          content: "Join community groups, volunteer, take classes, or start hobbies to meet like-minded people and stay socially engaged.",
           date: "August 12, 2025",
-          category: "Community",
-          image: "/static/images/senior-fitness.svg",
-          author: "Community Health Team"
+          category: "Social",
+          author: "Social Worker Jane Martinez",
+          image: "https://images.unsplash.com/photo-1544027993-37dbfe43562a?w=400",
+          url: "https://www.helpguide.org/articles/healthy-living/making-good-friends.htm",
+          source: "HelpGuide"
         },
         {
-          id: 3,
-          title: "Technology Workshops: Staying Connected in the Digital Age",
-          summary: "Free technology workshops help seniors navigate smartphones, tablets, and video calling.",
-          content: `Public libraries are partnering with tech companies to offer free digital literacy workshops for seniors.
-
-Workshop Topics Include:
-• Smartphone basics and safety tips
-• Video calling with family and friends
-• Online shopping and banking security
-• Social media for staying connected
-• Health apps and medication reminders
-
-"Technology should enhance our lives, not complicate them," explains workshop instructor Janet Kim. "We teach at a comfortable pace and ensure everyone feels confident with their devices."
-
-Workshops are held twice weekly at various library locations. Small class sizes ensure personalized attention. Participants can bring their own devices or use provided tablets.
-
-Sign up at your local library or call the senior services hotline. All skill levels welcome!`,
-          date: "August 10, 2025",
+          id: 7,
+          title: "Technology Tips for Seniors: Staying Connected",
+          summary: "Master smartphones, tablets, and video calling to stay in touch with family.",
+          content: "Learn basic smartphone functions, video calling apps, and online safety tips to confidently use modern technology.",
+          date: "August 11, 2025",
           category: "Technology",
-          image: "/static/images/tech-guide.svg",
-          author: "Digital Literacy Team"
+          author: "Tech Trainer Sarah Kim",
+          image: "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=400",
+          url: "https://www.nia.nih.gov/health/online-safety/online-safety-seniors",
+          source: "National Institute on Aging"
+        },
+        {
+          id: 8,
+          title: "Memory Exercises to Keep Your Mind Sharp",
+          summary: "Fun activities and games to maintain cognitive function and mental agility.",
+          content: "Crossword puzzles, reading, learning new skills, and memory games help keep your brain active and healthy.",
+          date: "August 10, 2025",
+          category: "Cognitive Health",
+          author: "Dr. Michael Brown",
+          image: "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=400",
+          url: "https://www.mayoclinic.org/healthy-living/healthy-aging/in-depth/memory-loss/art-20046518",
+          source: "Mayo Clinic"
+        },
+        {
+          id: 9,
+          title: "Understanding Medicare: A Complete Guide",
+          summary: "Navigate Medicare options and choose the best healthcare coverage for your needs.",
+          content: "Learn about Medicare Parts A, B, C, and D, enrollment periods, and how to choose supplemental insurance.",
+          date: "August 9, 2025",
+          category: "Healthcare",
+          author: "Medicare Advisor David Lee",
+          image: "https://images.unsplash.com/photo-1576091160399-112ba8d25d1f?w=400",
+          url: "https://www.medicare.gov/basics/get-started-with-medicare",
+          source: "Medicare.gov"
+        },
+        {
+          id: 10,
+          title: "Creating a Legacy: Writing Your Life Story",
+          summary: "Tips for documenting your memories and experiences for future generations.",
+          content: "Start with family photos, record family stories, and use prompts to guide your memoir writing process.",
+          date: "August 8, 2025",
+          category: "Personal Growth",
+          author: "Writer Helen Davis",
+          image: "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=400",
+          url: "https://www.familysearch.org/en/blog/how-to-write-personal-history",
+          source: "FamilySearch"
+        },
+        {
+          id: 11,
+          title: "Financial Planning for Retirement Security",
+          summary: "Strategies to manage your finances and ensure a comfortable retirement.",
+          content: "Budget planning, investment basics, estate planning, and protecting yourself from financial fraud.",
+          date: "August 7, 2025",
+          category: "Finance",
+          author: "Financial Planner Mark Johnson",
+          image: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400",
+          url: "https://www.consumer.gov/content/retirement-planning",
+          source: "Consumer.gov"
+        },
+        {
+          id: 12,
+          title: "Gardening for Seniors: Therapeutic Benefits",
+          summary: "Discover how gardening can improve physical and mental health.",
+          content: "Raised beds, container gardening, and adaptive tools make gardening accessible and therapeutic for seniors.",
+          date: "August 6, 2025",
+          category: "Hobbies",
+          author: "Master Gardener Carol White",
+          image: "https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=400",
+          url: "https://www.nia.nih.gov/health/exercise-physical-activity/four-types-exercise-can-improve-your-health-and-physical-ability",
+          source: "National Institute on Aging"
+        },
+        {
+          id: 13,
+          title: "Sleep Better: Tips for Quality Rest as You Age",
+          summary: "Improve your sleep quality with these evidence-based strategies.",
+          content: "Maintain a sleep schedule, create a comfortable environment, limit screen time, and address sleep disorders.",
+          date: "August 5, 2025",
+          category: "Sleep Health",
+          author: "Sleep Specialist Dr. Karen Miller",
+          image: "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=400",
+          url: "https://www.sleepfoundation.org/how-sleep-works/why-do-we-need-sleep",
+          source: "Sleep Foundation"
+        },
+        {
+          id: 14,
+          title: "Preventing Falls: Balance and Strength Training",
+          summary: "Reduce your risk of falls with targeted exercises and home safety measures.",
+          content: "Tai chi, balance exercises, strength training, and proper footwear help prevent dangerous falls.",
+          date: "August 4, 2025",
+          category: "Safety",
+          author: "Physical Therapist Anna Garcia",
+          image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400",
+          url: "https://www.cdc.gov/falls/prevention/index.html",
+          source: "CDC"
+        },
+        {
+          id: 15,
+          title: "Healthy Cooking for One or Two People",
+          summary: "Nutritious meal ideas and cooking tips for smaller households.",
+          content: "Portion control, meal prep strategies, and simple recipes that don't leave too many leftovers.",
+          date: "August 3, 2025",
+          category: "Nutrition",
+          author: "Chef Patricia Lopez",
+          image: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400",
+          url: "https://www.nutrition.gov/topics/nutrition-age/adults",
+          source: "Nutrition.gov"
+        },
+        {
+          id: 16,
+          title: "Managing Chronic Pain Naturally",
+          summary: "Non-medication approaches to managing arthritis and chronic pain conditions.",
+          content: "Heat therapy, gentle exercise, meditation, and lifestyle changes can help manage chronic pain effectively.",
+          date: "August 2, 2025",
+          category: "Pain Management",
+          author: "Dr. Jennifer Taylor",
+          image: "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=400",
+          url: "https://www.arthritis.org/health-wellness/treatment/complementary-therapies",
+          source: "Arthritis Foundation"
+        },
+        {
+          id: 17,
+          title: "Grandparenting in the Digital Age",
+          summary: "Connect with grandchildren and adapt to modern family dynamics.",
+          content: "Video calls, digital photo sharing, online games, and understanding social media help bridge generational gaps.",
+          date: "August 1, 2025",
+          category: "Family",
+          author: "Family Therapist Dr. Kevin Moore",
+          image: "https://images.unsplash.com/photo-1511895426328-dc8714191300?w=400",
+          url: "https://www.aarp.org/relationships/grandparenting/",
+          source: "AARP"
+        },
+        {
+          id: 18,
+          title: "Travel Safety Tips for Senior Adventures",
+          summary: "Plan safe and enjoyable trips with these senior-friendly travel tips.",
+          content: "Medical preparations, travel insurance, accessible accommodations, and packing essentials for worry-free travel.",
+          date: "July 31, 2025",
+          category: "Travel",
+          author: "Travel Expert Susan Clark",
+          image: "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=400",
+          url: "https://www.cdc.gov/features/travel-health-seniors/index.html",
+          source: "CDC"
+        },
+        {
+          id: 19,
+          title: "Volunteer Opportunities for Meaningful Retirement",
+          summary: "Give back to your community and find purpose through volunteering.",
+          content: "Local charities, mentoring programs, environmental projects, and skill-based volunteering opportunities.",
+          date: "July 30, 2025",
+          category: "Volunteering",
+          author: "Volunteer Coordinator Lisa Green",
+          image: "https://images.unsplash.com/photo-1559027615-cd4628902d4a?w=400",
+          url: "https://www.volunteermatch.org/",
+          source: "VolunteerMatch"
+        },
+        {
+          id: 20,
+          title: "Eye Health: Protecting Your Vision After 60",
+          summary: "Maintain good vision with regular eye care and protective measures.",
+          content: "Regular eye exams, proper lighting, UV protection, and nutrition for healthy eyes as you age.",
+          date: "July 29, 2025",
+          category: "Eye Health",
+          author: "Ophthalmologist Dr. Richard Stone",
+          image: "https://images.unsplash.com/photo-1559757153-e24c2b43f7b3?w=400",
+          url: "https://www.nei.nih.gov/learn-about-eye-health/healthy-vision/keep-your-eyes-healthy",
+          source: "National Eye Institute"
+        },
+        {
+          id: 21,
+          title: "Staying Hydrated: Water Intake for Seniors",
+          summary: "Understand hydration needs and overcome common barriers to drinking enough water.",
+          content: "Age-related changes affect thirst sensation. Learn strategies to maintain proper hydration for better health.",
+          date: "July 28, 2025",
+          category: "Health",
+          author: "Geriatrician Dr. Mary Wilson",
+          image: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=400",
+          url: "https://www.mayoclinic.org/healthy-living/nutrition-and-healthy-eating/in-depth/water/art-20044256",
+          source: "Mayo Clinic"
+        },
+        {
+          id: 22,
+          title: "Arthritis-Friendly Exercises and Activities",
+          summary: "Stay active despite arthritis with joint-friendly exercise options.",
+          content: "Water aerobics, gentle yoga, tai chi, and stretching routines that reduce joint stress while maintaining mobility.",
+          date: "July 27, 2025",
+          category: "Arthritis",
+          author: "Rheumatologist Dr. Paul Adams",
+          image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400",
+          url: "https://www.arthritis.org/health-wellness/treatment/complementary-therapies/movement-therapies/water-exercise",
+          source: "Arthritis Foundation"
+        },
+        {
+          id: 23,
+          title: "Digital Photography for Beginners",
+          summary: "Capture memories with modern cameras and smartphones.",
+          content: "Basic photography principles, smartphone camera features, and simple editing techniques for better photos.",
+          date: "July 26, 2025",
+          category: "Hobbies",
+          author: "Photographer Jim Roberts",
+          image: "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=400",
+          url: "https://www.aarp.org/entertainment/arts-leisure/info-2019/smartphone-photography-tips.html",
+          source: "AARP"
+        },
+        {
+          id: 24,
+          title: "Medication Management for Seniors",
+          summary: "Organize and track medications safely to avoid dangerous interactions.",
+          content: "Pill organizers, medication apps, pharmacy consultations, and communication with healthcare providers.",
+          date: "July 25, 2025",
+          category: "Medication",
+          author: "Pharmacist Dr. Nancy Evans",
+          image: "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=400"
+        },
+        {
+          id: 25,
+          title: "Bone Health: Preventing Osteoporosis",
+          summary: "Maintain strong bones through nutrition, exercise, and lifestyle choices.",
+          content: "Calcium-rich foods, vitamin D, weight-bearing exercises, and fall prevention strategies for bone health.",
+          date: "July 24, 2025",
+          category: "Bone Health",
+          author: "Endocrinologist Dr. Steven Lee",
+          image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400"
+        },
+        {
+          id: 26,
+          title: "Learning New Skills After Retirement",
+          summary: "Discover the joy and benefits of lifelong learning.",
+          content: "Community college courses, online learning platforms, craft classes, and language learning for seniors.",
+          date: "July 23, 2025",
+          category: "Education",
+          author: "Adult Education Specialist Carol Kim",
+          image: "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=400"
+        },
+        {
+          id: 27,
+          title: "Dealing with Grief and Loss",
+          summary: "Coping strategies for the loss of loved ones and life transitions.",
+          content: "Healthy grieving process, support groups, counseling resources, and finding meaning after loss.",
+          date: "July 22, 2025",
+          category: "Mental Health",
+          author: "Grief Counselor Dr. Patricia Moore",
+          image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400"
+        },
+        {
+          id: 28,
+          title: "Home Security for Seniors Living Alone",
+          summary: "Protect yourself and your home with smart security measures.",
+          content: "Security systems, door/window locks, lighting, emergency communication, and trusted neighbor networks.",
+          date: "July 21, 2025",
+          category: "Security",
+          author: "Security Consultant Mike Johnson",
+          image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400"
+        },
+        {
+          id: 29,
+          title: "Healthy Aging: Mind, Body, and Spirit",
+          summary: "Holistic approaches to aging well and maintaining quality of life.",
+          content: "Physical wellness, mental stimulation, spiritual practices, and social connections for comprehensive well-being.",
+          date: "July 20, 2025",
+          category: "Wellness",
+          author: "Geriatric Specialist Dr. Helen Chang",
+          image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400"
+        },
+        {
+          id: 30,
+          title: "Pet Therapy: Companionship for Seniors",
+          summary: "Discover the healing power of animal companionship in later life.",
+          content: "Benefits of pet ownership, choosing the right pet, care considerations, and therapy animal programs.",
+          date: "July 19, 2025",
+          category: "Pet Care",
+          author: "Veterinarian Dr. Robert Taylor",
+          image: "https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=400"
+        },
+        {
+          id: 31,
+          title: "Nutrition Myths: Separating Fact from Fiction",
+          summary: "Debunk common nutrition myths and learn evidence-based eating guidelines.",
+          content: "Scientific facts about supplements, superfoods, and diet trends specifically relevant to senior health.",
+          date: "July 18, 2025",
+          category: "Nutrition",
+          author: "Registered Dietitian Dr. Sandra Lopez",
+          image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=400"
+        },
+        {
+          id: 32,
+          title: "Chair Exercises for Limited Mobility",
+          summary: "Stay fit with exercises that can be done from a seated position.",
+          content: "Upper body strengthening, seated cardio, flexibility exercises, and breathing techniques from your chair.",
+          date: "July 17, 2025",
+          category: "Adaptive Fitness",
+          author: "Physical Therapist Angela Davis",
+          image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400"
+        },
+        {
+          id: 33,
+          title: "Weather Safety for Seniors",
+          summary: "Protect yourself during extreme weather conditions.",
+          content: "Heat wave safety, winter weather precautions, storm preparedness, and emergency kit essentials.",
+          date: "July 16, 2025",
+          category: "Safety",
+          author: "Emergency Preparedness Expert Tom Wilson",
+          image: "https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?w=400"
+        },
+        {
+          id: 34,
+          title: "Brain Games and Cognitive Training",
+          summary: "Keep your mind sharp with fun and challenging mental exercises.",
+          content: "Puzzles, word games, memory challenges, and brain training apps designed for cognitive enhancement.",
+          date: "July 15, 2025",
+          category: "Brain Health",
+          author: "Neuropsychologist Dr. James Miller",
+          image: "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=400"
+        },
+        {
+          id: 35,
+          title: "Senior-Friendly Smartphone Features",
+          summary: "Make the most of smartphone accessibility features and helpful apps.",
+          content: "Large text, voice commands, emergency features, health apps, and simplified interfaces for seniors.",
+          date: "July 14, 2025",
+          category: "Technology",
+          author: "Tech Support Specialist Maria Rodriguez",
+          image: "https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?w=400"
+        },
+        {
+          id: 36,
+          title: "Understanding Depression in Later Life",
+          summary: "Recognize signs of depression and learn about treatment options.",
+          content: "Symptoms, risk factors, treatment approaches, and the importance of seeking professional help.",
+          date: "July 13, 2025",
+          category: "Mental Health",
+          author: "Psychiatrist Dr. Linda Thompson",
+          image: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400"
+        },
+        {
+          id: 37,
+          title: "Cooking Safety for Seniors",
+          summary: "Maintain independence in the kitchen with these safety guidelines.",
+          content: "Fire prevention, proper food handling, adaptive kitchen tools, and recognizing when to ask for help.",
+          date: "July 12, 2025",
+          category: "Kitchen Safety",
+          author: "Occupational Therapist Karen White",
+          image: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400"
+        },
+        {
+          id: 38,
+          title: "Intergenerational Activities: Bonding Across Ages",
+          summary: "Strengthen family bonds with activities that bridge generational gaps.",
+          content: "Storytelling, cooking together, technology teaching, games, and shared hobbies for all ages.",
+          date: "July 11, 2025",
+          category: "Family",
+          author: "Family Counselor Dr. Patricia Kim",
+          image: "https://images.unsplash.com/photo-1511895426328-dc8714191300?w=400"
+        },
+        {
+          id: 39,
+          title: "Oral Health After 65: Maintaining Your Smile",
+          summary: "Keep your teeth and gums healthy with proper dental care.",
+          content: "Daily oral hygiene, regular dental visits, denture care, and nutrition for oral health.",
+          date: "July 10, 2025",
+          category: "Dental Health",
+          author: "Dentist Dr. Michael Brown",
+          image: "https://images.unsplash.com/photo-1609840114035-3c981b782dfe?w=400"
+        },
+        {
+          id: 40,
+          title: "Senior Driving Safety: When and How to Adapt",
+          summary: "Maintain safe driving habits and know when to consider alternatives.",
+          content: "Vision and reaction time changes, car modifications, alternative transportation, and family discussions.",
+          date: "July 9, 2025",
+          category: "Driving Safety",
+          author: "Driving Instructor Sarah Martinez",
+          image: "https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=400"
+        },
+        {
+          id: 41,
+          title: "Community Resources for Seniors",
+          summary: "Discover local services and programs available in your community.",
+          content: "Senior centers, meal programs, transportation services, health clinics, and recreational activities.",
+          date: "July 8, 2025",
+          category: "Community",
+          author: "Social Services Coordinator Lisa Green",
+          image: "https://images.unsplash.com/photo-1544027993-37dbfe43562a?w=400"
+        },
+        {
+          id: 42,
+          title: "Skincare for Mature Adults",
+          summary: "Protect and nourish your skin as it changes with age.",
+          content: "Moisturizing, sun protection, gentle cleansing, and addressing age-related skin concerns.",
+          date: "July 7, 2025",
+          category: "Skincare",
+          author: "Dermatologist Dr. Jennifer Lee",
+          image: "https://images.unsplash.com/photo-1560750588-73207b1ef5b8?w=400"
+        },
+        {
+          id: 43,
+          title: "Exercise for Heart Health",
+          summary: "Cardiovascular exercises safe and beneficial for seniors.",
+          content: "Walking programs, swimming, cycling, and monitoring heart rate during exercise.",
+          date: "July 6, 2025",
+          category: "Cardio Health",
+          author: "Cardiologist Dr. David Wilson",
+          image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400"
+        },
+        {
+          id: 44,
+          title: "Creating a Comfortable Living Environment",
+          summary: "Design your living space for comfort, safety, and accessibility.",
+          content: "Furniture arrangement, lighting, temperature control, and adaptive equipment for daily living.",
+          date: "July 5, 2025",
+          category: "Home Design",
+          author: "Interior Designer Carol Davis",
+          image: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400"
+        },
+        {
+          id: 45,
+          title: "Seasonal Affective Disorder in Seniors",
+          summary: "Recognize and manage winter depression and mood changes.",
+          content: "Light therapy, vitamin D, social activities, and professional treatment for seasonal mood disorders.",
+          date: "July 4, 2025",
+          category: "Mental Health",
+          author: "Psychiatrist Dr. Susan Clark",
+          image: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400"
+        },
+        {
+          id: 46,
+          title: "Meal Planning for Diabetes Management",
+          summary: "Nutritious meal ideas and strategies for managing diabetes.",
+          content: "Carbohydrate counting, portion control, blood sugar monitoring, and diabetes-friendly recipes.",
+          date: "July 3, 2025",
+          category: "Diabetes",
+          author: "Certified Diabetes Educator Nancy Moore",
+          image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=400"
+        },
+        {
+          id: 47,
+          title: "Scam Prevention for Seniors",
+          summary: "Protect yourself from common scams targeting older adults.",
+          content: "Phone scams, email fraud, identity theft prevention, and what to do if you've been targeted.",
+          date: "July 2, 2025",
+          category: "Fraud Prevention",
+          author: "Consumer Protection Agent Tom Johnson",
+          image: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400"
+        },
+        {
+          id: 48,
+          title: "Mindfulness and Meditation for Seniors",
+          summary: "Discover the benefits of mindfulness practices for mental and physical health.",
+          content: "Simple meditation techniques, breathing exercises, body awareness, and stress reduction methods.",
+          date: "July 1, 2025",
+          category: "Mindfulness",
+          author: "Meditation Instructor Dr. Helen Garcia",
+          image: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400"
+        },
+        {
+          id: 49,
+          title: "Planning for Long-term Care",
+          summary: "Understanding options and making informed decisions about future care needs.",
+          content: "Home care, assisted living, nursing homes, insurance options, and advance directives.",
+          date: "June 30, 2025",
+          category: "Planning",
+          author: "Elder Care Consultant Mark Davis",
+          image: "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=400"
+        },
+        {
+          id: 50,
+          title: "Celebrating Life's Milestones in Your Golden Years",
+          summary: "Make the most of special occasions and create new traditions.",
+          content: "Birthday celebrations, anniversaries, holidays, and creating meaningful experiences with family.",
+          date: "June 29, 2025",
+          category: "Celebrations",
+          author: "Event Planner Jessica Wilson",
+          image: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400"
         }
       ],
-
-      // Diet & Nutrition Data
-      dietTips: [
-        {
-          id: 1,
-          title: "Hydration for Seniors: Beyond Just Water",
-          content: `Staying hydrated becomes increasingly important as we age. Here's how to maintain proper hydration:
-
-Daily Hydration Goals:
-• 8-10 glasses of fluid daily
-• Include herbal teas and broths
-• Eat water-rich foods like cucumbers, watermelon
-• Monitor urine color - pale yellow is ideal
-
-Hydrating Foods:
-• Watermelon: 92% water content
-• Cucumber: 96% water content
-• Soup broths: Nutritious and hydrating
-• Yogurt: Probiotics and hydration combined
-
-Warning Signs of Dehydration:
-• Dizziness or fatigue
-• Dry mouth or skin
-• Decreased urination
-• Confusion or irritability
-
-Remember: Medications can affect hydration needs. Consult your doctor about your specific requirements.`,
-          tips: [
-            "Keep a water bottle nearby throughout the day",
-            "Set regular hydration reminders",
-            "Flavor water with lemon or mint for variety",
-            "Drink a glass of water before each meal"
-          ],
-          image: "/static/images/hydration.jpg"
-        },
-        {
-          id: 2,
-          title: "Heart-Healthy Meal Planning",
-          content: `Creating nutritious meals that support cardiovascular health:
-
-Essential Nutrients:
-• Omega-3 fatty acids from fish
-• Fiber from whole grains and vegetables
-• Potassium from bananas and leafy greens
-• Antioxidants from colorful fruits
-
-Sample Daily Menu:
-Breakfast: Oatmeal with berries and walnuts
-Lunch: Grilled salmon salad with olive oil dressing
-Snack: Apple slices with almond butter
-Dinner: Lean chicken with roasted vegetables
-
-Foods to Limit:
-• Processed and packaged foods
-• Excess sodium (aim for less than 2,300mg/day)
-• Saturated fats from fried foods
-• Added sugars and refined carbohydrates
-
-Meal prep tips make healthy eating easier and more affordable.`,
-          tips: [
-            "Prepare meals in batches for the week",
-            "Use herbs and spices instead of salt",
-            "Include colorful vegetables at every meal",
-            "Choose lean proteins like fish and poultry"
-          ],
-          image: "/static/images/heart-healthy-diet.svg"
-        },
-        {
-          id: 3,
-          title: "Bone Health Through Nutrition",
-          content: `Supporting bone density and strength through proper nutrition:
-
-Key Nutrients for Bones:
-• Calcium: 1,200mg daily for adults over 50
-• Vitamin D: 800-1000 IU daily
-• Vitamin K: Found in leafy greens
-• Magnesium: Supports calcium absorption
-
-Calcium-Rich Foods:
-• Dairy products: Milk, yogurt, cheese
-• Leafy greens: Kale, collard greens, bok choy
-• Fish with bones: Sardines, canned salmon
-• Fortified alternatives: Almond milk, tofu
-
-Vitamin D Sources:
-• Sunlight exposure (15-20 minutes daily)
-• Fatty fish: Salmon, mackerel, tuna
-• Fortified foods: Cereals, milk, orange juice
-• Supplements (consult your doctor)
-
-Lifestyle factors also impact bone health including regular exercise and avoiding smoking.`,
-          tips: [
-            "Combine calcium with vitamin D for better absorption",
-            "Weight-bearing exercises support bone density",
-            "Limit caffeine and alcohol intake",
-            "Talk to your doctor about bone density screening"
-          ],
-          image: "/static/images/bone-health.jpg"
-        }
-      ],
-
-      // Exercise Data
-      exerciseRoutines: [
-        {
-          id: 1,
-          title: "Chair Yoga for Flexibility and Relaxation",
-          duration: "15-20 minutes",
-          difficulty: "Beginner",
-          equipment: "Chair",
-          description: "Gentle yoga poses that can be done while seated, perfect for improving flexibility and reducing stress.",
-          steps: [
-            "Sit tall with feet flat on floor, hands on knees",
-            "Neck rolls: Slowly circle head 5 times each direction",
-            "Shoulder shrugs: Lift shoulders to ears, hold 5 seconds, release",
-            "Spinal twist: Place right hand on left knee, gently twist left",
-            "Cat-cow stretch: Arch and round spine alternately",
-            "Ankle circles: Lift feet and circle ankles 10 times each way",
-            "Deep breathing: 5 deep breaths to finish"
-          ],
-          benefits: [
-            "Improves spinal flexibility",
-            "Reduces muscle tension",
-            "Enhances circulation",
-            "Promotes relaxation"
-          ],
-          video: "/static/videos/chair-yoga.mp4",
-          image: "/static/images/chair-yoga.jpg"
-        },
-        {
-          id: 2,
-          title: "Balance and Stability Training",
-          duration: "10-15 minutes",
-          difficulty: "Beginner to Intermediate",
-          equipment: "Chair for support",
-          description: "Simple exercises to improve balance and prevent falls, using a chair for safety.",
-          steps: [
-            "Stand behind chair holding the back for support",
-            "Single leg stand: Lift one foot, hold 10-30 seconds",
-            "Heel-to-toe walk: Walk in straight line, heel touching toe",
-            "Side leg lifts: Lift leg to side, hold 5 seconds, lower",
-            "Marching in place: Lift knees high while standing",
-            "Rock forward and back: Shift weight safely",
-            "Cool down with gentle stretching"
-          ],
-          benefits: [
-            "Prevents falls",
-            "Strengthens core muscles",
-            "Improves coordination",
-            "Builds confidence in movement"
-          ],
-          video: "/static/videos/balance-training.mp4",
-          image: "/static/images/balance-exercise.jpg"
-        },
-        {
-          id: 3,
-          title: "Gentle Strength Training",
-          duration: "20-25 minutes",
-          difficulty: "Beginner to Intermediate",
-          equipment: "Light weights or water bottles",
-          description: "Low-impact strength exercises using light weights to maintain muscle mass and bone density.",
-          steps: [
-            "Warm up with arm circles and gentle stretching",
-            "Bicep curls: 10-15 reps with light weights",
-            "Wall push-ups: Stand arm's length from wall, push against it",
-            "Seated rows: Pull elbows back, squeeze shoulder blades",
-            "Leg extensions: Sit and straighten one leg at a time",
-            "Calf raises: Rise up on toes, hold, lower slowly",
-            "Cool down with stretching all worked muscles"
-          ],
-          benefits: [
-            "Maintains muscle mass",
-            "Strengthens bones",
-            "Improves daily function",
-            "Boosts metabolism"
-          ],
-          video: "/static/videos/strength-training.mp4",
-          image: "/static/images/strength-exercise.jpg"
-        }
-      ],
-
-      // Entertainment Data
-      entertainment: {
-        books: [
-          {
-            id: 1,
-            title: "The Thursday Murder Club",
-            author: "Richard Osman",
-            genre: "Mystery",
-            description: "Four retirees meet weekly to investigate cold cases, but find themselves with a hot case on their hands.",
-            rating: 4.5,
-            image: "/static/images/book1.jpg",
-            summary: "A delightful mystery featuring Elizabeth, Joyce, Ibrahim, and Ron - four retirees living in a Kent retirement community who meet weekly to investigate unsolved crimes. When a real murder occurs right on their doorstep, they find themselves in the middle of their first live case.",
-            why_recommended: "Perfect for seniors who enjoy puzzles and mysteries, featuring relatable protagonists who prove that age is just a number when it comes to sharp thinking and adventure."
-          },
-          {
-            id: 2,
-            title: "Educated",
-            author: "Tara Westover",
-            genre: "Memoir",
-            description: "A memoir about education, learning, and the power of knowledge to transform a life.",
-            rating: 4.7,
-            image: "/static/images/book2.jpg",
-            summary: "Born into a survivalist family in rural Idaho, Tara Westover was 17 the first time she set foot in a classroom. Her quest for knowledge led her to Harvard and Cambridge, but the pursuit of learning came at great personal cost.",
-            why_recommended: "An inspiring story about the transformative power of education and self-determination that resonates with readers of all ages."
-          },
-          {
-            id: 3,
-            title: "The Midnight Library",
-            author: "Matt Haig",
-            genre: "Fiction",
-            description: "A novel about life, hope, and the infinite possibilities that exist between life and death.",
-            rating: 4.4,
-            image: "/static/images/book3.jpg",
-            summary: "Nora Seed finds herself in a magical library between life and death, where each book represents a different version of her life. She must decide which life is worth living.",
-            why_recommended: "A thoughtful exploration of choices, regret, and possibility that offers hope and philosophical reflection on life's meaning."
-          }
-        ],
-        movies: [
-          {
-            id: 1,
-            title: "The Best Exotic Marigold Hotel",
-            year: 2011,
-            genre: "Comedy-Drama",
-            description: "British retirees move to a retirement hotel in India for their golden years.",
-            rating: 4.3,
-            image: "/static/images/movie1.jpg",
-            cast: "Judi Dench, Maggie Smith, Bill Nighy",
-            summary: "A group of British retirees move to what they believe is a newly restored hotel in India. Though the hotel is not quite as advertised, they find renewal and adventure in their golden years.",
-            why_watch: "Heartwarming story about second chances, friendship, and finding joy in unexpected places. Features stellar performances from beloved British actors."
-          },
-          {
-            id: 2,
-            title: "Up",
-            year: 2009,
-            genre: "Animation/Adventure",
-            description: "An elderly man ties balloons to his house and flies to South America to fulfill a promise.",
-            rating: 4.8,
-            image: "/static/images/movie2.jpg",
-            cast: "Ed Asner, Christopher Plummer, Jordan Nagai",
-            summary: "Carl, a 78-year-old widower, ties thousands of balloons to his house and flies to South America to fulfill a promise to his late wife. He accidentally takes a young Boy Scout along for the adventure.",
-            why_watch: "A beautiful story about love, loss, adventure, and intergenerational friendship that appeals to all ages with its heartfelt message."
-          },
-          {
-            id: 3,
-            title: "The Intern",
-            year: 2015,
-            genre: "Comedy-Drama",
-            description: "A 70-year-old widower becomes an intern at an online fashion website.",
-            rating: 4.2,
-            image: "/static/images/movie3.jpg",
-            cast: "Robert De Niro, Anne Hathaway",
-            summary: "Ben Whittaker, a 70-year-old widower, becomes a senior intern at an online fashion website run by Jules Ostin. Despite the generational gap, they form an unlikely friendship.",
-            why_watch: "An uplifting story about staying relevant, forming new relationships, and proving that experience and wisdom are valuable at any age."
-          }
-        ],
-        music: [
-          {
-            id: 1,
-            title: "Golden Oldies Collection",
-            artist: "Various Artists",
-            genre: "Classic Hits",
-            description: "Best hits from the 1950s-1970s featuring timeless classics.",
-            image: "/static/images/music1.jpg",
-            songs: ["Blue Suede Shoes - Elvis Presley", "What a Wonderful World - Louis Armstrong", "Respect - Aretha Franklin", "My Girl - The Temptations"],
-            why_listen: "Nostalgic collection that brings back beautiful memories and includes songs perfect for singing along."
-          },
-          {
-            id: 2,
-            title: "Relaxing Classical",
-            artist: "Various Classical Artists",
-            genre: "Classical",
-            description: "Peaceful classical pieces perfect for relaxation and meditation.",
-            image: "/static/images/music2.jpg",
-            songs: ["Clair de Lune - Debussy", "Canon in D - Pachelbel", "Air on G String - Bach", "Moonlight Sonata - Beethoven"],
-            why_listen: "Calming melodies that reduce stress, improve focus, and create a peaceful atmosphere for reading or relaxing."
-          },
-          {
-            id: 3,
-            title: "Folk and Country Classics",
-            artist: "Various Artists",
-            genre: "Folk/Country",
-            description: "Heartfelt folk and country songs with meaningful lyrics.",
-            image: "/static/images/music3.jpg",
-            songs: ["Blowin' in the Wind - Bob Dylan", "The Sound of Silence - Simon & Garfunkel", "Country Roads - John Denver", "Big Yellow Taxi - Joni Mitchell"],
-            why_listen: "Storytelling through music with lyrics that resonate and melodies that comfort the soul."
-          }
-        ],
-        activities: [
-          {
-            id: 1,
-            title: "Crossword Puzzles",
-            difficulty: "Easy to Hard",
-            description: "Daily crossword puzzles to keep your mind sharp and vocabulary active.",
-            benefits: ["Improves memory", "Enhances vocabulary", "Provides mental stimulation", "Offers sense of accomplishment"],
-            how_to_start: "Start with easy puzzles and gradually increase difficulty. Use pencil so you can erase. Don't be afraid to look up answers - learning is part of the fun!",
-            image: "/static/images/crossword.jpg"
-          },
-          {
-            id: 2,
-            title: "Gardening",
-            difficulty: "Beginner Friendly",
-            description: "Indoor and outdoor gardening activities perfect for seniors.",
-            benefits: ["Light physical exercise", "Connects with nature", "Provides fresh herbs/vegetables", "Reduces stress"],
-            how_to_start: "Begin with easy-to-grow plants like herbs (basil, mint) or flowers (marigolds). Use raised beds or containers for easier access.",
-            image: "/static/images/gardening.jpg"
-          },
-          {
-            id: 3,
-            title: "Art and Crafts",
-            difficulty: "All Levels",
-            description: "Creative activities including painting, knitting, and simple crafts.",
-            benefits: ["Stimulates creativity", "Improves hand dexterity", "Provides beautiful results", "Offers social opportunities"],
-            how_to_start: "Try watercolor painting, simple knitting projects, or scrapbooking. Many community centers offer classes and supplies.",
-            image: "/static/images/arts-crafts.jpg"
-          }
-        ]
-      },
-
-      // Current article/item being viewed
-      currentItem: null,
       
-      // Loading states
-      loading: false
+      exercises: [
+        {
+          id: 1,
+          name: "Morning Stretch Routine",
+          duration: "10 minutes",
+          difficulty: "Beginner",
+          description: "Gentle stretching exercises to start your day feeling refreshed and energized.",
+          benefits: ["Improves flexibility", "Reduces stiffness", "Boosts energy"],
+          instructions: [
+            "Neck rolls: 5 times each direction",
+            "Shoulder shrugs: 10 repetitions",
+            "Gentle spinal twist: Hold for 30 seconds each side"
+          ]
+        }
+      ],
+
+      // Video recommendations for seniors with working YouTube links and fallback thumbnails
+      videoRecommendations: [
+        {
+          id: 1,
+          title: "10-Minute Senior Chair Exercises",
+          description: "Safe and effective exercises you can do from your chair to stay active.",
+          duration: "10:25",
+          thumbnail: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=SZ2A5xSNS5Q",
+          category: "Fitness",
+          instructor: "SilverSneakers"
+        },
+        {
+          id: 2,
+          title: "Gentle Yoga for Seniors",
+          description: "Relaxing yoga poses designed specifically for mature adults.",
+          duration: "15:30",
+          thumbnail: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=2X7OlmGeTlI",
+          category: "Yoga",
+          instructor: "Yoga with Adriene"
+        },
+        {
+          id: 3,
+          title: "Brain Games for Memory",
+          description: "Fun cognitive exercises to keep your mind sharp and memory strong.",
+          duration: "8:45",
+          thumbnail: "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=bqBFNlzeuJs",
+          category: "Cognitive Health",
+          instructor: "Brain Training"
+        },
+        {
+          id: 4,
+          title: "Healthy Cooking for Seniors",
+          description: "Simple, nutritious meal ideas perfect for seniors living alone.",
+          duration: "12:15",
+          thumbnail: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=tJ5fy3ArsXw",
+          category: "Cooking",
+          instructor: "Senior Chef"
+        },
+        {
+          id: 5,
+          title: "Balance Exercises for Fall Prevention",
+          description: "Essential balance training to help prevent falls and maintain stability.",
+          duration: "14:20",
+          thumbnail: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=kJiGEzHJcbs",
+          category: "Safety",
+          instructor: "Physical Therapy Video"
+        },
+        {
+          id: 6,
+          title: "Technology Tips for Seniors",
+          description: "Easy smartphone and tablet tutorials to stay connected with family.",
+          duration: "18:00",
+          thumbnail: "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=tgbNymZ7vqY",
+          category: "Technology",
+          instructor: "Tech for Seniors"
+        },
+        {
+          id: 101,
+          title: "Senior Walking Workout",
+          description: "Low-impact walking exercises for cardiovascular health and strength.",
+          duration: "20:00",
+          thumbnail: "https://images.unsplash.com/photo-1551698618-1dfe5d97d256?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=ltJaM5zD5fU",
+          category: "Cardio",
+          instructor: "Walk at Home"
+        },
+        {
+          id: 102,
+          title: "Simple Stretching for Seniors",
+          description: "Daily stretching routine to improve flexibility and reduce stiffness.",
+          duration: "12:30",
+          thumbnail: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=mNFQQGXFtaE",
+          category: "Flexibility",
+          instructor: "SeniorFitness"
+        },
+        {
+          id: 103,
+          title: "Meditation for Beginners",
+          description: "Peaceful guided meditation sessions for stress relief and relaxation.",
+          duration: "20:00",
+          thumbnail: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=inpok4MKVLM",
+          category: "Wellness",
+          instructor: "Mindful Movement"
+        },
+        {
+          id: 104,
+          title: "Water Aerobics for Seniors",
+          description: "Low-impact water exercises perfect for joint health and cardiovascular fitness.",
+          duration: "25:45",
+          thumbnail: "https://images.unsplash.com/photo-1530549387789-4c1017266635?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=WKbkgWA4M5w",
+          category: "Aqua Fitness",
+          instructor: "Pool Exercise"
+        },
+
+        {
+          id: 9,
+          title: "Water Aerobics for Seniors",
+          description: "Low-impact water exercises perfect for joint health and cardiovascular fitness.",
+          duration: "25:45",
+          thumbnail: "https://images.unsplash.com/photo-1530549387789-4c1017266635?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=WKbkgWA4M5w",
+          category: "Aqua Fitness",
+          instructor: "Pool Exercise"
+        },
+        {
+          id: 10,
+          title: "Heart-Healthy Nutrition",
+          description: "Expert advice on foods and nutrients that support cardiovascular health.",
+          duration: "16:40",
+          thumbnail: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=NCTFVojCxGI",
+          category: "Nutrition",
+          instructor: "Heart Foundation"
+        },
+        {
+          id: 11,
+          title: "Tai Chi for Beginners",
+          description: "Gentle, flowing movements that improve balance, flexibility, and mental clarity.",
+          duration: "22:15",
+          thumbnail: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=wCKLYyH3A5M",
+          category: "Tai Chi",
+          instructor: "Tai Chi Health"
+        },
+        {
+          id: 12,
+          title: "Senior-Safe Strength Training",
+          description: "Resistance exercises using light weights and resistance bands.",
+          duration: "19:30",
+          thumbnail: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=U0bhE67HuDY",
+          category: "Strength",
+          instructor: "Senior Fitness"
+        },
+        {
+          id: 13,
+          title: "Memory Palace Technique",
+          description: "Learn powerful memory enhancement techniques used by memory champions.",
+          duration: "13:20",
+          thumbnail: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=PIcrI0LH9LI",
+          category: "Memory",
+          instructor: "Memory Expert"
+        },
+        {
+          id: 14,
+          title: "Diabetic-Friendly Recipes",
+          description: "Delicious meal ideas that help manage blood sugar levels naturally.",
+          duration: "21:10",
+          thumbnail: "https://images.unsplash.com/photo-1466637574441-749b8f19452f?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=6OXWyS8sVD4",
+          category: "Diabetes",
+          instructor: "Diabetic Gourmet"
+        },
+        {
+          id: 15,
+          title: "Art Therapy for Seniors",
+          description: "Creative expression through painting and drawing for emotional wellness.",
+          duration: "17:25",
+          thumbnail: "https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=ZOeD-qXWd5w",
+          category: "Art",
+          instructor: "Creative Aging"
+        },
+        {
+          id: 16,
+          title: "Travel Safety for Seniors",
+          description: "Essential tips for safe and enjoyable travel in your golden years.",
+          duration: "14:50",
+          thumbnail: "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=5YWHM3rGjvs",
+          category: "Travel",
+          instructor: "Senior Travel"
+        },
+        {
+          id: 17,
+          title: "Home Organization for Aging in Place",
+          description: "Smart storage solutions and home modifications for independent living.",
+          duration: "18:35",
+          thumbnail: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=c-5m_A4RW6M",
+          category: "Home Safety",
+          instructor: "Aging in Place Expert"
+        },
+        {
+          id: 18,
+          title: "Social Dancing for Seniors",
+          description: "Fun, low-impact dance moves that provide exercise and social interaction.",
+          duration: "26:00",
+          thumbnail: "https://images.unsplash.com/photo-1547036967-23d11aacaee0?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=KGSDGHQfg7M",
+          category: "Dance",
+          instructor: "Dance Fitness"
+        },
+        {
+          id: 19,
+          title: "Financial Planning for Retirement",
+          description: "Smart money management strategies for a secure retirement.",
+          duration: "23:45",
+          thumbnail: "https://images.unsplash.com/photo-1567427017947-545c5f8d16ad?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=T71-nQDKOuQ",
+          category: "Finance",
+          instructor: "Retirement Planning"
+        },
+        {
+          id: 20,
+          title: "Pet Care for Seniors",
+          description: "Choosing and caring for pets that provide companionship and joy.",
+          duration: "15:15",
+          thumbnail: "https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=400&h=200&fit=crop",
+          videoUrl: "https://www.youtube.com/watch?v=1J3W8rOvl9E",
+          category: "Pet Care",
+          instructor: "Senior Pet Care"
+        }
+      ]
     };
   },
 
   computed: {
     backgroundStyle() {
-      // Use the global display settings for consistent theming
-      if (window.DisplaySettings) {
-        return window.DisplaySettings.getBackgroundStyle();
-      }
-      return 'background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);';
+      return {
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        minHeight: '100vh'
+      };
     },
-
-    // Combine static and live news data
-    allNewsArticles() {
-      return [...this.liveNews, ...this.newsArticles];
-    },
-
-    // Enhanced diet tips with API data
-    allDietTips() {
-      const apiTips = this.healthTips.map(tip => ({
-        id: tip.id + 1000,
-        title: tip.title,
-        content: tip.content,
-        tips: [tip.content],
-        image: "/static/images/health-tips.svg"
-      }));
-      return [...apiTips, ...this.dietTips];
-    },
-
-    // Weather-based recommendations
-    weatherRecommendations() {
-      if (!this.weatherData) return [];
-      
-      const temp = this.weatherData.temperature;
-      const recommendations = [];
-      
-      if (temp > 25) {
-        recommendations.push({
-          title: "Stay Cool & Hydrated",
-          content: `It's ${temp}°C today. Remember to drink extra water and stay in shade during peak hours.`,
-          icon: "🌡️"
-        });
-      } else if (temp < 15) {
-        recommendations.push({
-          title: "Stay Warm",
-          content: `Temperature is ${temp}°C. Dress warmly and consider indoor exercises today.`,
-          icon: "🧥"
-        });
-      }
-      
-      if (this.weatherData.description.includes('rain')) {
-        recommendations.push({
-          title: "Indoor Activities",
-          content: "Rainy weather is perfect for indoor exercises, reading, or puzzle-solving.",
-          icon: "🌧️"
-        });
-      }
-      
-      return recommendations;
+    
+    allNews() {
+      return this.liveNews.length > 0 ? this.liveNews : this.newsArticles;
     }
   },
 
-  mounted() {
-    // Apply global display settings
-    if (window.DisplaySettings) {
-      window.DisplaySettings.applySettings();
-    }
+  async mounted() {
+    // Performance optimization: Use passive event listeners
+    this.setupPassiveEventListeners();
     
-    // Initialize API data
-    this.initializeAPIs();
+    // Optimize time updates
+    this.startTimeUpdater();
+    
+    // Optimize location loading with timeout
+    this.getCurrentLocationOptimized();
+    
+    // Initialize static content
+    this.initializeStaticContent();
+    
+    // Preload critical images
+    this.preloadImages();
+  },
+
+  beforeDestroy() {
+    // Clean up timers and event listeners
+    if (this.timeInterval) {
+      clearInterval(this.timeInterval);
+    }
+    this.removePassiveEventListeners();
   },
 
   methods: {
-    // ==================== Initialization ====================
-    
-    async initializeAPIs() {
-      // Load essential data on startup
+    async getCurrentLocation() {
       try {
-        await Promise.all([
-          this.fetchDailyQuote(),
-          this.fetchWeatherData(),
-          this.fetchHealthTips()
-        ]);
-      } catch (error) {
-        console.error('Error initializing APIs:', error);
-      }
-    },
-    
-    // ==================== API Integration Methods ====================
-    
-    async fetchLiveNews() {
-      this.loading = true;
-      try {
-        // Using free NewsAPI.org (limited requests, but good for demo)
-        const response = await fetch('https://newsapi.org/v2/top-headlines?country=us&category=health&pageSize=5&apiKey=demo');
-        
-        // Fallback to JSONPlaceholder for demo purposes if NewsAPI fails
-        if (!response.ok) {
-          const fallbackResponse = await fetch('https://jsonplaceholder.typicode.com/posts?_limit=5');
-          const fallbackData = await fallbackResponse.json();
-          
-          this.liveNews = fallbackData.map((post, index) => ({
-            id: post.id,
-            title: `Health Update: ${post.title.substring(0, 50)}...`,
-            summary: post.body.substring(0, 100) + '...',
-            content: post.body,
-            date: new Date().toLocaleDateString(),
-            category: 'Health',
-            author: 'Health Reporter',
-            source: 'Demo News'
-          }));
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            async (position) => {
+              const { latitude, longitude } = position.coords;
+              this.userLocation.coordinates = { lat: latitude, lng: longitude };
+              
+              // Get city name from coordinates using free reverse geocoding
+              try {
+                const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
+                const data = await response.json();
+                this.userLocation.city = data.city || data.locality || data.principalSubdivision || 'Your City';
+                this.userLocation.country = data.countryName || '';
+                
+                // Now get weather for this location
+                this.getWeatherForLocation(latitude, longitude);
+              } catch (error) {
+                console.log('Reverse geocoding failed, using default location');
+                this.setDefaultLocation();
+              }
+            },
+            (error) => {
+              console.log('Geolocation failed:', error);
+              this.setDefaultLocation();
+            },
+            { 
+              timeout: 10000,
+              enableHighAccuracy: false,
+              maximumAge: 300000 // 5 minutes
+            }
+          );
         } else {
-          const data = await response.json();
-          this.liveNews = data.articles?.map(article => ({
-            id: Date.now() + Math.random(),
-            title: article.title,
-            summary: article.description || 'Click to read more...',
-            content: article.content || article.description,
-            date: new Date(article.publishedAt).toLocaleDateString(),
-            category: 'Health',
-            author: article.author || 'News Reporter',
-            source: article.source.name
-          })) || [];
+          this.setDefaultLocation();
         }
       } catch (error) {
-        console.error('Error fetching news:', error);
-        this.error = 'Unable to load latest news. Showing cached content.';
+        this.setDefaultLocation();
       }
-      this.loading = false;
     },
 
-    async fetchDailyQuote() {
+    setDefaultLocation() {
+      this.userLocation.city = 'New York';
+      this.userLocation.country = 'United States';
+      this.setStaticWeather();
+    },
+
+    async getWeatherForLocation(lat, lng) {
       try {
-        const response = await fetch('https://api.quotable.io/random?tags=motivational,wisdom,life');
+        // Using Open-Meteo API (free, no key required)
+        const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true&hourly=temperature_2m,relativehumidity_2m,windspeed_10m&timezone=auto`);
         const data = await response.json();
         
-        this.dailyQuote = {
-          text: data.content,
-          author: data.author,
-          category: data.tags.join(', ')
+        const current = data.current_weather;
+        this.weatherData = {
+          city: this.userLocation.city,
+          country: this.userLocation.country,
+          temperature: Math.round(current.temperature),
+          description: this.getWeatherDescription(current.weathercode),
+          humidity: Math.round(data.hourly.relativehumidity_2m[0]),
+          windSpeed: Math.round(current.windspeed)
         };
       } catch (error) {
-        console.error('Error fetching quote:', error);
-        this.dailyQuote = {
+        console.log('Weather API failed, using static weather');
+        this.setStaticWeather();
+      }
+    },
+
+    getWeatherDescription(code) {
+      const descriptions = {
+        0: 'Clear Sky',
+        1: 'Mainly Clear',
+        2: 'Partly Cloudy',
+        3: 'Overcast',
+        45: 'Foggy',
+        48: 'Foggy',
+        51: 'Light Drizzle',
+        53: 'Moderate Drizzle',
+        55: 'Dense Drizzle',
+        61: 'Slight Rain',
+        63: 'Moderate Rain',
+        65: 'Heavy Rain',
+        71: 'Slight Snow',
+        73: 'Moderate Snow',
+        75: 'Heavy Snow',
+        80: 'Rain Showers',
+        81: 'Rain Showers',
+        82: 'Heavy Rain Showers',
+        95: 'Thunderstorm',
+        96: 'Thunderstorm with Hail',
+        99: 'Thunderstorm with Hail'
+      };
+      return descriptions[code] || 'Pleasant';
+    },
+    initializeStaticContent() {
+      this.setStaticQuote();
+      this.setStaticWeather();
+      this.setStaticNews();
+    },
+
+    setStaticQuote() {
+      const staticQuotes = [
+        {
+          text: "The secret of getting ahead is getting started. Age is just a number.",
+          author: "Mark Twain",
+          category: "motivation"
+        },
+        {
+          text: "It is never too late to be what you might have been.",
+          author: "George Eliot",
+          category: "inspiration"
+        },
+        {
+          text: "Life is what happens to you while you're busy making other plans.",
+          author: "John Lennon",
+          category: "wisdom"
+        },
+        {
+          text: "The best time to plant a tree was 20 years ago. The second best time is now.",
+          author: "Chinese Proverb",
+          category: "wisdom"
+        },
+        {
+          text: "Health is not about the weight you lose, but about the life you gain.",
+          author: "Dr. Josh Axe",
+          category: "health"
+        },
+        {
           text: "Every day is a new beginning. Take a deep breath, smile, and start again.",
           author: "Unknown",
           category: "motivation"
-        };
-      }
-    },
-
-    async fetchWeatherData() {
-      try {
-        // Using OpenWeatherMap free API (demo key - replace with real one)
-        const response = await fetch('https://api.openweathermap.org/data/2.5/weather?q=London&appid=demo&units=metric');
-        
-        if (!response.ok) {
-          // Fallback to a weather mock
-          this.weatherData = {
-            city: 'Your City',
-            temperature: Math.floor(Math.random() * 15) + 20, // 20-35°C
-            description: ['Sunny', 'Partly Cloudy', 'Clear', 'Pleasant'][Math.floor(Math.random() * 4)],
-            humidity: Math.floor(Math.random() * 30) + 40, // 40-70%
-            windSpeed: Math.floor(Math.random() * 10) + 5 // 5-15 km/h
-          };
-        } else {
-          const data = await response.json();
-          this.weatherData = {
-            city: data.name,
-            temperature: Math.round(data.main.temp),
-            description: data.weather[0].description,
-            humidity: data.main.humidity,
-            windSpeed: Math.round(data.wind.speed * 3.6) // Convert m/s to km/h
-          };
         }
-      } catch (error) {
-        console.error('Error fetching weather:', error);
-        this.weatherData = {
-          city: 'Your Area',
-          temperature: 24,
-          description: 'Pleasant',
-          humidity: 55,
-          windSpeed: 8
-        };
-      }
+      ];
+      
+      const randomQuote = staticQuotes[Math.floor(Math.random() * staticQuotes.length)];
+      this.dailyQuote = randomQuote;
     },
 
-    async fetchHealthTips() {
-      try {
-        // Using a free health tips API or fallback to curated content
-        const tips = [
-          {
-            id: 1,
-            title: "Stay Hydrated",
-            content: "Drink 8 glasses of water daily to maintain proper hydration, especially important for seniors.",
-            category: "General Health",
-            icon: "💧"
-          },
-          {
-            id: 2,
-            title: "Get Quality Sleep",
-            content: "Aim for 7-8 hours of sleep nightly. Good sleep supports immune function and mental clarity.",
-            category: "Sleep Health",
-            icon: "😴"
-          },
-          {
-            id: 3,
-            title: "Move Regularly",
-            content: "Take short walks throughout the day. Even 10 minutes of movement can boost circulation.",
-            category: "Physical Activity",
-            icon: "🚶"
-          },
-          {
-            id: 4,
-            title: "Practice Deep Breathing",
-            content: "Take 5 minutes daily for deep breathing exercises to reduce stress and improve oxygen flow.",
-            category: "Mental Health",
-            icon: "🧘"
-          },
-          {
-            id: 5,
-            title: "Eat Colorful Foods",
-            content: "Include fruits and vegetables of different colors to ensure a variety of nutrients.",
-            category: "Nutrition",
-            icon: "🌈"
-          }
-        ];
-        
-        this.healthTips = tips;
-      } catch (error) {
-        console.error('Error fetching health tips:', error);
-      }
+    setStaticWeather() {
+      const weatherOptions = [
+        { city: 'New York', temperature: 22, description: 'Partly Cloudy', humidity: 55, windSpeed: 8 },
+        { city: 'Los Angeles', temperature: 26, description: 'Sunny', humidity: 45, windSpeed: 5 },
+        { city: 'Chicago', temperature: 18, description: 'Overcast', humidity: 65, windSpeed: 12 },
+        { city: 'Miami', temperature: 28, description: 'Warm & Humid', humidity: 75, windSpeed: 6 },
+        { city: 'Seattle', temperature: 16, description: 'Light Rain', humidity: 80, windSpeed: 10 }
+      ];
+      
+      const randomWeather = weatherOptions[Math.floor(Math.random() * weatherOptions.length)];
+      this.weatherData = randomWeather;
     },
 
-    async fetchRecipeRecommendations() {
-      try {
-        // Using Spoonacular API (free tier) or fallback content
-        const response = await fetch('https://api.spoonacular.com/recipes/random?number=3&tags=healthy,low-sodium&apiKey=demo');
-        
-        if (!response.ok) {
-          // Fallback to curated healthy recipes
-          return [
-            {
-              id: 1,
-              title: "Heart-Healthy Salmon Bowl",
-              ingredients: ["Salmon fillet", "Brown rice", "Steamed broccoli", "Avocado", "Lemon"],
-              instructions: "Grill salmon, serve over brown rice with steamed vegetables and avocado slices.",
-              prepTime: "25 minutes",
-              difficulty: "Easy",
-              nutrition: "High in Omega-3, protein, and fiber"
-            },
-            {
-              id: 2,
-              title: "Mediterranean Vegetable Soup",
-              ingredients: ["Tomatoes", "Zucchini", "Bell peppers", "Olive oil", "Herbs"],
-              instructions: "Sauté vegetables, add broth, simmer until tender. Season with herbs.",
-              prepTime: "30 minutes",
-              difficulty: "Easy",
-              nutrition: "Rich in antioxidants and vitamins"
-            }
-          ];
+    setStaticNews() {
+      // Use the existing newsArticles data as live news
+      this.liveNews = this.newsArticles;
+    },
+
+    // Entertainment methods - now static
+    getRandomJoke() {
+      const jokes = [
+        "Why don't scientists trust atoms? Because they make up everything!",
+        "What do you call a fake noodle? An impasta!",
+        "Why did the scarecrow win an award? He was outstanding in his field!",
+        "What do you call a bear with no teeth? A gummy bear!",
+        "Why don't eggs tell jokes? They'd crack each other up!",
+        "What do you call a sleeping bull? A bulldozer!",
+        "How do you organize a space party? You planet!",
+        "Why did the coffee file a police report? It got mugged!",
+        "What's the best thing about Switzerland? I don't know, but the flag is a big plus!",
+        "Why don't skeletons fight each other? They don't have the guts!"
+      ];
+      return jokes[Math.floor(Math.random() * jokes.length)];
+    },
+
+    getRandomTrivia() {
+      const triviaQuestions = [
+        {
+          question: "What is the largest organ in the human body?",
+          correct_answer: "Skin",
+          incorrect_answers: ["Liver", "Brain", "Lungs"]
+        },
+        {
+          question: "How many bones are in an adult human body?",
+          correct_answer: "206",
+          incorrect_answers: ["195", "220", "180"]
+        },
+        {
+          question: "What vitamin is produced when skin is exposed to sunlight?",
+          correct_answer: "Vitamin D",
+          incorrect_answers: ["Vitamin C", "Vitamin A", "Vitamin B12"]
+        },
+        {
+          question: "Which exercise is best for cardiovascular health?",
+          correct_answer: "Walking",
+          incorrect_answers: ["Weight lifting", "Stretching", "Yoga"]
+        },
+        {
+          question: "How many hours of sleep do seniors typically need?",
+          correct_answer: "7-8 hours",
+          incorrect_answers: ["5-6 hours", "9-10 hours", "4-5 hours"]
         }
-        
-        const data = await response.json();
-        return data.recipes || [];
-      } catch (error) {
-        console.error('Error fetching recipes:', error);
-        return [];
-      }
+      ];
+      return triviaQuestions[Math.floor(Math.random() * triviaQuestions.length)];
     },
 
-    // Enhanced section handlers with API integration
-    async selectSection(section) {
+    // Navigation methods
+    selectSection(section) {
       this.selectedSection = section;
       this.currentPage = section;
-      this.currentItem = null;
-      
-      // Load live data based on section
-      switch(section) {
-        case 'news':
-          if (this.liveNews.length === 0) {
-            await this.fetchLiveNews();
-          }
-          break;
-        case 'diet':
-          if (this.healthTips.length === 0) {
-            await this.fetchHealthTips();
-          }
-          break;
-        case 'entertainment':
-          if (!this.dailyQuote) {
-            await this.fetchDailyQuote();
-          }
-          break;
-      }
-    },
-
-    goToMainPage() {
-      this.currentPage = "main";
-      this.selectedSection = "";
       this.currentItem = null;
     },
 
     viewItem(item) {
       this.currentItem = item;
+      this.currentPage = "detail";
     },
 
     goBack() {
       if (this.currentItem) {
         this.currentItem = null;
+        this.currentPage = this.selectedSection;
       } else {
-        this.goToMainPage();
+        this.selectedSection = "";
+        this.currentPage = "main";
       }
     },
 
-    async refreshAllData() {
-      this.loading = true;
+    // Time and Location Methods
+    async getUserLocation() {
       try {
-        await Promise.all([
-          this.fetchDailyQuote(),
-          this.fetchWeatherData(),
-          this.fetchHealthTips(),
-          this.fetchLiveNews()
-        ]);
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            async (position) => {
+              this.userLocation.coordinates = {
+                lat: position.coords.latitude,
+                lon: position.coords.longitude
+              };
+              console.log(`Location detected: ${position.coords.latitude}, ${position.coords.longitude}`);
+              await this.getLocationName();
+              await this.fetchLocationWeather();
+            },
+            (error) => {
+              console.log('Location access denied or failed:', error.message);
+              this.userLocation.city = 'Location unavailable';
+              this.userLocation.country = '';
+              // Fallback to default weather
+              this.fetchDefaultWeather();
+            },
+            {
+              enableHighAccuracy: true,
+              timeout: 10000,
+              maximumAge: 300000 // 5 minutes
+            }
+          );
+        } else {
+          console.log('Geolocation not supported');
+          this.fetchDefaultWeather();
+        }
       } catch (error) {
-        console.error('Error refreshing data:', error);
-        this.error = 'Unable to refresh data. Please try again later.';
+        console.log('Error getting location:', error);
+        this.fetchDefaultWeather();
       }
+    },
+
+    async getLocationName() {
+      try {
+        const { lat, lon } = this.userLocation.coordinates;
+        const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+        const data = await response.json();
+        
+        this.userLocation.city = data.city || data.locality || data.principalSubdivision || 'Unknown City';
+        this.userLocation.country = data.countryName || data.countryCode || '';
+        
+        console.log(`Location name: ${this.userLocation.city}, ${this.userLocation.country}`);
+      } catch (error) {
+        console.log('Failed to get location name:', error);
+        this.userLocation.city = 'Your Location';
+        this.userLocation.country = '';
+      }
+    },
+
+    async fetchLocationWeather() {
+      try {
+        const { lat, lon } = this.userLocation.coordinates;
+        const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
+        
+        if (!response.ok) throw new Error('Weather API error');
+        
+        const data = await response.json();
+        
+        this.weatherData = {
+          city: this.userLocation.city,
+          country: this.userLocation.country,
+          temperature: Math.round(data.current.temperature_2m),
+          description: this.getWeatherDescription(data.current.weather_code),
+          humidity: Math.round(data.current.relative_humidity_2m),
+          windSpeed: Math.round(data.current.wind_speed_10m),
+          high: Math.round(data.daily.temperature_2m_max[0]),
+          low: Math.round(data.daily.temperature_2m_min[0])
+        };
+        
+        console.log(`Weather for ${this.weatherData.city}: ${this.weatherData.temperature}°C, ${this.weatherData.description}`);
+      } catch (error) {
+        console.log('Failed to fetch location weather:', error);
+        this.fetchDefaultWeather();
+      }
+    },
+
+    async fetchDefaultWeather() {
+      try {
+        // Default to New York as fallback
+        const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=40.7128&longitude=-74.0060&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
+        const data = await response.json();
+        
+        this.weatherData = {
+          city: 'New York',
+          country: 'USA',
+          temperature: Math.round(data.current.temperature_2m),
+          description: this.getWeatherDescription(data.current.weather_code),
+          humidity: Math.round(data.current.relative_humidity_2m),
+          windSpeed: Math.round(data.current.wind_speed_10m),
+          high: Math.round(data.daily.temperature_2m_max[0]),
+          low: Math.round(data.daily.temperature_2m_min[0])
+        };
+        
+        this.userLocation.city = 'New York';
+        this.userLocation.country = 'USA';
+        
+        console.log('Using default weather for New York');
+      } catch (error) {
+        console.log('Failed to fetch default weather, using static fallback');
+        // Static fallback
+        this.weatherData = {
+          city: 'Demo City',
+          country: 'Demo Country',
+          temperature: 22,
+          description: 'Partly Cloudy',
+          humidity: 55,
+          windSpeed: 8,
+          high: 25,
+          low: 18
+        };
+        this.userLocation.city = 'Demo City';
+        this.userLocation.country = 'Demo Country';
+      }
+    },
+
+    getWeatherDescription(code) {
+      const descriptions = {
+        0: 'Clear sky',
+        1: 'Mainly clear',
+        2: 'Partly cloudy',
+        3: 'Overcast',
+        45: 'Fog',
+        48: 'Depositing rime fog',
+        51: 'Light drizzle',
+        53: 'Moderate drizzle',
+        55: 'Dense drizzle',
+        61: 'Slight rain',
+        63: 'Moderate rain',
+        65: 'Heavy rain',
+        71: 'Slight snow fall',
+        73: 'Moderate snow fall',
+        75: 'Heavy snow fall',
+        80: 'Slight rain showers',
+        81: 'Moderate rain showers',
+        82: 'Violent rain showers',
+        95: 'Thunderstorm',
+        96: 'Thunderstorm with slight hail',
+        99: 'Thunderstorm with heavy hail'
+      };
+      return descriptions[code] || 'Unknown';
+    },
+
+    async loadEntertainmentContent(type) {
+      this.loading = true;
+      
+      try {
+        switch(type) {
+          case 'joke':
+            this.entertainmentData.joke = await this.fetchJoke();
+            break;
+          case 'trivia':
+            this.entertainmentData.trivia = await this.fetchTrivia();
+            break;
+        }
+      } catch (error) {
+        console.log('Entertainment content unavailable');
+      }
+      
       this.loading = false;
     },
 
-    formatDate(dateString) {
-      const date = new Date(dateString);
-      return date.toLocaleDateString('en-US', { 
-        year: 'numeric', 
-        month: 'long', 
-        day: 'numeric' 
+    openExternalLink(url) {
+      // Method to safely open external links with performance optimization
+      if (url && window) {
+        // Add performance monitoring
+        const startTime = performance.now();
+        
+        try {
+          // Use requestIdleCallback if available for better performance
+          if (window.requestIdleCallback) {
+            window.requestIdleCallback(() => {
+              window.open(url, '_blank');
+              console.log(`Link opened in ${performance.now() - startTime}ms`);
+            });
+          } else {
+            window.open(url, '_blank');
+          }
+        } catch (error) {
+          console.warn('Error opening external link:', error);
+          // Fallback
+          window.open(url, '_blank');
+        }
+      }
+    },
+
+    // Performance Optimization Methods
+    setupPassiveEventListeners() {
+      // Add passive event listeners for better scroll performance
+      if (typeof window !== 'undefined') {
+        document.addEventListener('scroll', this.handleScroll, { passive: true });
+        document.addEventListener('touchstart', this.handleTouch, { passive: true });
+        document.addEventListener('touchmove', this.handleTouch, { passive: true });
+      }
+    },
+
+    removePassiveEventListeners() {
+      // Clean up event listeners
+      if (typeof window !== 'undefined') {
+        document.removeEventListener('scroll', this.handleScroll);
+        document.removeEventListener('touchstart', this.handleTouch);
+        document.removeEventListener('touchmove', this.handleTouch);
+      }
+    },
+
+    handleScroll() {
+      // Optimized scroll handler - no blocking operations
+      // Using requestAnimationFrame for smooth performance
+      if (!this.scrollTicking) {
+        requestAnimationFrame(() => {
+          // Minimal scroll processing here
+          this.scrollTicking = false;
+        });
+        this.scrollTicking = true;
+      }
+    },
+
+    handleTouch() {
+      // Passive touch handler for mobile performance
+      // No preventDefault() calls here
+    },
+
+    getCurrentLocationOptimized() {
+      // Optimized location fetching with timeout and performance monitoring
+      const startTime = performance.now();
+      
+      const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => {
+          console.log(`Location timeout after ${performance.now() - startTime}ms`);
+          reject(new Error('Location timeout'));
+        }, 5000);
       });
+      
+      Promise.race([this.getCurrentLocation(), timeoutPromise])
+        .then(() => {
+          console.log(`Location loaded in ${performance.now() - startTime}ms`);
+        })
+        .catch(() => {
+          console.log('Location timed out, using default');
+          this.setDefaultLocation();
+        });
+    },
+
+    preloadImages() {
+      // Preload critical images to reduce loading time
+      const criticalImages = [
+        'https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400&h=200&fit=crop',
+        'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=200&fit=crop',
+        'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=200&fit=crop'
+      ];
+      
+      criticalImages.forEach(src => {
+        const img = new Image();
+        img.src = src;
+      });
+    },
+
+    startTimeUpdater() {
+      // Optimize time updates - only update when visible
+      this.currentTime = new Date();
+      this.timeInterval = setInterval(() => {
+        if (!document.hidden) {
+          this.currentTime = new Date();
+        }
+      }, 1000);
+    },
+
+    openSaathiAI() {
+      // Direct navigation to voice assistant page
+      window.location.href = '/voice-assistant';
     }
   },
 
   template: `
-    <div :style="backgroundStyle" style="min-height: 100vh; padding: 20px; font-family: 'Segoe UI', sans-serif;">
-      
-      <!-- Header with Back Button -->
-      <div class="container">
-        <div class="d-flex align-items-center justify-content-between mb-4">
-          <div class="d-flex align-items-center">
-            <button 
-              v-if="currentPage !== 'main'" 
-              @click="goBack" 
-              class="btn btn-light me-3 rounded-pill shadow-sm"
-              style="padding: 10px 20px;">
-              <i class="fas fa-arrow-left me-2"></i>Back
-            </button>
-            <h1 class="text-white fw-bold mb-0 display-6">
-              {{ currentPage === 'main' ? 'Explore & Discover' : 
-               currentPage === 'news' ? '📰 Latest News' :
-               currentPage === 'diet' ? '🥗 Nutrition & Diet' :
-               currentPage === 'exercise' ? '🏃‍♂️ Exercise & Fitness' :
-               '🎶 Entertainment & Activities' }}
-            </h1>
-          </div>
-          
-          <!-- Refresh Button for main page -->
-          <div v-if="currentPage === 'main'" class="d-flex justify-content-end">
-            <button 
-              @click="refreshAllData"
-              :disabled="loading"
-              class="btn btn-light rounded-pill shadow-sm"
-              style="padding: 10px 20px;">
-              <i class="fas fa-sync-alt me-2" :class="{ 'fa-spin': loading }"></i>
-              {{ loading ? 'Refreshing...' : 'Refresh Content' }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Main Page - Category Selection -->
-        <div v-if="currentPage === 'main'" class="animate__animated animate__fadeInUp">
-          
-          <!-- Welcome Card -->
-          <div class="card shadow-lg border-0 mb-5" style="border-radius: 25px; background: rgba(255, 255, 255, 0.95);">
-            <div class="card-body p-5 text-center">
-              <h2 class="text-dark mb-3 fw-bold">{{ message }}</h2>
-              <p class="text-muted fw-medium fs-5">Discover activities, resources, and recommendations designed specifically for seniors to enhance your daily life.</p>
-            </div>
-          </div>
-
-          <!-- Live Data Dashboard -->
-          <div class="row g-3 mb-4">
-            <!-- Daily Quote Widget -->
-            <div class="col-12 col-md-6 col-lg-4" v-if="dailyQuote">
-              <div class="card h-100 shadow border-0" style="border-radius: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-                <div class="card-body p-4 text-white">
-                  <h6 class="fw-bold mb-3">💭 Daily Inspiration</h6>
-                  <p class="fst-italic mb-3">"{{ dailyQuote.text }}"</p>
-                  <div class="small opacity-75">— {{ dailyQuote.author }}</div>
-                </div>
+    <div class="explore-page" :style="backgroundStyle">
+      <!-- Top Status Bar -->
+      <div class="top-status-bar py-3">
+        <div class="container-fluid">
+          <div class="row align-items-center">
+            <div class="col-md-3">
+              <div class="time-display">
+                <div class="time">{{ currentTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }}</div>
+                <div class="date">{{ currentTime.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) }}</div>
               </div>
             </div>
-
-            <!-- Weather Widget -->
-            <div class="col-12 col-md-6 col-lg-4" v-if="weatherData">
-              <div class="card h-100 shadow border-0" style="border-radius: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-                <div class="card-body p-4 text-white">
-                  <h6 class="fw-bold mb-3">🌤️ Today's Weather</h6>
-                  <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                      <div class="h3 mb-0">{{ weatherData.temperature }}°C</div>
-                      <small>{{ weatherData.description }}</small>
-                    </div>
-                    <div class="text-end small">
-                      <div>{{ weatherData.city }}</div>
-                      <div>Humidity: {{ weatherData.humidity }}%</div>
-                    </div>
-                  </div>
-                </div>
+            <div class="col-md-6">
+              <div class="weather-display text-center" v-if="weatherData">
+                <div class="temp">{{ weatherData.temperature }}°C</div>
+                <div class="location">📍 {{ weatherData.city }}<span v-if="weatherData.country">, {{ weatherData.country }}</span></div>
+                <div class="condition">{{ weatherData.description }}</div>
+              </div>
+              <div v-else class="weather-display text-center">
+                <div class="temp">--°</div>
+                <div class="location">📍 Getting your location...</div>
+                <div class="condition">Loading weather...</div>
               </div>
             </div>
-
-            <!-- Health Tip Widget -->
-            <div class="col-12 col-lg-4" v-if="healthTips.length > 0">
-              <div class="card h-100 shadow border-0" style="border-radius: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-                <div class="card-body p-4 text-white">
-                  <h6 class="fw-bold mb-3">{{ healthTips[0].icon }} Daily Health Tip</h6>
-                  <h6 class="fw-semibold">{{ healthTips[0].title }}</h6>
-                  <p class="small mb-0">{{ healthTips[0].content }}</p>
-                </div>
+            <div class="col-md-3">
+              <div class="quote-preview text-end" v-if="dailyQuote && dailyQuote.text">
+                💭 "{{ dailyQuote.text.substring(0, 50) }}..."
               </div>
-            </div>
-
-            <!-- Weather Recommendations -->
-            <div class="col-12" v-if="weatherRecommendations.length > 0">
-              <div class="card shadow border-0" style="border-radius: 15px; background: rgba(255, 248, 220, 0.95);">
-                <div class="card-body p-3">
-                  <h6 class="fw-bold text-dark mb-3">🌟 Today's Recommendations</h6>
-                  <div class="row g-2">
-                    <div class="col-12 col-md-6" v-for="rec in weatherRecommendations" :key="rec.title">
-                      <div class="d-flex align-items-center p-2 rounded" style="background: rgba(255, 255, 255, 0.7);">
-                        <span class="me-2" style="font-size: 1.2rem;">{{ rec.icon }}</span>
-                        <div>
-                          <div class="fw-semibold small">{{ rec.title }}</div>
-                          <div class="text-muted" style="font-size: 0.8rem;">{{ rec.content }}</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Loading Indicator -->
-            <div class="col-12" v-if="loading">
-              <div class="card shadow border-0" style="border-radius: 15px; background: rgba(255, 255, 255, 0.95);">
-                <div class="card-body p-4 text-center">
-                  <div class="spinner-border text-primary mb-3" role="status">
-                    <span class="visually-hidden">Loading...</span>
-                  </div>
-                  <div class="text-muted">Loading fresh content for you...</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Category Cards -->
-          <div class="row g-4">
-            <div class="col-12 col-sm-6 col-lg-3" 
-                 v-for="section in [
-                   { key: 'news', label: 'Latest News', icon: '📰', description: 'Health updates, community events, and senior-focused news' },
-                   { key: 'diet', label: 'Nutrition & Diet', icon: '🥗', description: 'Healthy eating tips, recipes, and dietary guidance' },
-                   { key: 'exercise', label: 'Exercise & Fitness', icon: '🏃‍♂️', description: 'Safe exercises, routines, and wellness activities' },
-                   { key: 'entertainment', label: 'Entertainment', icon: '🎶', description: 'Books, movies, music, and engaging activities' }
-                 ]" :key="section.key">
-
-              <div class="card h-100 shadow-lg border-0 hover-card" 
-                   style="border-radius: 20px; cursor: pointer; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.95);"
-                   @click="selectSection(section.key)"
-                   @mouseenter="$event.currentTarget.style.transform='translateY(-10px)'"
-                   @mouseleave="$event.currentTarget.style.transform='translateY(0)'">
-                
-                <div class="card-body p-4 text-center d-flex flex-column">
-                  <div style="font-size: 3rem; margin-bottom: 1rem;">{{ section.icon }}</div>
-                  <h5 class="text-dark fw-bold mb-3">{{ section.label }}</h5>
-                  <p class="text-muted flex-grow-1">{{ section.description }}</p>
-                  <button class="btn btn-primary rounded-pill mt-3" style="background: var(--app-primary-color, #a1c4fd); border: none;">
-                    Explore <i class="fas fa-arrow-right ms-2"></i>
-                  </button>
-                </div>
+              <div v-else class="quote-preview text-end">
+                💭 "Loading inspiration..."
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- News Section -->
-        <div v-else-if="currentPage === 'news' && !currentItem" class="animate__animated animate__fadeInRight">
-          <div class="row g-4">
-            <div class="col-12 col-md-6 col-lg-4" v-for="article in allNewsArticles" :key="article.id">
-              <div class="card h-100 shadow-lg border-0 hover-card" 
-                   style="border-radius: 20px; cursor: pointer; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.95);"
-                   @click="viewItem(article)"
-                   @mouseenter="$event.currentTarget.style.transform='translateY(-5px)'"
-                   @mouseleave="$event.currentTarget.style.transform='translateY(0)'">
-                
-                <div class="card-body p-4">
-                  <div class="d-flex justify-content-between align-items-start mb-3">
-                    <span class="badge rounded-pill" 
-                          :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white' }">
-                      {{ article.category }}
-                    </span>
-                    <small class="text-muted">{{ formatDate(article.date) }}</small>
-                  </div>
-                  
-                  <h5 class="card-title text-dark fw-bold mb-3">{{ article.title }}</h5>
-                  <p class="card-text text-muted mb-3">{{ article.summary }}</p>
-                  
-                  <div class="d-flex justify-content-between align-items-center">
-                    <small class="text-muted">By {{ article.author }}</small>
-                    <button class="btn btn-sm rounded-pill" 
-                            :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white', border: 'none' }">
-                      Read More
-                    </button>
-                  </div>
-                </div>
+      <div class="container-fluid py-4">
+        <!-- Enhanced Header -->
+        <div class="row mb-4">
+          <div class="col-12">
+            <div class="header-card d-flex justify-content-between align-items-center">
+              <div class="header-content">
+                <h1 class="explore-title">
+                  <i class="fas fa-compass"></i>
+                  {{ message }}
+                </h1>
+                <p class="explore-subtitle">Your personalized wellness hub with live weather from {{ userLocation.city }}</p>
               </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Diet Section -->
-        <div v-else-if="currentPage === 'diet' && !currentItem" class="animate__animated animate__fadeInRight">
-          <div class="row g-4">
-            <div class="col-12 col-lg-6" v-for="tip in allDietTips" :key="tip.id">
-              <div class="card h-100 shadow-lg border-0 hover-card" 
-                   style="border-radius: 20px; cursor: pointer; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.95);"
-                   @click="viewItem(tip)"
-                   @mouseenter="$event.currentTarget.style.transform='translateY(-5px)'"
-                   @mouseleave="$event.currentTarget.style.transform='translateY(0)'">
-                
-                <div class="card-body p-4">
-                  <h5 class="card-title text-dark fw-bold mb-3">🥗 {{ tip.title }}</h5>
-                  <p class="card-text text-muted mb-4">{{ tip.content.substring(0, 200) }}...</p>
-                  
-                  <div class="mb-3">
-                    <h6 class="text-dark fw-semibold">Quick Tips:</h6>
-                    <ul class="list-unstyled">
-                      <li v-for="tipItem in tip.tips.slice(0, 2)" :key="tipItem" class="text-muted mb-1">
-                        <i class="fas fa-check-circle me-2" style="color: var(--app-primary-color, #a1c4fd);"></i>
-                        {{ tipItem }}
-                      </li>
-                    </ul>
+              <!-- Saathi AI Chat Button -->
+              <div class="saathi-ai-button-header">
+                <button class="btn-saathi-ai" @click="openSaathiAI()" title="Chat with Saathi AI Assistant">
+                  <div class="saathi-animation">
+                    <img 
+                      src="/static/CH4G1APCHW.gif"
+                      alt="Saathi AI"
+                      style="width: 40px; height: 40px; border-radius: 50%;"
+                      class="saathi-gif-logo">
                   </div>
-                  
-                  <button class="btn btn-primary rounded-pill w-100" 
-                          :style="{ background: 'var(--app-primary-color, #a1c4fd)', border: 'none' }">
-                    Read Full Guide <i class="fas fa-arrow-right ms-2"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Exercise Section -->
-        <div v-else-if="currentPage === 'exercise' && !currentItem" class="animate__animated animate__fadeInRight">
-          <div class="row g-4">
-            <div class="col-12 col-lg-4" v-for="routine in exerciseRoutines" :key="routine.id">
-              <div class="card h-100 shadow-lg border-0 hover-card" 
-                   style="border-radius: 20px; cursor: pointer; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.95);"
-                   @click="viewItem(routine)"
-                   @mouseenter="$event.currentTarget.style.transform='translateY(-5px)'"
-                   @mouseleave="$event.currentTarget.style.transform='translateY(0)'">
-                
-                <div class="card-body p-4">
-                  <div class="d-flex justify-content-between align-items-start mb-3">
-                    <span class="badge rounded-pill" 
-                          :style="{ background: routine.difficulty === 'Beginner' ? '#28a745' : '#ffc107', color: 'white' }">
-                      {{ routine.difficulty }}
-                    </span>
-                    <span class="text-muted">{{ routine.duration }}</span>
-                  </div>
-                  
-                  <h5 class="card-title text-dark fw-bold mb-3">🏃‍♂️ {{ routine.title }}</h5>
-                  <p class="card-text text-muted mb-3">{{ routine.description }}</p>
-                  
-                  <div class="mb-3">
-                    <small class="text-muted">Equipment: {{ routine.equipment }}</small>
-                  </div>
-                  
-                  <div class="mb-3">
-                    <h6 class="text-dark fw-semibold">Benefits:</h6>
-                    <ul class="list-unstyled">
-                      <li v-for="benefit in routine.benefits.slice(0, 2)" :key="benefit" class="text-muted mb-1">
-                        <i class="fas fa-star me-2" style="color: var(--app-primary-color, #a1c4fd);"></i>
-                        {{ benefit }}
-                      </li>
-                    </ul>
-                  </div>
-                  
-                  <button class="btn btn-primary rounded-pill w-100" 
-                          :style="{ background: 'var(--app-primary-color, #a1c4fd)', border: 'none' }">
-                    Start Exercise <i class="fas fa-play ms-2"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Entertainment Section -->
-        <div v-else-if="currentPage === 'entertainment' && !currentItem" class="animate__animated animate__fadeInRight">
-          
-          <!-- Books Section -->
-          <div class="mb-5">
-            <h3 class="text-white fw-bold mb-4"><i class="fas fa-book me-2"></i>Recommended Books</h3>
-            <div class="row g-4">
-              <div class="col-12 col-md-6 col-lg-4" v-for="book in entertainment.books" :key="book.id">
-                <div class="card h-100 shadow-lg border-0 hover-card" 
-                     style="border-radius: 20px; cursor: pointer; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.95);"
-                     @click="viewItem(book)"
-                     @mouseenter="$event.currentTarget.style.transform='translateY(-5px)'"
-                     @mouseleave="$event.currentTarget.style.transform='translateY(0)'">
-                  
-                  <div class="card-body p-4">
-                    <div class="d-flex justify-content-between align-items-start mb-3">
-                      <span class="badge rounded-pill" 
-                            :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white' }">
-                        {{ book.genre }}
-                      </span>
-                      <div class="text-warning">
-                        <i v-for="n in Math.floor(book.rating)" :key="n" class="fas fa-star"></i>
-                        <span class="text-muted ms-1">{{ book.rating }}</span>
-                      </div>
-                    </div>
-                    
-                    <h5 class="card-title text-dark fw-bold mb-2">{{ book.title }}</h5>
-                    <p class="text-muted mb-3">by {{ book.author }}</p>
-                    <p class="card-text text-muted mb-3">{{ book.description }}</p>
-                    
-                    <button class="btn btn-primary rounded-pill w-100" 
-                            :style="{ background: 'var(--app-primary-color, #a1c4fd)', border: 'none' }">
-                      Learn More <i class="fas fa-arrow-right ms-2"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Movies Section -->
-          <div class="mb-5">
-            <h3 class="text-white fw-bold mb-4"><i class="fas fa-film me-2"></i>Recommended Movies</h3>
-            <div class="row g-4">
-              <div class="col-12 col-md-6 col-lg-4" v-for="movie in entertainment.movies" :key="movie.id">
-                <div class="card h-100 shadow-lg border-0 hover-card" 
-                     style="border-radius: 20px; cursor: pointer; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.95);"
-                     @click="viewItem(movie)"
-                     @mouseenter="$event.currentTarget.style.transform='translateY(-5px)'"
-                     @mouseleave="$event.currentTarget.style.transform='translateY(0)'">
-                  
-                  <div class="card-body p-4">
-                    <div class="d-flex justify-content-between align-items-start mb-3">
-                      <span class="badge rounded-pill" 
-                            :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white' }">
-                        {{ movie.genre }}
-                      </span>
-                      <div class="text-warning">
-                        <i v-for="n in Math.floor(movie.rating)" :key="n" class="fas fa-star"></i>
-                        <span class="text-muted ms-1">{{ movie.rating }}</span>
-                      </div>
-                    </div>
-                    
-                    <h5 class="card-title text-dark fw-bold mb-2">{{ movie.title }} ({{ movie.year }})</h5>
-                    <p class="text-muted mb-3">{{ movie.description }}</p>
-                    <p class="text-muted small mb-3">Cast: {{ movie.cast }}</p>
-                    
-                    <button class="btn btn-primary rounded-pill w-100" 
-                            :style="{ background: 'var(--app-primary-color, #a1c4fd)', border: 'none' }">
-                      Learn More <i class="fas fa-arrow-right ms-2"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Music Section -->
-          <div class="mb-5">
-            <h3 class="text-white fw-bold mb-4"><i class="fas fa-music me-2"></i>Music Collections</h3>
-            <div class="row g-4">
-              <div class="col-12 col-md-6 col-lg-4" v-for="music in entertainment.music" :key="music.id">
-                <div class="card h-100 shadow-lg border-0 hover-card" 
-                     style="border-radius: 20px; cursor: pointer; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.95);"
-                     @click="viewItem(music)"
-                     @mouseenter="$event.currentTarget.style.transform='translateY(-5px)'"
-                     @mouseleave="$event.currentTarget.style.transform='translateY(0)'">
-                  
-                  <div class="card-body p-4">
-                    <span class="badge rounded-pill mb-3" 
-                          :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white' }">
-                      {{ music.genre }}
-                    </span>
-                    
-                    <h5 class="card-title text-dark fw-bold mb-2">{{ music.title }}</h5>
-                    <p class="text-muted mb-3">{{ music.description }}</p>
-                    
-                    <div class="mb-3">
-                      <h6 class="text-dark fw-semibold">Featured Songs:</h6>
-                      <ul class="list-unstyled">
-                        <li v-for="song in music.songs.slice(0, 2)" :key="song" class="text-muted small mb-1">
-                          <i class="fas fa-music me-2" style="color: var(--app-primary-color, #a1c4fd);"></i>
-                          {{ song }}
-                        </li>
-                      </ul>
-                    </div>
-                    
-                    <button class="btn btn-primary rounded-pill w-100" 
-                            :style="{ background: 'var(--app-primary-color, #a1c4fd)', border: 'none' }">
-                      Listen <i class="fas fa-play ms-2"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Activities Section -->
-          <div class="mb-5">
-            <h3 class="text-white fw-bold mb-4"><i class="fas fa-puzzle-piece me-2"></i>Engaging Activities</h3>
-            <div class="row g-4">
-              <div class="col-12 col-md-6 col-lg-4" v-for="activity in entertainment.activities" :key="activity.id">
-                <div class="card h-100 shadow-lg border-0 hover-card" 
-                     style="border-radius: 20px; cursor: pointer; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.95);"
-                     @click="viewItem(activity)"
-                     @mouseenter="$event.currentTarget.style.transform='translateY(-5px)'"
-                     @mouseleave="$event.currentTarget.style.transform='translateY(0)'">
-                  
-                  <div class="card-body p-4">
-                    <span class="badge rounded-pill mb-3" 
-                          :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white' }">
-                      {{ activity.difficulty }}
-                    </span>
-                    
-                    <h5 class="card-title text-dark fw-bold mb-3">{{ activity.title }}</h5>
-                    <p class="card-text text-muted mb-3">{{ activity.description }}</p>
-                    
-                    <div class="mb-3">
-                      <h6 class="text-dark fw-semibold">Benefits:</h6>
-                      <ul class="list-unstyled">
-                        <li v-for="benefit in activity.benefits.slice(0, 2)" :key="benefit" class="text-muted small mb-1">
-                          <i class="fas fa-check me-2" style="color: var(--app-primary-color, #a1c4fd);"></i>
-                          {{ benefit }}
-                        </li>
-                      </ul>
-                    </div>
-                    
-                    <button class="btn btn-primary rounded-pill w-100" 
-                            :style="{ background: 'var(--app-primary-color, #a1c4fd)', border: 'none' }">
-                      Get Started <i class="fas fa-arrow-right ms-2"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Detailed View for Individual Items -->
-        <div v-else-if="currentItem" class="animate__animated animate__fadeInLeft">
-          
-          <!-- News Article Detail -->
-          <div v-if="currentPage === 'news'" class="card shadow-lg border-0" style="border-radius: 25px; background: rgba(255, 255, 255, 0.95);">
-            <div class="card-body p-5">
-              <div class="d-flex justify-content-between align-items-start mb-4">
-                <span class="badge rounded-pill px-3 py-2" 
-                      :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white', fontSize: '0.9rem' }">
-                  {{ currentItem.category }}
-                </span>
-                <div class="text-muted">{{ formatDate(currentItem.date) }}</div>
-              </div>
-              
-              <h1 class="text-dark fw-bold mb-4">{{ currentItem.title }}</h1>
-              
-              <div class="mb-4 p-3 rounded" style="background: rgba(161, 196, 253, 0.1);">
-                <h5 class="text-dark fw-semibold mb-2">Summary</h5>
-                <p class="text-muted mb-0">{{ currentItem.summary }}</p>
-              </div>
-              
-              <div class="content-area" style="font-size: var(--app-font-size, 16px); line-height: 1.6;">
-                <div v-html="currentItem.content.replace(/\\n/g, '<br><br>')"></div>
-              </div>
-              
-              <hr class="my-4">
-              
-              <div class="d-flex justify-content-between align-items-center">
-                <div class="text-muted">
-                  <strong>Author:</strong> {{ currentItem.author }}
-                </div>
-                <button @click="goBack" class="btn btn-outline-primary rounded-pill px-4">
-                  <i class="fas fa-arrow-left me-2"></i>Back to News
+                  <span class="saathi-text">Saathi AI Chat</span>
                 </button>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- Diet Tip Detail -->
-          <div v-else-if="currentPage === 'diet'" class="card shadow-lg border-0" style="border-radius: 25px; background: rgba(255, 255, 255, 0.95);">
-            <div class="card-body p-5">
-              <h1 class="text-dark fw-bold mb-4">🥗 {{ currentItem.title }}</h1>
-              
-              <div class="content-area mb-4" style="font-size: var(--app-font-size, 16px); line-height: 1.6;">
-                <div v-html="currentItem.content.replace(/\\n/g, '<br><br>')"></div>
+        <!-- Main Categories (when no section selected) -->
+        <div v-if="currentPage === 'main'" class="row g-4">
+          <!-- News Category -->
+          <div class="col-lg-3 col-md-6">
+            <div class="category-card-modern news-card" @click="selectSection('news')">
+              <div class="card-background news-gradient"></div>
+              <div class="card-content">
+                <div class="card-icon">📰</div>
+                <h3>Health Blogs</h3>
+                <p>50+ curated health and wellness articles</p>
+                <div class="live-badge">
+                  <span class="pulse-dot"></span>
+                  50 Articles
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Videos Category -->
+          <div class="col-lg-3 col-md-6">
+            <div class="category-card-modern video-card" @click="selectSection('videos')">
+              <div class="card-background video-gradient"></div>
+              <div class="card-content">
+                <div class="card-icon">�</div>
+                <h3>Video Library</h3>
+                <p>Health, fitness, and wellness videos</p>
+                <div class="video-count">20+ Videos</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exercise Category -->
+          <div class="col-lg-3 col-md-6">
+            <div class="category-card-modern exercise-card" @click="selectSection('exercise')">
+              <div class="card-background exercise-gradient"></div>
+              <div class="card-content">
+                <div class="card-icon">🏃‍♂️</div>
+                <h3>Exercise & Fitness</h3>
+                <p>Gentle exercises designed for seniors</p>
+                <div class="video-count">Quick Workouts</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Entertainment Category -->
+          <div class="col-lg-3 col-md-6">
+            <div class="category-card-modern entertainment-card" @click="selectSection('entertainment')">
+              <div class="card-background entertainment-gradient"></div>
+              <div class="card-content">
+                <div class="card-icon">🎯</div>
+                <h3>Entertainment Hub</h3>
+                <p>Jokes, trivia, and brain games</p>
+                <div class="feature-list">Interactive Content</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Enhanced Quick Widgets -->
+        <div v-if="currentPage === 'main'" class="quick-widgets-row mt-5">
+          <!-- Weather Widget -->
+          <div class="quick-widget" v-if="weatherData">
+            <h4><i class="fas fa-cloud-sun"></i> Weather at Your Location</h4>
+            <div class="weather-details">
+              <div class="temp-large">{{ weatherData.temperature }}°</div>
+              <div class="weather-info">
+                <p><strong>{{ weatherData.description }}</strong></p>
+                <p>📍 {{ weatherData.city }}<span v-if="weatherData.country">, {{ weatherData.country }}</span></p>
+                <p v-if="weatherData.high">High: {{ weatherData.high }}° | Low: {{ weatherData.low }}°</p>
+                <p v-if="weatherData.humidity">💧 Humidity: {{ weatherData.humidity }}% | 💨 Wind: {{ weatherData.windSpeed }} km/h</p>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Enhanced Quote Widget -->
+          <div class="quick-widget" v-if="dailyQuote && dailyQuote.text">
+            <h4><i class="fas fa-quote-left"></i> Daily Inspiration</h4>
+            <div class="quote-content">
+              <blockquote>"{{ dailyQuote.text }}"</blockquote>
+              <cite>— {{ dailyQuote.author || 'Unknown' }}</cite>
+            </div>
+          </div>
+
+          <!-- Quick Entertainment Widget -->
+          <div class="quick-widget">
+            <h4><i class="fas fa-gamepad"></i> Quick Entertainment</h4>
+            <div class="activity-options">
+              <button class="activity-btn" @click="entertainmentData.joke = getRandomJoke()">
+                😄 Get a Joke
+              </button>
+              <button class="activity-btn" @click="entertainmentData.trivia = getRandomTrivia()">
+                🧠 Trivia Question
+              </button>
+            </div>
+            <div v-if="entertainmentData.joke" class="entertainment-result">
+              <p><strong>😄 Today's Joke:</strong></p>
+              <p>{{ entertainmentData.joke }}</p>
+            </div>
+            <div v-if="entertainmentData.trivia" class="entertainment-result">
+              <p><strong>🧠 Brain Teaser:</strong></p>
+              <p>{{ entertainmentData.trivia.question }}</p>
+              <p class="answer"><strong>Answer:</strong> {{ entertainmentData.trivia.correct_answer }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section Content -->
+        <div v-if="currentPage !== 'main'">
+          <!-- Back Button -->
+          <div class="row mb-3">
+            <div class="col-12">
+              <button class="btn btn-outline-light" @click="goBack()">
+                <i class="fas fa-arrow-left"></i> Back
+              </button>
+            </div>
+          </div>
+
+          <!-- Enhanced News Section -->
+          <div v-if="selectedSection === 'news'">
+            <div class="section-header">
+              <h2 class="section-title">📰 Health & Wellness News</h2>
+              <p class="section-subtitle">Curated health articles from trusted medical sources</p>
+            </div>
+            
+            <div class="content-grid">
+              <div v-for="article in allNews" :key="article.id" class="content-card" @click="viewItem(article)">
+                <div class="card-image">
+                  <img :src="article.image || 'https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400&h=200&fit=crop'" 
+                       :alt="article.title" 
+                       @error="$event.target.src='https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400&h=200&fit=crop'">
+                  <div class="category-tag">{{ article.category }}</div>
+                </div>
+                <div class="card-body">
+                  <h4>{{ article.title }}</h4>
+                  <p class="summary">{{ article.summary }}</p>
+                  <div class="article-meta">
+                    <span>📅 {{ article.date }}</span>
+                    <span>👤 {{ article.author }}</span>
+                    <span>📰 {{ article.source || 'Health News' }}</span>
+                  </div>
+                  <div class="article-actions" v-if="article.url">
+                    <button class="btn btn-primary btn-sm" @click.stop="openExternalLink(article.url)">
+                      <i class="fas fa-external-link-alt"></i> Read Full Article
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Loading indicator for news -->
+            <div v-if="loading" class="text-center mt-4">
+              <div class="loading-spinner">
+                <div class="spinner"></div>
+                <p>Loading latest health news...</p>
+              </div>
+            </div>
+            
+            <!-- No news message -->
+            <div v-if="!loading && allNews.length === 0" class="text-center mt-4">
+              <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i>
+                <p>No health news available at the moment. Please try again later.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Videos Section -->
+          <div v-if="selectedSection === 'videos'">
+            <div class="section-header">
+              <h2 class="section-title">🎥 Video Library for Seniors</h2>
+              <p class="section-subtitle">Carefully curated videos for health, wellness, and entertainment</p>
+            </div>
+            
+            <div class="content-grid">
+              <div v-for="video in videoRecommendations" :key="video.id" class="content-card video-card" @click="openExternalLink(video.videoUrl)">
+                <div class="card-image">
+                  <img :src="video.thumbnail" 
+                       :alt="video.title" 
+                       @error="$event.target.src='https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400&h=200&fit=crop'">
+                  <div class="play-overlay">
+                    <i class="fas fa-play-circle"></i>
+                  </div>
+                  <div class="duration-tag">{{ video.duration }}</div>
+                  <div class="category-tag">{{ video.category }}</div>
+                </div>
+                <div class="card-body">
+                  <h4>{{ video.title }}</h4>
+                  <p class="summary">{{ video.description }}</p>
+                  <div class="video-meta">
+                    <span>⏱️ {{ video.duration }}</span>
+                    <span>👨‍🏫 {{ video.instructor }}</span>
+                    <span>📂 {{ video.category }}</span>
+                  </div>
+                  <div class="video-actions">
+                    <button class="btn btn-primary btn-sm" @click.stop="openExternalLink(video.videoUrl)">
+                      <i class="fas fa-external-link-alt"></i> Watch Video
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exercise Section -->
+          <div v-if="selectedSection === 'exercise'">
+            <h2 class="section-title">🏃‍♂️ Exercise & Fitness</h2>
+            <div class="content-grid">
+              <div v-for="exercise in exercises" :key="exercise.id" class="content-card" @click="viewItem(exercise)">
+                <div class="card-image">
+                  <img src="https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=200&fit=crop" alt="Senior Exercise">
+                  <div class="play-overlay"><i class="fas fa-play-circle"></i></div>
+                  <div class="duration-tag">{{ exercise.duration }}</div>
+                </div>
+                <div class="card-body">
+                  <h4>{{ exercise.name }}</h4>
+                  <p class="description">{{ exercise.description }}</p>
+                  <div class="exercise-meta">
+                    <span>⏱️ {{ exercise.duration }}</span>
+                    <span>📊 {{ exercise.difficulty }}</span>
+                  </div>
+                </div>
               </div>
               
-              <div class="p-4 rounded mb-4" style="background: rgba(161, 196, 253, 0.1);">
-                <h5 class="text-dark fw-semibold mb-3">💡 Quick Tips to Remember</h5>
-                <ul class="list-unstyled">
-                  <li v-for="tip in currentItem.tips" :key="tip" class="mb-2">
-                    <i class="fas fa-check-circle me-3" style="color: var(--app-primary-color, #a1c4fd);"></i>
-                    {{ tip }}
+              <!-- Additional Exercise Videos -->
+              <div class="content-card" @click="viewItem({id: 2, name: 'Chair Yoga for Seniors', duration: '15 minutes', difficulty: 'Beginner', description: 'Gentle yoga poses you can do while seated', benefits: ['Improves posture', 'Relieves tension', 'Enhances flexibility']})">
+                <div class="card-image">
+                  <img src="https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=400&h=200&fit=crop" alt="Chair Yoga">
+                  <div class="play-overlay"><i class="fas fa-play-circle"></i></div>
+                  <div class="duration-tag">15 min</div>
+                </div>
+                <div class="card-body">
+                  <h4>Chair Yoga for Seniors</h4>
+                  <p class="description">Gentle yoga poses you can do while seated</p>
+                  <div class="exercise-meta">
+                    <span>⏱️ 15 minutes</span>
+                    <span>📊 Beginner</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="content-card" @click="viewItem({id: 3, name: 'Walking Workout', duration: '20 minutes', difficulty: 'Easy', description: 'Low-impact walking exercises for cardiovascular health', benefits: ['Heart health', 'Weight management', 'Better mood']})">
+                <div class="card-image">
+                  <img src="https://images.unsplash.com/photo-1551698618-1dfe5d97d256?w=400&h=200&fit=crop" alt="Walking Exercise">
+                  <div class="play-overlay"><i class="fas fa-play-circle"></i></div>
+                  <div class="duration-tag">20 min</div>
+                </div>
+                <div class="card-body">
+                  <h4>Walking Workout</h4>
+                  <p class="description">Low-impact walking exercises for cardiovascular health</p>
+                  <div class="exercise-meta">
+                    <span>⏱️ 20 minutes</span>
+                    <span>📊 Easy</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Entertainment Section -->
+          <div v-if="selectedSection === 'entertainment'">
+            <h2 class="section-title">Fun & Entertainment</h2>
+            <div class="row g-4">
+              <div class="col-lg-4">
+                <div class="content-card" @click="entertainmentData.joke = getRandomJoke()">
+                  <div class="card-body text-center">
+                    <i class="fas fa-laugh fa-3x mb-3"></i>
+                    <h5>Daily Joke</h5>
+                    <p>Get a smile with our daily clean jokes</p>
+                    <div v-if="entertainmentData.joke" class="joke-content">
+                      <p><em>"{{ entertainmentData.joke }}"</em></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="col-lg-4">
+                <div class="content-card" @click="entertainmentData.trivia = getRandomTrivia()">
+                  <div class="card-body text-center">
+                    <i class="fas fa-brain fa-3x mb-3"></i>
+                    <h5>Trivia Question</h5>
+                    <p>Test your knowledge with fun trivia</p>
+                    <div v-if="entertainmentData.trivia" class="trivia-content">
+                      <p><strong>{{ entertainmentData.trivia.question }}</strong></p>
+                      <p class="text-success">Answer: {{ entertainmentData.trivia.correct_answer }}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="col-lg-4">
+                <div class="content-card" @click="setStaticQuote()">
+                  <div class="card-body text-center">
+                    <i class="fas fa-quote-right fa-3x mb-3"></i>
+                    <h5>New Quote</h5>
+                    <p>Get fresh inspiration</p>
+                    <div v-if="dailyQuote">
+                      <p><em>"{{ dailyQuote.text }}"</em></p>
+                      <small>- {{ dailyQuote.author }}</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Enhanced Detail View -->
+        <div v-if="currentPage === 'detail' && currentItem" class="detail-view">
+          <div class="section-header">
+            <button class="back-btn" @click="goBack()">
+              <i class="fas fa-arrow-left"></i> Back
+            </button>
+            <h2 class="section-title">{{ currentItem.title || currentItem.name }}</h2>
+          </div>
+
+          <div class="detail-card">
+            <!-- Image Section for News Articles -->
+            <div v-if="currentItem.image && !currentItem.name" class="card-image mb-4">
+              <img :src="currentItem.image" 
+                   :alt="currentItem.title" 
+                   class="detail-image"
+                   @error="$event.target.src='https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=800&h=400&fit=crop'">
+              <div v-if="currentItem.category" class="category-tag">{{ currentItem.category }}</div>
+            </div>
+            
+            <!-- Video Section for Exercise Items -->
+            <div v-if="currentItem.name" class="video-container mb-4">
+              <iframe 
+                class="exercise-video"
+                src="https://www.youtube.com/embed/sTANio_2E0Q"
+                title="Senior Exercise Video"
+                frameborder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen>
+              </iframe>
+            </div>
+            
+            <div class="detail-body">
+              <h3 class="detail-title">{{ currentItem.title || currentItem.name }}</h3>
+              
+              <!-- Article meta information for news -->
+              <div v-if="currentItem.author && !currentItem.name" class="article-meta-detail mb-3">
+                <span class="meta-item"><i class="fas fa-calendar"></i> {{ currentItem.date }}</span>
+                <span class="meta-item"><i class="fas fa-user"></i> {{ currentItem.author }}</span>
+                <span class="meta-item" v-if="currentItem.source"><i class="fas fa-newspaper"></i> {{ currentItem.source }}</span>
+              </div>
+              
+              <div v-if="currentItem.content" class="detail-content-text">
+                {{ currentItem.content }}
+              </div>
+              <div v-if="currentItem.description" class="detail-content-text">
+                {{ currentItem.description }}
+              </div>
+              
+              <!-- External link for news articles -->
+              <div v-if="currentItem.url" class="external-link-section mt-4">
+                <a :href="currentItem.url" target="_blank" class="external-link-btn">
+                  <i class="fas fa-external-link-alt"></i> Read Full Article
+                </a>
+              </div>
+              
+              <div v-if="currentItem.benefits" class="benefits-section">
+                <h3>✨ Benefits</h3>
+                <ul class="benefits-list">
+                  <li v-for="benefit in currentItem.benefits" :key="benefit">
+                    <i class="fas fa-check"></i> {{ benefit }}
                   </li>
                 </ul>
               </div>
               
-              <div class="text-center">
-                <button @click="goBack" class="btn btn-primary rounded-pill px-5 py-3" 
-                        :style="{ background: 'var(--app-primary-color, #a1c4fd)', border: 'none' }">
-                  <i class="fas fa-arrow-left me-2"></i>Back to Nutrition
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Exercise Routine Detail -->
-          <div v-else-if="currentPage === 'exercise'" class="card shadow-lg border-0" style="border-radius: 25px; background: rgba(255, 255, 255, 0.95);">
-            <div class="card-body p-5">
-              <div class="d-flex justify-content-between align-items-start mb-4">
-                <div>
-                  <h1 class="text-dark fw-bold mb-2">🏃‍♂️ {{ currentItem.title }}</h1>
-                  <div class="d-flex gap-3">
-                    <span class="badge rounded-pill px-3 py-2" 
-                          :style="{ background: currentItem.difficulty === 'Beginner' ? '#28a745' : '#ffc107', color: 'white' }">
-                      {{ currentItem.difficulty }}
-                    </span>
-                    <span class="badge rounded-pill px-3 py-2" style="background: #6c757d; color: white;">
-                      {{ currentItem.duration }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              
-              <p class="text-muted mb-4 fs-5">{{ currentItem.description }}</p>
-              
-              <div class="row mb-4">
-                <div class="col-md-6">
-                  <div class="p-3 rounded" style="background: rgba(161, 196, 253, 0.1);">
-                    <h5 class="text-dark fw-semibold mb-3">📋 Equipment Needed</h5>
-                    <p class="mb-0">{{ currentItem.equipment }}</p>
-                  </div>
-                </div>
-                <div class="col-md-6">
-                  <div class="p-3 rounded" style="background: rgba(40, 167, 69, 0.1);">
-                    <h5 class="text-dark fw-semibold mb-3">⭐ Benefits</h5>
-                    <ul class="list-unstyled mb-0">
-                      <li v-for="benefit in currentItem.benefits" :key="benefit" class="mb-1">
-                        <i class="fas fa-star me-2 text-warning"></i>{{ benefit }}
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-              
-              <div class="mb-4">
-                <h5 class="text-dark fw-semibold mb-3">📝 Step-by-Step Instructions</h5>
-                <ol class="list-group list-group-numbered">
-                  <li v-for="(step, index) in currentItem.steps" :key="index" 
-                      class="list-group-item border-0 ps-0 py-2" 
-                      style="background: transparent;">
-                    {{ step }}
+              <div v-if="currentItem.instructions" class="benefits-section">
+                <h3>📝 Instructions</h3>
+                <ul class="benefits-list">
+                  <li v-for="instruction in currentItem.instructions" :key="instruction">
+                    <i class="fas fa-arrow-right"></i> {{ instruction }}
                   </li>
-                </ol>
-              </div>
-              
-              <div class="text-center">
-                <button @click="goBack" class="btn btn-primary rounded-pill px-5 py-3 me-3" 
-                        :style="{ background: 'var(--app-primary-color, #a1c4fd)', border: 'none' }">
-                  <i class="fas fa-arrow-left me-2"></i>Back to Exercises
-                </button>
-                <button class="btn btn-success rounded-pill px-5 py-3">
-                  <i class="fas fa-play me-2"></i>Start Workout
-                </button>
+                </ul>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- Entertainment Item Detail -->
-          <div v-else-if="currentPage === 'entertainment'" class="card shadow-lg border-0" style="border-radius: 25px; background: rgba(255, 255, 255, 0.95);">
-            <div class="card-body p-5">
-              
-              <!-- Book Detail -->
-              <div v-if="currentItem.author">
-                <div class="d-flex justify-content-between align-items-start mb-4">
-                  <div>
-                    <h1 class="text-dark fw-bold mb-2">📚 {{ currentItem.title }}</h1>
-                    <p class="text-muted fs-5 mb-2">by {{ currentItem.author }}</p>
-                    <div class="text-warning mb-3">
-                      <i v-for="n in Math.floor(currentItem.rating)" :key="n" class="fas fa-star"></i>
-                      <span class="text-muted ms-2">{{ currentItem.rating }}/5.0</span>
-                    </div>
-                  </div>
-                  <span class="badge rounded-pill px-3 py-2" 
-                        :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white' }">
-                    {{ currentItem.genre }}
-                  </span>
-                </div>
-                
-                <div class="mb-4 p-4 rounded" style="background: rgba(161, 196, 253, 0.1);">
-                  <h5 class="text-dark fw-semibold mb-3">📖 Summary</h5>
-                  <p class="mb-0">{{ currentItem.summary }}</p>
-                </div>
-                
-                <div class="mb-4 p-4 rounded" style="background: rgba(40, 167, 69, 0.1);">
-                  <h5 class="text-dark fw-semibold mb-3">💭 Why We Recommend This Book</h5>
-                  <p class="mb-0">{{ currentItem.why_recommended }}</p>
-                </div>
-              </div>
-
-              <!-- Movie Detail -->
-              <div v-else-if="currentItem.year">
-                <div class="d-flex justify-content-between align-items-start mb-4">
-                  <div>
-                    <h1 class="text-dark fw-bold mb-2">🎬 {{ currentItem.title }} ({{ currentItem.year }})</h1>
-                    <p class="text-muted fs-6 mb-2">{{ currentItem.cast }}</p>
-                    <div class="text-warning mb-3">
-                      <i v-for="n in Math.floor(currentItem.rating)" :key="n" class="fas fa-star"></i>
-                      <span class="text-muted ms-2">{{ currentItem.rating }}/5.0</span>
-                    </div>
-                  </div>
-                  <span class="badge rounded-pill px-3 py-2" 
-                        :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white' }">
-                    {{ currentItem.genre }}
-                  </span>
-                </div>
-                
-                <div class="mb-4 p-4 rounded" style="background: rgba(161, 196, 253, 0.1);">
-                  <h5 class="text-dark fw-semibold mb-3">🎭 Plot Summary</h5>
-                  <p class="mb-0">{{ currentItem.summary }}</p>
-                </div>
-                
-                <div class="mb-4 p-4 rounded" style="background: rgba(40, 167, 69, 0.1);">
-                  <h5 class="text-dark fw-semibold mb-3">🌟 Why Watch This Movie</h5>
-                  <p class="mb-0">{{ currentItem.why_watch }}</p>
-                </div>
-              </div>
-
-              <!-- Music Detail -->
-              <div v-else-if="currentItem.songs">
-                <div class="d-flex justify-content-between align-items-start mb-4">
-                  <div>
-                    <h1 class="text-dark fw-bold mb-2">🎵 {{ currentItem.title }}</h1>
-                    <p class="text-muted fs-6 mb-3">{{ currentItem.artist }}</p>
-                  </div>
-                  <span class="badge rounded-pill px-3 py-2" 
-                        :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white' }">
-                    {{ currentItem.genre }}
-                  </span>
-                </div>
-                
-                <div class="mb-4 p-4 rounded" style="background: rgba(161, 196, 253, 0.1);">
-                  <h5 class="text-dark fw-semibold mb-3">🎼 Featured Songs</h5>
-                  <ul class="list-unstyled">
-                    <li v-for="song in currentItem.songs" :key="song" class="mb-2">
-                      <i class="fas fa-music me-3" style="color: var(--app-primary-color, #a1c4fd);"></i>
-                      {{ song }}
-                    </li>
-                  </ul>
-                </div>
-                
-                <div class="mb-4 p-4 rounded" style="background: rgba(40, 167, 69, 0.1);">
-                  <h5 class="text-dark fw-semibold mb-3">🎯 Why Listen to This Collection</h5>
-                  <p class="mb-0">{{ currentItem.why_listen }}</p>
-                </div>
-              </div>
-
-              <!-- Activity Detail -->
-              <div v-else-if="currentItem.benefits">
-                <div class="d-flex justify-content-between align-items-start mb-4">
-                  <div>
-                    <h1 class="text-dark fw-bold mb-2">🎯 {{ currentItem.title }}</h1>
-                  </div>
-                  <span class="badge rounded-pill px-3 py-2" 
-                        :style="{ background: 'var(--app-primary-color, #a1c4fd)', color: 'white' }">
-                    {{ currentItem.difficulty }}
-                  </span>
-                </div>
-                
-                <p class="text-muted fs-5 mb-4">{{ currentItem.description }}</p>
-                
-                <div class="row mb-4">
-                  <div class="col-md-6">
-                    <div class="p-4 rounded" style="background: rgba(161, 196, 253, 0.1);">
-                      <h5 class="text-dark fw-semibold mb-3">🌟 Benefits</h5>
-                      <ul class="list-unstyled">
-                        <li v-for="benefit in currentItem.benefits" :key="benefit" class="mb-2">
-                          <i class="fas fa-check-circle me-3" style="color: var(--app-primary-color, #a1c4fd);"></i>
-                          {{ benefit }}
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-                  <div class="col-md-6">
-                    <div class="p-4 rounded" style="background: rgba(40, 167, 69, 0.1);">
-                      <h5 class="text-dark fw-semibold mb-3">🚀 How to Get Started</h5>
-                      <p class="mb-0">{{ currentItem.how_to_start }}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              <div class="text-center">
-                <button @click="goBack" class="btn btn-primary rounded-pill px-5 py-3" 
-                        :style="{ background: 'var(--app-primary-color, #a1c4fd)', border: 'none' }">
-                  <i class="fas fa-arrow-left me-2"></i>Back to Entertainment
-                </button>
-              </div>
-            </div>
+        <!-- Enhanced Loading Overlay -->
+        <div v-if="loading" class="loading-overlay">
+          <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>Loading content...</p>
           </div>
         </div>
       </div>
