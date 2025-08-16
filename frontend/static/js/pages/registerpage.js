@@ -9,6 +9,10 @@ Vue.component("registerpage-component", {
       contactNumber: "",
       profilePicture: null,
       profilePicturePreview: null,
+      dateOfBirth: "",
+      city: "",
+      state: "",
+      country: "",
       errorMessage: "",
       successMessage: "",
     };
@@ -41,6 +45,20 @@ Vue.component("registerpage-component", {
       formData.append("contact_number", this.contactNumber);
       if (this.profilePicture) {
         formData.append("profile_picture", this.profilePicture);
+      }
+      
+      // Add new personal information fields
+      if (this.dateOfBirth) {
+        formData.append("date_of_birth", this.dateOfBirth);
+      }
+      if (this.city) {
+        formData.append("city", this.city);
+      }
+      if (this.state) {
+        formData.append("state", this.state);
+      }
+      if (this.country) {
+        formData.append("country", this.country);
       }
 
       fetch("/api/v1/auth/register", {
@@ -112,6 +130,30 @@ Vue.component("registerpage-component", {
             <div class="col-md-6 text-left mt-3">
               <label class="fw-semibold">Contact Number</label>
               <input v-model="contactNumber" type="text" class="form-control" required>
+            </div>
+            <div class="col-md-6 text-left mt-3">
+              <label class="fw-semibold">Date of Birth</label>
+              <input v-model="dateOfBirth" type="date" class="form-control">
+              <small class="text-muted">Optional</small>
+            </div>
+          </div>
+
+          <!-- Address Information Section -->
+          <div class="row mt-3">
+            <div class="col-12">
+              <h5 class="fw-bold text-dark mb-3">Address Information (Optional)</h5>
+            </div>
+            <div class="col-md-4 text-left">
+              <label class="fw-semibold">City</label>
+              <input v-model="city" type="text" class="form-control" placeholder="Enter your city">
+            </div>
+            <div class="col-md-4 text-left">
+              <label class="fw-semibold">State/Province</label>
+              <input v-model="state" type="text" class="form-control" placeholder="Enter your state">
+            </div>
+            <div class="col-md-4 text-left">
+              <label class="fw-semibold">Country</label>
+              <input v-model="country" type="text" class="form-control" placeholder="Enter your country">
             </div>
           </div>
 

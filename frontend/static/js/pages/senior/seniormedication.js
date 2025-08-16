@@ -8,6 +8,10 @@ Vue.component("senior-medication", {
   },
   mounted() {
     this.fetchMedications();
+    // Apply global display settings
+    if (window.DisplaySettings) {
+      window.DisplaySettings.applySettings();
+    }
   },
   methods: {
     fetchMedications() {

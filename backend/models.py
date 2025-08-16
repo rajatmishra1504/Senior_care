@@ -38,6 +38,12 @@ class User(db.Model, UserMixin):
     profile_pic = db.Column(db.String(255), nullable=True, default='/static/profile-placeholder.png')
     role_id = db.Column(db.Integer, db.ForeignKey("role.id"), nullable=False)
     role = db.relationship("Role", backref="users", lazy=True)
+    
+    # New fields for date of birth and address
+    date_of_birth = db.Column(db.Date, nullable=True)
+    city = db.Column(db.String(100), nullable=True)
+    state = db.Column(db.String(100), nullable=True)
+    country = db.Column(db.String(100), nullable=True)
 
     fs_uniquifier = db.Column(
         db.String(64), unique=True, nullable=False, default=lambda: str(uuid.uuid4())

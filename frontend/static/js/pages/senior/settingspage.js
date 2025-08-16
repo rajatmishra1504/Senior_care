@@ -23,11 +23,35 @@ Vue.component("settings-page", {
         email: "",
         phone: "",
         profile_pic: "",
-        date_of_birth: ""
+        date_of_birth: "",
+        city: "",
+        state: "",
+        country: ""
       },
       connectedCaregivers: [],
       connectedFamily: [],
-      loadingProfile: false
+      loadingProfile: false,
+      // Display & Appearance settings
+      fontSize: 'medium',
+      brightness: 'normal',
+      colorScheme: 'blue',
+      fontSizes: [
+        { value: 'small', label: 'Small', size: '14px' },
+        { value: 'medium', label: 'Medium', size: '16px' },
+        { value: 'large', label: 'Large', size: '18px' },
+        { value: 'xlarge', label: 'Extra Large', size: '22px' }
+      ],
+      brightnessLevels: [
+        { value: 'low', label: 'Low', opacity: '0.8' },
+        { value: 'normal', label: 'Normal', opacity: '1.0' },
+        { value: 'high', label: 'High', opacity: '1.2' }
+      ],
+      colorSchemes: [
+        { value: 'blue', label: 'Blue', primary: '#a1c4fd', secondary: '#c2e9fb' },
+        { value: 'green', label: 'Green', primary: '#84fab0', secondary: '#8fd3f4' },
+        { value: 'purple', label: 'Purple', primary: '#d299c2', secondary: '#fef9d7' },
+        { value: 'orange', label: 'Orange', primary: '#ffeaa7', secondary: '#fab1a0' }
+      ]
     };
   },
   mounted() {
@@ -35,6 +59,8 @@ Vue.component("settings-page", {
     this.setCategory('Family');
     // Load user profile data
     this.loadUserProfile();
+    // Load display settings
+    this.loadDisplaySettings();
   },
   methods: {
     setCategory(category) {
@@ -67,23 +93,145 @@ Vue.component("settings-page", {
     },
     async loadConnections() {
       try {
-        // Load connected caregivers and family members
-        const response = await fetch("/api/v1/user/relationships", {
+        // Load connected caregivers and family members using the correct API
+        const response = await fetch("/api/v1/relationship/connected", {
           headers: {
             "Authorization": `Bearer ${sessionStorage.getItem("token")}`
           }
         });
         if (response.ok) {
-          const data = await response.json();
-          this.connectedCaregivers = data.caregivers || [];
-          this.connectedFamily = data.family || [];
-          console.log("Connections loaded:", data);
+          const connections = await response.json();
+          console.log("Raw connections data:", connections);
+          
+          // Filter and format the connections
+          this.connectedCaregivers = connections
+            .filter(conn => conn.relation_type === 'caregiver')
+            .map(conn => ({
+              id: conn.related_user.id,
+              username: conn.related_user.username,
+              name: conn.related_user.username,
+              email: conn.related_user.email,
+              profile_pic: conn.related_user.profile_pic,
+              role: conn.related_user.role
+            }));
+          
+          this.connectedFamily = connections
+            .filter(conn => conn.relation_type === 'family')
+            .map(conn => ({
+              id: conn.related_user.id,
+              username: conn.related_user.username,
+              name: conn.related_user.username,
+              email: conn.related_user.email,
+              profile_pic: conn.related_user.profile_pic,
+              role: conn.related_user.role
+            }));
+          
+          console.log("Processed caregivers:", this.connectedCaregivers);
+          console.log("Processed family:", this.connectedFamily);
         }
       } catch (error) {
         console.error("Error loading connections:", error);
-        // Fallback: try to get caregivers and family from existing data
-        this.connectedCaregivers = this.caregivers || [];
-        this.connectedFamily = this.familyMembers || [];
+        // Initialize empty arrays if API fails
+        this.connectedCaregivers = [];
+        this.connectedFamily = [];
+      }
+    },
+    getUserInitials(username) {
+      if (!username) return 'U';
+      return username.split(' ').map(name => name.charAt(0).toUpperCase()).join('').slice(0, 2);
+    },
+    getProfileImage(user) {
+      return user.profile_pic || `/static/default-avatar.png`;
+    },
+    formatPhoneNumber(phone) {
+      if (!phone) return 'Not provided';
+      // Simple phone formatting - you can enhance this
+      return phone.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3');
+    },
+
+    getUserAddress() {
+      const { city, state, country } = this.userProfile;
+      
+      // If all address fields are empty, return "India" as default
+      if (!city && !state && !country) {
+        return "India";
+      }
+      
+      // Build address string from available components
+      const addressParts = [];
+      if (city) addressParts.push(city);
+      if (state) addressParts.push(state);
+      if (country) addressParts.push(country);
+      
+      return addressParts.join(", ") || "India";
+    },
+
+    // Display & Appearance methods
+    setFontSize(size) {
+      this.fontSize = size;
+      if (window.DisplaySettings) {
+        window.DisplaySettings.saveSetting('fontSize', size);
+      } else {
+        this.applyDisplaySettings();
+        localStorage.setItem('fontSizeSetting', size);
+      }
+    },
+
+    setBrightness(level) {
+      this.brightness = level;
+      if (window.DisplaySettings) {
+        window.DisplaySettings.saveSetting('brightness', level);
+      } else {
+        this.applyDisplaySettings();
+        localStorage.setItem('brightnessSetting', level);
+      }
+    },
+
+    setColorScheme(scheme) {
+      this.colorScheme = scheme;
+      if (window.DisplaySettings) {
+        window.DisplaySettings.saveSetting('colorScheme', scheme);
+      } else {
+        this.applyDisplaySettings();
+        localStorage.setItem('colorSchemeSetting', scheme);
+      }
+    },
+
+    applyDisplaySettings() {
+      const root = document.documentElement;
+      
+      // Apply font size
+      const fontSizeObj = this.fontSizes.find(f => f.value === this.fontSize);
+      if (fontSizeObj) {
+        root.style.setProperty('--app-font-size', fontSizeObj.size);
+      }
+      
+      // Apply brightness
+      const brightnessObj = this.brightnessLevels.find(b => b.value === this.brightness);
+      if (brightnessObj) {
+        root.style.setProperty('--app-brightness', brightnessObj.opacity);
+      }
+      
+      // Apply color scheme
+      const colorObj = this.colorSchemes.find(c => c.value === this.colorScheme);
+      if (colorObj) {
+        root.style.setProperty('--app-primary-color', colorObj.primary);
+        root.style.setProperty('--app-secondary-color', colorObj.secondary);
+      }
+    },
+
+    loadDisplaySettings() {
+      if (window.DisplaySettings) {
+        const settings = window.DisplaySettings.getCurrentSettings();
+        this.fontSize = settings.fontSize;
+        this.brightness = settings.brightness;
+        this.colorScheme = settings.colorScheme;
+        window.DisplaySettings.applySettings();
+      } else {
+        this.fontSize = localStorage.getItem('fontSizeSetting') || 'medium';
+        this.brightness = localStorage.getItem('brightnessSetting') || 'normal';
+        this.colorScheme = localStorage.getItem('colorSchemeSetting') || 'blue';
+        this.applyDisplaySettings();
       }
     },
     async loadInvitations() {
@@ -332,7 +480,7 @@ Vue.component("settings-page", {
     }
   },
   template: `
-    <div style="min-height: 100vh; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); padding: 40px 0;">
+    <div style="min-height: 100vh; background: linear-gradient(120deg, var(--app-primary-color, #a1c4fd) 0%, var(--app-secondary-color, #c2e9fb) 100%); padding: 40px 0; font-size: var(--app-font-size, 16px); opacity: var(--app-brightness, 1.0);">
       <div class="container">
         <!-- Settings Header -->
         <div class="p-5 shadow-lg text-center"
@@ -342,7 +490,7 @@ Vue.component("settings-page", {
         </div>
 
         <div class="row mt-4">
-          <!-- Sidebar -->
+          <!-- Sidebar Navigation -->
           <div class="col-md-4">
             <ul class="list-group shadow-sm" 
                 style="border-radius: 16px; overflow: hidden;">
@@ -358,18 +506,6 @@ Vue.component("settings-page", {
                 @click="setCategory('Display & Appearance')"
                 style="cursor: pointer; background: rgba(196, 193, 193, 0.4); backdrop-filter: blur(10px); border: none;"
               >Display & Appearance</li>
-              <li 
-                class="list-group-item text-dark fw-semibold"
-                :class="{ active: activeCategory === 'Notifications' }"
-                @click="setCategory('Notifications')"
-                style="cursor: pointer; background: white; backdrop-filter: blur(10px); border: none;"
-              >Notifications</li>
-              <li 
-                class="list-group-item text-dark fw-semibold"
-                :class="{ active: activeCategory === 'Privacy' }"
-                @click="setCategory('Privacy')"
-                style="cursor: pointer; background: rgba(196, 193, 193, 0.4); backdrop-filter: blur(10px); border: none;"
-              >Privacy</li>
               <li 
                 class="list-group-item text-dark fw-semibold"
                 :class="{ active: activeCategory === 'Family' }"
@@ -397,43 +533,70 @@ Vue.component("settings-page", {
                  style="background: white; border-radius: 20px;">
               <!-- Display & Appearance -->
               <div v-if="activeCategory === 'Display & Appearance'">
-                <div class="row g-3 text-center">
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #6a11cb, #2575fc); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Font Size
-                    </button>
+                <h4 class="mb-4 text-center fw-bold">
+                  <i class="fas fa-palette me-2"></i>
+                  Display & Appearance
+                </h4>
+
+                <!-- Font Size Setting -->
+                <div class="mb-4">
+                  <h6 class="fw-bold mb-3">
+                    <i class="fas fa-font me-2"></i>
+                    Font Size
+                  </h6>
+                  <div class="row g-2">
+                    <div v-for="font in fontSizes" :key="font.value" class="col-6 col-md-3">
+                      <button @click="setFontSize(font.value)" 
+                              :class="['btn', 'w-100', 'py-2', fontSize === font.value ? 'btn-primary' : 'btn-outline-primary']"
+                              style="border-radius: 8px;">
+                        {{ font.label }}
+                      </button>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg,rgb(240, 43, 43), #eb5757); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Brightness
-                    </button>
+                  <small class="text-muted mt-2 d-block">Current size: {{ fontSizes.find(f => f.value === fontSize)?.label }}</small>
+                </div>
+
+                <!-- Brightness Setting -->
+                <div class="mb-4">
+                  <h6 class="fw-bold mb-3">
+                    <i class="fas fa-sun me-2"></i>
+                    Brightness
+                  </h6>
+                  <div class="row g-2">
+                    <div v-for="bright in brightnessLevels" :key="bright.value" class="col-6 col-md-4">
+                      <button @click="setBrightness(bright.value)" 
+                              :class="['btn', 'w-100', 'py-2', brightness === bright.value ? 'btn-warning' : 'btn-outline-warning']"
+                              style="border-radius: 8px;">
+                        {{ bright.label }}
+                      </button>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #20c997, #17a085); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Color Scheme
-                    </button>
+                  <small class="text-muted mt-2 d-block">Current level: {{ brightnessLevels.find(b => b.value === brightness)?.label }}</small>
+                </div>
+
+                <!-- Color Scheme Setting -->
+                <div class="mb-4">
+                  <h6 class="fw-bold mb-3">
+                    <i class="fas fa-palette me-2"></i>
+                    Color Scheme
+                  </h6>
+                  <div class="row g-2">
+                    <div v-for="scheme in colorSchemes" :key="scheme.value" class="col-6 col-md-3">
+                      <button @click="setColorScheme(scheme.value)" 
+                              :class="['btn', 'w-100', 'py-2', colorScheme === scheme.value ? 'btn-success' : 'btn-outline-success']"
+                              style="border-radius: 8px;">
+                        {{ scheme.label }}
+                      </button>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg,rgb(66, 176, 77),rgb(124, 173, 71)); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Navigation Bar
-                    </button>
-                  </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #e83e8c, #d21d72); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Theme
-                    </button>
-                  </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Touch Sensitivity
-                    </button>
-                  </div>
+                  <small class="text-muted mt-2 d-block">Current scheme: {{ colorSchemes.find(c => c.value === colorScheme)?.label }}</small>
+                </div>
+
+                <!-- Settings Info -->
+                <div class="alert alert-info mt-4">
+                  <i class="fas fa-info-circle me-2"></i>
+                  <strong>Settings Saved</strong><br>
+                  Your display preferences are automatically saved and will be applied across the application.
                 </div>
               </div>
 
@@ -446,20 +609,26 @@ Vue.component("settings-page", {
                   <p class="mt-2 text-muted">Loading profile information...</p>
                 </div>
                 
-                <div v-else class="row g-4">
+                <div v-else class="row g-4 fade-in">
                   <!-- Profile Header Card -->
                   <div class="col-12">
-                    <div class="card border-0 shadow-lg" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 20px;">
+                    <div class="card border-0 shadow-lg gradient-bg" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 20px;">
                       <div class="card-body p-4 text-white text-center">
                         <div class="row align-items-center">
                           <div class="col-md-4">
                             <div class="profile-img-container position-relative mb-3 mb-md-0">
-                              <img :src="userProfile.profile_pic || '/static/default-avatar.png'" 
-                                   alt="Profile Picture" 
-                                   class="rounded-circle border border-3 border-white shadow"
-                                   style="width: 120px; height: 120px; object-fit: cover;">
-                              <div class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
-                                   style="width: 24px; height: 24px;"></div>
+                              <div v-if="userProfile.profile_pic" class="position-relative">
+                                <img :src="getProfileImage(userProfile)" 
+                                     alt="Profile Picture" 
+                                     class="rounded-circle border border-3 border-white shadow profile-avatar"
+                                     style="width: 120px; height: 120px; object-fit: cover;">
+                              </div>
+                              <div v-else class="rounded-circle border border-3 border-white shadow default-avatar"
+                                   style="width: 120px; height: 120px; margin: 0 auto;">
+                                {{ getUserInitials(userProfile.username) }}
+                              </div>
+                              <div class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white status-indicator"
+                                   style="width: 24px; height: 24px;" title="Online"></div>
                             </div>
                           </div>
                           <div class="col-md-8 text-md-start">
@@ -468,10 +637,20 @@ Vue.component("settings-page", {
                               <i class="fas fa-envelope me-2"></i>
                               {{ userProfile.email || 'No email provided' }}
                             </p>
-                            <p class="mb-0 opacity-75" v-if="userProfile.phone">
+                            <p class="mb-2 opacity-75" v-if="userProfile.phone">
                               <i class="fas fa-phone me-2"></i>
-                              {{ userProfile.phone }}
+                              {{ formatPhoneNumber(userProfile.phone) }}
                             </p>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                              <span class="badge bg-light text-dark px-3 py-2 rounded-pill">
+                                <i class="fas fa-user-friends me-1"></i>
+                                {{ connectedCaregivers.length + connectedFamily.length }} Connections
+                              </span>
+                              <span class="badge bg-success px-3 py-2 rounded-pill">
+                                <i class="fas fa-shield-alt me-1"></i>
+                                Verified Account
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -480,35 +659,43 @@ Vue.component("settings-page", {
 
                   <!-- Personal Information Cards -->
                   <div class="col-md-6">
-                    <div class="card h-100 border-0 shadow-sm" style="border-radius: 15px;">
+                    <div class="card h-100 border-0 shadow-sm info-card" style="border-radius: 15px;">
                       <div class="card-body p-4">
                         <div class="d-flex align-items-center mb-3">
-                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3 info-icon"
                                style="width: 50px; height: 50px; background: linear-gradient(45deg, #6f42c1, #563d7c);">
                             <i class="fas fa-birthday-cake text-white"></i>
                           </div>
-                          <div>
+                          <div class="flex-grow-1">
                             <h6 class="mb-0 text-muted">Date of Birth</h6>
                             <h5 class="mb-0 fw-bold">{{ userProfile.date_of_birth || 'Not provided' }}</h5>
                           </div>
                         </div>
+                        <small class="text-muted">
+                          <i class="fas fa-info-circle me-1"></i>
+                          Used for age-appropriate care recommendations
+                        </small>
                       </div>
                     </div>
                   </div>
 
                   <div class="col-md-6">
-                    <div class="card h-100 border-0 shadow-sm" style="border-radius: 15px;">
+                    <div class="card h-100 border-0 shadow-sm info-card" style="border-radius: 15px;">
                       <div class="card-body p-4">
                         <div class="d-flex align-items-center mb-3">
-                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3 info-icon"
                                style="width: 50px; height: 50px; background: linear-gradient(45deg, #28a745, #20c997);">
-                            <i class="fas fa-id-card text-white"></i>
+                            <i class="fas fa-map-marker-alt text-white"></i>
                           </div>
-                          <div>
-                            <h6 class="mb-0 text-muted">User ID</h6>
-                            <h5 class="mb-0 fw-bold">#{{ userProfile.id || 'N/A' }}</h5>
+                          <div class="flex-grow-1">
+                            <h6 class="mb-0 text-muted">Address</h6>
+                            <h5 class="mb-0 fw-bold">{{ getUserAddress() }}</h5>
                           </div>
                         </div>
+                        <small class="text-muted">
+                          <i class="fas fa-info-circle me-1"></i>
+                          Your current location for local services
+                        </small>
                       </div>
                     </div>
                   </div>
@@ -527,23 +714,46 @@ Vue.component("settings-page", {
                         </div>
                       </div>
                       <div class="card-body pt-0">
-                        <div v-if="connectedCaregivers.length === 0" class="text-center py-3">
-                          <i class="fas fa-user-plus text-muted mb-2" style="font-size: 2rem;"></i>
-                          <p class="text-muted mb-0">No caregivers connected yet</p>
+                        <div v-if="connectedCaregivers.length === 0" class="text-center py-4">
+                          <div class="mb-3">
+                            <i class="fas fa-user-plus text-muted" style="font-size: 3rem; opacity: 0.3;"></i>
+                          </div>
+                          <h6 class="text-muted mb-2">No caregivers connected yet</h6>
+                          <p class="text-muted small mb-3">Connect with professional caregivers to receive personalized care and support.</p>
+                          <button class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-plus me-1"></i>
+                            Invite Caregiver
+                          </button>
                         </div>
                         <div v-else class="row g-3">
-                          <div v-for="caregiver in connectedCaregivers" :key="caregiver.id" class="col-md-6">
-                            <div class="d-flex align-items-center p-3 bg-light rounded-3">
-                              <img :src="caregiver.profile_pic || '/static/default-avatar.png'" 
-                                   alt="Caregiver"
-                                   class="rounded-circle me-3"
-                                   style="width: 45px; height: 45px; object-fit: cover;">
-                              <div class="flex-grow-1">
-                                <h6 class="mb-0 fw-semibold">{{ caregiver.username || caregiver.name }}</h6>
-                                <small class="text-muted">{{ caregiver.email }}</small>
+                          <div v-for="caregiver in connectedCaregivers" :key="caregiver.id" class="col-12">
+                            <div class="d-flex align-items-center p-3 bg-light rounded-3 border-start border-4 border-primary connection-card">
+                              <div class="position-relative me-3 connection-avatar">
+                                <img v-if="caregiver.profile_pic" 
+                                     :src="getProfileImage(caregiver)" 
+                                     alt="Caregiver"
+                                     class="rounded-circle"
+                                     style="width: 50px; height: 50px; object-fit: cover;">
+                                <div v-else class="rounded-circle default-avatar d-flex align-items-center justify-content-center"
+                                     style="width: 50px; height: 50px; font-size: 1.2rem; background: linear-gradient(45deg, #fd7e14, #e8560e);">
+                                  {{ getUserInitials(caregiver.username) }}
+                                </div>
+                                <div class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
+                                     style="width: 12px; height: 12px;" title="Active"></div>
                               </div>
-                              <div class="text-success">
-                                <i class="fas fa-check-circle"></i>
+                              <div class="flex-grow-1">
+                                <h6 class="mb-1 fw-semibold">{{ caregiver.username || caregiver.name }}</h6>
+                                <small class="text-muted d-block">{{ caregiver.email }}</small>
+                                <small class="text-muted">
+                                  <i class="fas fa-user-nurse me-1"></i>
+                                  Professional Caregiver
+                                </small>
+                              </div>
+                              <div class="text-center">
+                                <div class="text-success mb-1">
+                                  <i class="fas fa-check-circle" style="font-size: 1.2rem;"></i>
+                                </div>
+                                <small class="text-muted">Connected</small>
                               </div>
                             </div>
                           </div>
@@ -566,99 +776,52 @@ Vue.component("settings-page", {
                         </div>
                       </div>
                       <div class="card-body pt-0">
-                        <div v-if="connectedFamily.length === 0" class="text-center py-3">
-                          <i class="fas fa-user-friends text-muted mb-2" style="font-size: 2rem;"></i>
-                          <p class="text-muted mb-0">No family members connected yet</p>
+                        <div v-if="connectedFamily.length === 0" class="text-center py-4">
+                          <div class="mb-3">
+                            <i class="fas fa-users text-muted" style="font-size: 3rem; opacity: 0.3;"></i>
+                          </div>
+                          <h6 class="text-muted mb-2">No family members connected yet</h6>
+                          <p class="text-muted small mb-3">Add family members to stay connected and share your health journey together.</p>
+                          <button class="btn btn-outline-success btn-sm">
+                            <i class="fas fa-user-plus me-1"></i>
+                            Add Family Member
+                          </button>
                         </div>
                         <div v-else class="row g-3">
-                          <div v-for="family in connectedFamily" :key="family.id" class="col-md-6">
-                            <div class="d-flex align-items-center p-3 bg-light rounded-3">
-                              <img :src="family.profile_pic || '/static/default-avatar.png'" 
-                                   alt="Family Member"
-                                   class="rounded-circle me-3"
-                                   style="width: 45px; height: 45px; object-fit: cover;">
-                              <div class="flex-grow-1">
-                                <h6 class="mb-0 fw-semibold">{{ family.username || family.name }}</h6>
-                                <small class="text-muted">{{ family.email }}</small>
+                          <div v-for="family in connectedFamily" :key="family.id" class="col-12">
+                            <div class="d-flex align-items-center p-3 bg-light rounded-3 border-start border-4 border-success connection-card">
+                              <div class="position-relative me-3 connection-avatar">
+                                <img v-if="family.profile_pic" 
+                                     :src="getProfileImage(family)" 
+                                     alt="Family Member"
+                                     class="rounded-circle"
+                                     style="width: 50px; height: 50px; object-fit: cover;">
+                                <div v-else class="rounded-circle default-avatar d-flex align-items-center justify-content-center"
+                                     style="width: 50px; height: 50px; font-size: 1.2rem; background: linear-gradient(45deg, #20c997, #198754);">
+                                  {{ getUserInitials(family.username) }}
+                                </div>
+                                <div class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
+                                     style="width: 12px; height: 12px;" title="Active"></div>
                               </div>
-                              <div class="text-success">
-                                <i class="fas fa-heart"></i>
+                              <div class="flex-grow-1">
+                                <h6 class="mb-1 fw-semibold">{{ family.username || family.name }}</h6>
+                                <small class="text-muted d-block">{{ family.email }}</small>
+                                <small class="text-muted">
+                                  <i class="fas fa-heart me-1"></i>
+                                  Family Member
+                                </small>
+                              </div>
+                              <div class="text-center">
+                                <div class="text-success mb-1">
+                                  <i class="fas fa-check-circle" style="font-size: 1.2rem;"></i>
+                                </div>
+                                <small class="text-muted">Connected</small>
                               </div>
                             </div>
                           </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-
-                  <!-- Quick Actions -->
-                  <div class="col-12">
-                    <div class="card border-0 shadow-sm" style="border-radius: 15px;">
-                      <div class="card-header bg-transparent border-0 py-3">
-                        <h5 class="mb-0 fw-bold">
-                          <i class="fas fa-cog me-2"></i>
-                          Quick Actions
-                        </h5>
-                      </div>
-                      <div class="card-body pt-0">
-                        <div class="row g-3">
-                          <div class="col-md-3 col-6">
-                            <button class="btn btn-outline-primary w-100 py-3" style="border-radius: 12px;">
-                              <i class="fas fa-edit d-block mb-2"></i>
-                              <small>Edit Profile</small>
-                            </button>
-                          </div>
-                          <div class="col-md-3 col-6">
-                            <button class="btn btn-outline-success w-100 py-3" style="border-radius: 12px;">
-                              <i class="fas fa-user-plus d-block mb-2"></i>
-                              <small>Add Contact</small>
-                            </button>
-                          </div>
-                          <div class="col-md-3 col-6">
-                            <button class="btn btn-outline-warning w-100 py-3" style="border-radius: 12px;">
-                              <i class="fas fa-key d-block mb-2"></i>
-                              <small>Change Password</small>
-                            </button>
-                          </div>
-                          <div class="col-md-3 col-6">
-                            <button class="btn btn-outline-danger w-100 py-3" style="border-radius: 12px;">
-                              <i class="fas fa-sign-out-alt d-block mb-2"></i>
-                              <small>Sign Out</small>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Notifications -->
-              <div v-if="activeCategory === 'Notifications'">
-                <h4 class="mb-4 text-center fw-bold">
-                  <i class="fas fa-bell me-2"></i>
-                  Notification Settings
-                </h4>
-                <div class="text-center">
-                  <div class="alert alert-info" role="alert">
-                    <i class="fas fa-info-circle me-2"></i>
-                    <strong>Notification Preferences</strong><br>
-                    Manage your notification preferences and alert settings here.
-                  </div>
-                </div>
-              </div>
-
-              <!-- Privacy -->
-              <div v-if="activeCategory === 'Privacy'">
-                <h4 class="mb-4 text-center fw-bold">
-                  <i class="fas fa-shield-alt me-2"></i>
-                  Privacy & Security
-                </h4>
-                <div class="text-center">
-                  <div class="alert alert-info" role="alert">
-                    <i class="fas fa-info-circle me-2"></i>
-                    <strong>Privacy Settings</strong><br>
-                    Manage your privacy preferences and security settings here.
                   </div>
                 </div>
               </div>

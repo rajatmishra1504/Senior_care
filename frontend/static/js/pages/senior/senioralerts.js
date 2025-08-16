@@ -9,6 +9,10 @@ Vue.component("senior-alerts", {
   mounted() {
     this.fetchAlerts();
     this.setupWebSocket();
+    // Apply global display settings
+    if (window.DisplaySettings) {
+      window.DisplaySettings.applySettings();
+    }
   },
   methods: {
     async fetchAlerts() {
@@ -71,7 +75,7 @@ Vue.component("senior-alerts", {
       </button>
       <div v-if="showModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(248, 248, 248, 0.8); backdrop-filter: blur(6px);">
         <div class="modal-dialog modal-dialog-centered modal-lg">
-          <div class="modal-content" style="background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+          <div class="modal-content" style="background: linear-gradient(120deg, var(--app-primary-color, #a1c4fd) 0%, var(--app-secondary-color, #c2e9fb) 100%); border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.2); font-size: var(--app-font-size, 16px); opacity: var(--app-brightness, 1.0);">
             <div class="modal-header border-0">
               <h5 class="modal-title text-dark fw-bold"><i class="fa fa-bell me-2"></i>Alerts & Notifications</h5>
               <button type="button" class="btn-close" @click="closeModal"></button>

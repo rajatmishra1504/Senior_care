@@ -84,6 +84,12 @@ def register():
     password = request.form.get("password")
     role_name = request.form.get("role")
     contact_number = request.form.get("contact_number")
+    
+    # New fields for personal information
+    date_of_birth = request.form.get("date_of_birth")
+    city = request.form.get("city")
+    state = request.form.get("state")
+    country = request.form.get("country")
 
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "User already exists"}), 400
@@ -123,6 +129,15 @@ def register():
             else:
                 return jsonify({"error": "Invalid file type. Please upload PNG, JPG, JPEG, or GIF files."}), 400
 
+    # Parse date of birth if provided
+    parsed_date_of_birth = None
+    if date_of_birth:
+        try:
+            from datetime import datetime
+            parsed_date_of_birth = datetime.strptime(date_of_birth, '%Y-%m-%d').date()
+        except ValueError:
+            return jsonify({"error": "Invalid date format. Please use YYYY-MM-DD format."}), 400
+
     new_user = User(
         username=username,
         email=email,
@@ -131,11 +146,16 @@ def register():
         flagged=False,
         role_id=role.id,
         profile_pic=profile_pic_path,  # Set the profile picture path
+        date_of_birth=parsed_date_of_birth,
+        city=city,
+        state=state,
+        country=country,
     )
     db.session.add(new_user)
     db.session.commit()
 
     print(f"User {username} registered with profile_pic: {profile_pic_path}")
+    print(f"Personal info - DOB: {parsed_date_of_birth}, City: {city}, State: {state}, Country: {country}")
     return jsonify({"message": "User registered successfully"}), 201
 
 

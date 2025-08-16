@@ -198,7 +198,22 @@ def get_current_user():
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
     print(f"Fetching profile for user {user.username} - profile_pic: {user.profile_pic}")
-    return jsonify({"id": user.id,"username": user.username,"email": user.email,"profile_pic":user.profile_pic})
+    
+    # Include the new personal information fields
+    user_data = {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "profile_pic": user.profile_pic,
+        "contact_number": user.contact_number,
+        "role": user.role.name if user.role else None,
+        "date_of_birth": user.date_of_birth.isoformat() if user.date_of_birth else None,
+        "city": user.city,
+        "state": user.state,
+        "country": user.country
+    }
+    
+    return jsonify(user_data)
 
 @api.route("/search-caregivers", methods=["GET"])
 @jwt_required()

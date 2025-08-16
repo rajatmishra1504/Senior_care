@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Display Settings Test - Color Schemes Across Pages</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://unpkg.com/vue@2.7.16/dist/vue.min.js"></script>
+    
+    <!-- Include the global display settings -->
+    <script>
+        // Global Display Settings Manager
+        window.DisplaySettings = {
+          defaults: {
+            fontSize: 'medium',
+            brightness: 'normal',
+            colorScheme: 'blue'
+          },
+
+          fontSizes: [
+            { value: 'small', label: 'Small', size: '14px' },
+            { value: 'medium', label: 'Medium', size: '16px' },
+            { value: 'large', label: 'Large', size: '18px' },
+            { value: 'xlarge', label: 'Extra Large', size: '22px' }
+          ],
+
+          brightnessLevels: [
+            { value: 'low', label: 'Low', opacity: '0.8' },
+            { value: 'normal', label: 'Normal', opacity: '1.0' },
+            { value: 'high', label: 'High', opacity: '1.2' }
+          ],
+
+          colorSchemes: [
+            { value: 'blue', label: 'Blue', primary: '#a1c4fd', secondary: '#c2e9fb' },
+            { value: 'green', label: 'Green', primary: '#84fab0', secondary: '#8fd3f4' },
+            { value: 'purple', label: 'Purple', primary: '#d299c2', secondary: '#fef9d7' },
+            { value: 'orange', label: 'Orange', primary: '#ffeaa7', secondary: '#fab1a0' }
+          ],
+
+          getCurrentSettings() {
+            return {
+              fontSize: localStorage.getItem('fontSizeSetting') || this.defaults.fontSize,
+              brightness: localStorage.getItem('brightnessSetting') || this.defaults.brightness,
+              colorScheme: localStorage.getItem('colorSchemeSetting') || this.defaults.colorScheme
+            };
+          },
+
+          applySettings(settings = null) {
+            const currentSettings = settings || this.getCurrentSettings();
+            const root = document.documentElement;
+            
+            const fontSizeObj = this.fontSizes.find(f => f.value === currentSettings.fontSize);
+            if (fontSizeObj) {
+              root.style.setProperty('--app-font-size', fontSizeObj.size);
+            }
+            
+            const brightnessObj = this.brightnessLevels.find(b => b.value === currentSettings.brightness);
+            if (brightnessObj) {
+              root.style.setProperty('--app-brightness', brightnessObj.opacity);
+            }
+            
+            const colorObj = this.colorSchemes.find(c => c.value === currentSettings.colorScheme);
+            if (colorObj) {
+              root.style.setProperty('--app-primary-color', colorObj.primary);
+              root.style.setProperty('--app-secondary-color', colorObj.secondary);
+            }
+
+            console.log('Global display settings applied:', currentSettings);
+          },
+
+          saveSetting(key, value) {
+            localStorage.setItem(key + 'Setting', value);
+            this.applySettings();
+            // Trigger update for all components
+            window.dispatchEvent(new CustomEvent('displaySettingsChanged', { detail: { key, value } }));
+          },
+
+          init() {
+            this.applySettings();
+            
+            if (!document.querySelector('#global-display-css')) {
+              const style = document.createElement('style');
+              style.id = 'global-display-css';
+              style.textContent = `
+                :root {
+                  --app-font-size: 16px;
+                  --app-brightness: 1.0;
+                  --app-primary-color: #a1c4fd;
+                  --app-secondary-color: #c2e9fb;
+                }
+                
+                body, .container, .main-content {
+                  font-size: var(--app-font-size) !important;
+                }
+                
+                .app-bg {
+                  background: linear-gradient(120deg, var(--app-primary-color) 0%, var(--app-secondary-color) 100%) !important;
+                  opacity: var(--app-brightness);
+                }
+              `;
+              document.head.appendChild(style);
+            }
+          }
+        };
+
+        // Initialize on DOM load
+        document.addEventListener('DOMContentLoaded', () => {
+          window.DisplaySettings.init();
+        });
+    </script>
+    
+    <style>
+        .test-panel {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            max-width: 300px;
+            z-index: 1000;
+        }
+        
+        .page-section {
+            min-height: 300px;
+            margin-bottom: 20px;
+            border-radius: 15px;
+            padding: 20px;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .settings-buttons .btn {
+            margin: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Test Info Panel -->
+        <div class="test-panel">
+            <h6><i class="fas fa-palette"></i> Global Settings Test</h6>
+            <p><strong>Test:</strong> Color schemes apply to all sections</p>
+            <p><strong>Current:</strong> <span id="current-scheme">Blue</span></p>
+            <small>Change settings in Settings tab to see global effects</small>
+        </div>
+        
+        <!-- Navigation Tabs -->
+        <ul class="nav nav-tabs sticky-top bg-white" style="z-index: 100;">
+            <li class="nav-item">
+                <a class="nav-link" :class="{active: currentTab === 'dashboard'}" @click="currentTab = 'dashboard'" href="#">
+                    <i class="fas fa-home"></i> Dashboard
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" :class="{active: currentTab === 'settings'}" @click="currentTab = 'settings'" href="#">
+                    <i class="fas fa-cog"></i> Settings
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" :class="{active: currentTab === 'alerts'}" @click="currentTab = 'alerts'" href="#">
+                    <i class="fas fa-bell"></i> Alerts
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" :class="{active: currentTab === 'medications'}" @click="currentTab = 'medications'" href="#">
+                    <i class="fas fa-pills"></i> Medications
+                </a>
+            </li>
+        </ul>
+        
+        <!-- Dashboard Tab -->
+        <div v-if="currentTab === 'dashboard'" class="app-bg page-section">
+            <div class="container py-4">
+                <h2 class="text-white fw-bold mb-4">Senior Dashboard</h2>
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="card bg-white bg-opacity-75 shadow">
+                            <div class="card-body">
+                                <h5>Welcome, John Senior!</h5>
+                                <p>This dashboard background uses the global color scheme.</p>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <span class="badge bg-primary">Font: <span id="dashboard-font">{{ getCurrentSettings().fontSize }}</span></span>
+                                    <span class="badge bg-success">Brightness: <span id="dashboard-brightness">{{ getCurrentSettings().brightness }}</span></span>
+                                    <span class="badge bg-info">Theme: <span id="dashboard-theme">{{ getCurrentSettings().colorScheme }}</span></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Settings Tab -->
+        <div v-if="currentTab === 'settings'" class="app-bg page-section">
+            <div class="container py-4">
+                <h2 class="text-white fw-bold mb-4">Display Settings</h2>
+                <div class="card bg-white bg-opacity-90 shadow">
+                    <div class="card-body">
+                        <!-- Font Size -->
+                        <div class="mb-4">
+                            <h6 class="fw-bold mb-3"><i class="fas fa-font me-2"></i>Font Size</h6>
+                            <div class="settings-buttons">
+                                <button v-for="font in fontSizes" :key="font.value"
+                                        @click="setFontSize(font.value)" 
+                                        :class="['btn', fontSize === font.value ? 'btn-primary' : 'btn-outline-primary']">
+                                    {{ font.label }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Brightness -->
+                        <div class="mb-4">
+                            <h6 class="fw-bold mb-3"><i class="fas fa-sun me-2"></i>Brightness</h6>
+                            <div class="settings-buttons">
+                                <button v-for="bright in brightnessLevels" :key="bright.value"
+                                        @click="setBrightness(bright.value)" 
+                                        :class="['btn', brightness === bright.value ? 'btn-warning' : 'btn-outline-warning']">
+                                    {{ bright.label }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Color Scheme -->
+                        <div class="mb-4">
+                            <h6 class="fw-bold mb-3"><i class="fas fa-palette me-2"></i>Color Scheme</h6>
+                            <div class="settings-buttons">
+                                <button v-for="color in colorSchemes" :key="color.value"
+                                        @click="setColorScheme(color.value)" 
+                                        :class="['btn', colorScheme === color.value ? 'btn-success' : 'btn-outline-success']">
+                                    {{ color.label }}
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="alert alert-success">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <strong>Global Application:</strong> These settings now apply to all tabs and pages in real-time!
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Alerts Tab -->
+        <div v-if="currentTab === 'alerts'" class="app-bg page-section">
+            <div class="container py-4">
+                <h2 class="text-white fw-bold mb-4">Senior Alerts</h2>
+                <div class="card bg-white bg-opacity-75 shadow">
+                    <div class="card-body">
+                        <h5><i class="fas fa-bell me-2"></i>Alert Center</h5>
+                        <p>This alerts page also uses the global color scheme background.</p>
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Sample alert using global theme colors
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Medications Tab -->
+        <div v-if="currentTab === 'medications'" class="app-bg page-section">
+            <div class="container py-4">
+                <h2 class="text-white fw-bold mb-4">Medications</h2>
+                <div class="card bg-white bg-opacity-75 shadow">
+                    <div class="card-body">
+                        <h5><i class="fas fa-pills me-2"></i>My Medications</h5>
+                        <p>The medications page background also responds to color scheme changes.</p>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card border-primary mb-2">
+                                    <div class="card-body">
+                                        <h6>Sample Medication</h6>
+                                        <small class="text-muted">Theme adapts globally</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data() {
+                return {
+                    currentTab: 'dashboard',
+                    fontSize: 'medium',
+                    brightness: 'normal',
+                    colorScheme: 'blue',
+                    fontSizes: [
+                        { value: 'small', label: 'Small', size: '14px' },
+                        { value: 'medium', label: 'Medium', size: '16px' },
+                        { value: 'large', label: 'Large', size: '18px' },
+                        { value: 'xlarge', label: 'Extra Large', size: '22px' }
+                    ],
+                    brightnessLevels: [
+                        { value: 'low', label: 'Low', opacity: '0.8' },
+                        { value: 'normal', label: 'Normal', opacity: '1.0' },
+                        { value: 'high', label: 'High', opacity: '1.2' }
+                    ],
+                    colorSchemes: [
+                        { value: 'blue', label: 'Blue', primary: '#a1c4fd', secondary: '#c2e9fb' },
+                        { value: 'green', label: 'Green', primary: '#84fab0', secondary: '#8fd3f4' },
+                        { value: 'purple', label: 'Purple', primary: '#d299c2', secondary: '#fef9d7' },
+                        { value: 'orange', label: 'Orange', primary: '#ffeaa7', secondary: '#fab1a0' }
+                    ]
+                };
+            },
+            mounted() {
+                this.loadSettings();
+                this.updateCurrentSchemeDisplay();
+                
+                // Listen for global settings changes
+                window.addEventListener('displaySettingsChanged', () => {
+                    this.loadSettings();
+                    this.updateCurrentSchemeDisplay();
+                });
+            },
+            methods: {
+                getCurrentSettings() {
+                    return window.DisplaySettings ? window.DisplaySettings.getCurrentSettings() : {
+                        fontSize: this.fontSize,
+                        brightness: this.brightness,
+                        colorScheme: this.colorScheme
+                    };
+                },
+                
+                loadSettings() {
+                    if (window.DisplaySettings) {
+                        const settings = window.DisplaySettings.getCurrentSettings();
+                        this.fontSize = settings.fontSize;
+                        this.brightness = settings.brightness;
+                        this.colorScheme = settings.colorScheme;
+                    }
+                },
+                
+                setFontSize(size) {
+                    this.fontSize = size;
+                    if (window.DisplaySettings) {
+                        window.DisplaySettings.saveSetting('fontSize', size);
+                    }
+                },
+                
+                setBrightness(level) {
+                    this.brightness = level;
+                    if (window.DisplaySettings) {
+                        window.DisplaySettings.saveSetting('brightness', level);
+                    }
+                },
+                
+                setColorScheme(scheme) {
+                    this.colorScheme = scheme;
+                    if (window.DisplaySettings) {
+                        window.DisplaySettings.saveSetting('colorScheme', scheme);
+                    }
+                    this.updateCurrentSchemeDisplay();
+                },
+                
+                updateCurrentSchemeDisplay() {
+                    const currentSchemeEl = document.getElementById('current-scheme');
+                    if (currentSchemeEl) {
+                        const colorObj = this.colorSchemes.find(c => c.value === this.colorScheme);
+                        currentSchemeEl.textContent = colorObj ? colorObj.label : 'Unknown';
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

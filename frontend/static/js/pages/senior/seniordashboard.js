@@ -54,6 +54,10 @@ Vue.component("senior-dashboard", {
   },
   mounted() {
     this.initializeDashboard();
+    // Apply global display settings
+    if (window.DisplaySettings) {
+      window.DisplaySettings.applySettings();
+    }
   },
   methods: {
     async initializeDashboard() {
@@ -663,7 +667,7 @@ Vue.component("senior-dashboard", {
   
   template: `
     <div>
-      <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); padding: 40px 0;">
+      <div class="app-bg" style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, var(--app-primary-color, #a1c4fd) 0%, var(--app-secondary-color, #c2e9fb) 100%); padding: 40px 0; font-size: var(--app-font-size, 16px); opacity: var(--app-brightness, 1.0);">
         <div class="container text-center" style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.15); padding: 30px;">
           
           <!-- Profile Header -->

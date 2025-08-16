@@ -1,7 +1,7 @@
 Vue.component("family-settings", {
   data() {
     return {
-      activeCategory: "Family",
+      activeCategory: "Account",
       invitations: [],
       caregivers: [],
       familyMembers: [],
@@ -15,21 +15,54 @@ Vue.component("family-settings", {
       loading: false,
       loadingCaregivers: false,
       loadingFamily: false,
-      message: ""
+      message: "",
+      // User profile data
+      userProfile: {
+        id: null,
+        username: "",
+        email: "",
+        phone: "",
+        profile_pic: "",
+        date_of_birth: "",
+        city: "",
+        state: "",
+        country: ""
+      },
+      connectedSeniors: [],
+      connectedCaregivers: [],
+      loadingProfile: false,
+      // Display & Appearance settings
+      fontSize: 'medium',
+      brightness: 'normal',
+      colorScheme: 'blue',
+      fontSizes: [
+        { value: 'small', label: 'Small', size: '14px' },
+        { value: 'medium', label: 'Medium', size: '16px' },
+        { value: 'large', label: 'Large', size: '18px' },
+        { value: 'xlarge', label: 'Extra Large', size: '22px' }
+      ],
+      brightnessLevels: [
+        { value: 'low', label: 'Low', opacity: '0.8' },
+        { value: 'normal', label: 'Normal', opacity: '1.0' },
+        { value: 'high', label: 'High', opacity: '1.2' }
+      ],
+      colorSchemes: [
+        { value: 'blue', label: 'Blue', primary: '#a1c4fd', secondary: '#c2e9fb' },
+        { value: 'green', label: 'Green', primary: '#84fab0', secondary: '#8fd3f4' },
+        { value: 'purple', label: 'Purple', primary: '#d299c2', secondary: '#fef9d7' },
+        { value: 'orange', label: 'Orange', primary: '#ffeaa7', secondary: '#fab1a0' }
+      ]
     };
   },
   mounted() {
-    // Set default category to Family to show invitations
-    this.setCategory('Family');
+    // Set default category to Account to show profile
+    this.setCategory('Account');
+    // Load user profile data
+    this.loadUserProfile();
+    // Load display settings
+    this.loadDisplaySettings();
   },
   methods: {
-    setCategory(category) {
-      this.activeCategory = category;
-      if (category === 'Family') {
-        this.loadInvitations();
-        this.loadCaregivers();
-      }
-    },
     async loadInvitations() {
       try {
         const response = await fetch("/api/v1/relationship/invitations", {
@@ -271,10 +304,153 @@ Vue.component("family-settings", {
         console.error("Error getting current user ID:", error);
       }
       return null;
+    },
+
+    setCategory(category) {
+      this.activeCategory = category;
+      if (category === 'Family') {
+        this.loadInvitations();
+        this.loadCaregivers();
+      } else if (category === 'Account') {
+        this.loadUserProfile();
+        this.loadConnections();
+      }
+    },
+
+    async loadUserProfile() {
+      this.loadingProfile = true;
+      try {
+        const response = await fetch("/api/v1/user/me", {
+          headers: {
+            "Authorization": `Bearer ${sessionStorage.getItem("token")}`
+          }
+        });
+        if (response.ok) {
+          this.userProfile = await response.json();
+          console.log("User profile loaded:", this.userProfile);
+        }
+      } catch (error) {
+        console.error("Error loading user profile:", error);
+      } finally {
+        this.loadingProfile = false;
+      }
+    },
+
+    async loadConnections() {
+      try {
+        // Load connected seniors and caregivers for family member
+        const response = await fetch("/api/v1/relationship/connected", {
+          headers: {
+            "Authorization": `Bearer ${sessionStorage.getItem("token")}`
+          }
+        });
+        
+        if (response.ok) {
+          const relationships = await response.json();
+          this.connectedSeniors = relationships.filter(rel => rel.related_user.role === 'senior');
+          this.connectedCaregivers = relationships.filter(rel => rel.related_user.role === 'caregiver');
+          console.log("Connected seniors:", this.connectedSeniors);
+          console.log("Connected caregivers:", this.connectedCaregivers);
+        }
+      } catch (error) {
+        console.error("Error loading connections:", error);
+      }
+    },
+
+    // Display & Appearance methods
+    loadDisplaySettings() {
+      if (window.DisplaySettings) {
+        const settings = window.DisplaySettings.getSettings();
+        this.fontSize = settings.fontSize || 'medium';
+        this.brightness = settings.brightness || 'normal';
+        this.colorScheme = settings.colorScheme || 'blue';
+      }
+      this.applyDisplaySettings();
+    },
+
+    setFontSize(size) {
+      this.fontSize = size;
+      this.saveDisplaySetting('fontSize', size);
+      this.applyDisplaySettings();
+    },
+
+    setBrightness(level) {
+      this.brightness = level;
+      this.saveDisplaySetting('brightness', level);
+      this.applyDisplaySettings();
+    },
+
+    setColorScheme(scheme) {
+      this.colorScheme = scheme;
+      this.saveDisplaySetting('colorScheme', scheme);
+      this.applyDisplaySettings();
+    },
+
+    saveDisplaySetting(key, value) {
+      if (window.DisplaySettings) {
+        window.DisplaySettings.saveSetting(key, value);
+      }
+    },
+
+    applyDisplaySettings() {
+      const fontSizeMap = {
+        'small': '14px',
+        'medium': '16px', 
+        'large': '18px',
+        'xlarge': '22px'
+      };
+
+      const brightnessMap = {
+        'low': '0.8',
+        'normal': '1.0',
+        'high': '1.2'
+      };
+
+      const currentScheme = this.colorSchemes.find(s => s.value === this.colorScheme);
+      
+      if (currentScheme) {
+        // Apply color scheme
+        document.documentElement.style.setProperty('--app-primary-color', currentScheme.primary);
+        document.documentElement.style.setProperty('--app-secondary-color', currentScheme.secondary);
+      }
+      
+      // Apply font size
+      document.documentElement.style.setProperty('--app-font-size', fontSizeMap[this.fontSize]);
+      
+      // Apply brightness
+      document.documentElement.style.setProperty('--app-brightness', brightnessMap[this.brightness]);
+    },
+
+    // Helper methods
+    getProfileImage(user) {
+      return user.profile_pic ? user.profile_pic : '/static/profile-placeholder.png';
+    },
+
+    getUserInitials(username) {
+      if (!username) return '?';
+      return username.substring(0, 2).toUpperCase();
+    },
+
+    formatPhoneNumber(phone) {
+      if (!phone) return '';
+      // Simple phone number formatting
+      const cleaned = phone.replace(/\D/g, '');
+      if (cleaned.length === 10) {
+        return `(${cleaned.slice(0,3)}) ${cleaned.slice(3,6)}-${cleaned.slice(6)}`;
+      }
+      return phone;
+    },
+
+    getUserAddress() {
+      const parts = [];
+      if (this.userProfile.city) parts.push(this.userProfile.city);
+      if (this.userProfile.state) parts.push(this.userProfile.state);
+      if (this.userProfile.country) parts.push(this.userProfile.country);
+      return parts.length > 0 ? parts.join(', ') : 'No address provided';
     }
   },
   template: `
-    <div style="min-height: 100vh; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); padding: 40px 0;">
+    <div style="min-height: 100vh; background: linear-gradient(120deg, var(--app-primary-color, #a1c4fd) 0%, var(--app-secondary-color, #c2e9fb) 100%); padding: 40px 0; font-size: var(--app-font-size, 16px); opacity: var(--app-brightness, 1.0);">
       <div class="container">
         <!-- Settings Header -->
         <div class="p-5 shadow-lg text-center"
@@ -302,34 +478,10 @@ Vue.component("family-settings", {
               >Display & Appearance</li>
               <li 
                 class="list-group-item text-dark fw-semibold"
-                :class="{ active: activeCategory === 'Notifications' }"
-                @click="setCategory('Notifications')"
-                style="cursor: pointer; background: white; backdrop-filter: blur(10px); border: none;"
-              >Notifications</li>
-              <li 
-                class="list-group-item text-dark fw-semibold"
-                :class="{ active: activeCategory === 'Privacy' }"
-                @click="setCategory('Privacy')"
-                style="cursor: pointer; background: rgba(196, 193, 193, 0.4); backdrop-filter: blur(10px); border: none;"
-              >Privacy</li>
-              <li 
-                class="list-group-item text-dark fw-semibold"
                 :class="{ active: activeCategory === 'Family' }"
                 @click="setCategory('Family')"
                 style="cursor: pointer; background: white; backdrop-filter: blur(10px); border: none;"
               >Family</li>
-              <li 
-                class="list-group-item text-dark fw-semibold"
-                :class="{ active: activeCategory === 'Caregiver Management' }"
-                @click="setCategory('Caregiver Management')"
-                style="cursor: pointer; background: rgba(196, 193, 193, 0.4); backdrop-filter: blur(10px); border: none;"
-              >Caregiver Management</li>
-              <li 
-                class="list-group-item text-dark fw-semibold"
-                :class="{ active: activeCategory === 'App Tutorial' }"
-                @click="setCategory('App Tutorial')"
-                style="cursor: pointer; background: rgba(196, 193, 193, 0.4); backdrop-filter: blur(10px); border: none;"
-              >App Tutorial</li>
             </ul>
           </div>
 
@@ -339,84 +491,233 @@ Vue.component("family-settings", {
                  style="background: white; border-radius: 20px;">
               <!-- Display & Appearance -->
               <div v-if="activeCategory === 'Display & Appearance'">
-                <div class="row g-3 text-center">
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #6a11cb, #2575fc); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Font Size
-                    </button>
+                <h4 class="mb-4 text-center fw-bold">
+                  <i class="fas fa-palette me-2"></i>
+                  Display & Appearance
+                </h4>
+
+                <!-- Font Size Setting -->
+                <div class="mb-4">
+                  <h6 class="fw-bold mb-3">
+                    <i class="fas fa-font me-2"></i>
+                    Font Size
+                  </h6>
+                  <div class="row g-2">
+                    <div v-for="font in fontSizes" :key="font.value" class="col-6 col-md-3">
+                      <button @click="setFontSize(font.value)" 
+                              :class="['btn', 'w-100', 'py-2', fontSize === font.value ? 'btn-primary' : 'btn-outline-primary']"
+                              style="border-radius: 8px;">
+                        {{ font.label }}
+                      </button>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg,rgb(240, 43, 43), #eb5757); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Brightness
-                    </button>
+                  <small class="text-muted mt-2 d-block">Current size: {{ fontSizes.find(f => f.value === fontSize)?.label }}</small>
+                </div>
+
+                <!-- Brightness Setting -->
+                <div class="mb-4">
+                  <h6 class="fw-bold mb-3">
+                    <i class="fas fa-sun me-2"></i>
+                    Brightness
+                  </h6>
+                  <div class="row g-2">
+                    <div v-for="bright in brightnessLevels" :key="bright.value" class="col-6 col-md-4">
+                      <button @click="setBrightness(bright.value)" 
+                              :class="['btn', 'w-100', 'py-2', brightness === bright.value ? 'btn-warning' : 'btn-outline-warning']"
+                              style="border-radius: 8px;">
+                        {{ bright.label }}
+                      </button>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #20c997, #17a085); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Color Scheme
-                    </button>
+                  <small class="text-muted mt-2 d-block">Current level: {{ brightnessLevels.find(b => b.value === brightness)?.label }}</small>
+                </div>
+
+                <!-- Color Scheme Setting -->
+                <div class="mb-4">
+                  <h6 class="fw-bold mb-3">
+                    <i class="fas fa-palette me-2"></i>
+                    Color Scheme
+                  </h6>
+                  <div class="row g-2">
+                    <div v-for="scheme in colorSchemes" :key="scheme.value" class="col-6 col-md-3">
+                      <button @click="setColorScheme(scheme.value)" 
+                              :class="['btn', 'w-100', 'py-2', colorScheme === scheme.value ? 'btn-success' : 'btn-outline-success']"
+                              style="border-radius: 8px;">
+                        {{ scheme.label }}
+                      </button>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg,rgb(66, 176, 77),rgb(124, 173, 71)); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Navigation Bar
-                    </button>
-                  </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #e83e8c, #d21d72); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Theme
-                    </button>
-                  </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Touch Sensitivity
-                    </button>
-                  </div>
+                  <small class="text-muted mt-2 d-block">Current scheme: {{ colorSchemes.find(c => c.value === colorScheme)?.label }}</small>
+                </div>
+
+                <!-- Settings Info -->
+                <div class="alert alert-info mt-4">
+                  <i class="fas fa-info-circle me-2"></i>
+                  <strong>Settings Saved</strong><br>
+                  Your display preferences are automatically saved and will be applied across the application.
                 </div>
               </div>
 
               <!-- Account -->
               <div v-if="activeCategory === 'Account'">
-                <div class="row g-3 text-center">
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #6f42c1, #563d7c); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      DOB
-                    </button>
+                <div v-if="loadingProfile" class="text-center py-5">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Email ID
-                    </button>
+                  <p class="mt-2 text-muted">Loading profile information...</p>
+                </div>
+                
+                <div v-else class="row g-4 fade-in">
+                  <!-- Profile Header Card -->
+                  <div class="col-12">
+                    <div class="card border-0 shadow-lg gradient-bg" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 20px;">
+                      <div class="card-body p-4 text-white text-center">
+                        <div class="row align-items-center">
+                          <div class="col-md-4">
+                            <div class="profile-img-container position-relative mb-3 mb-md-0">
+                              <div v-if="userProfile.profile_pic" class="position-relative">
+                                <img :src="getProfileImage(userProfile)" 
+                                     alt="Profile Picture" 
+                                     class="rounded-circle border border-3 border-white shadow profile-avatar"
+                                     style="width: 120px; height: 120px; object-fit: cover;">
+                              </div>
+                              <div v-else class="rounded-circle border border-3 border-white shadow default-avatar"
+                                   style="width: 120px; height: 120px; margin: 0 auto;">
+                                {{ getUserInitials(userProfile.username) }}
+                              </div>
+                              <div class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white status-indicator"
+                                   style="width: 24px; height: 24px;" title="Online"></div>
+                            </div>
+                          </div>
+                          <div class="col-md-8 text-md-start">
+                            <h2 class="fw-bold mb-2">{{ userProfile.username || 'Family Member' }}</h2>
+                            <p class="mb-2 opacity-75">
+                              <i class="fas fa-envelope me-2"></i>
+                              {{ userProfile.email || 'No email provided' }}
+                            </p>
+                            <p class="mb-2 opacity-75" v-if="userProfile.phone">
+                              <i class="fas fa-phone me-2"></i>
+                              {{ formatPhoneNumber(userProfile.phone) }}
+                            </p>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                              <span class="badge bg-light text-dark px-3 py-2 rounded-pill">
+                                <i class="fas fa-user-friends me-1"></i>
+                                {{ connectedSeniors.length + connectedCaregivers.length }} Connections
+                              </span>
+                              <span class="badge bg-success px-3 py-2 rounded-pill">
+                                <i class="fas fa-shield-alt me-1"></i>
+                                Verified Account
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #fd7e14, #e8560e); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Contact
-                    </button>
+
+                  <!-- Personal Information Cards -->
+                  <div class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm info-card" style="border-radius: 15px;">
+                      <div class="card-body p-4">
+                        <div class="d-flex align-items-center mb-3">
+                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3 info-icon"
+                               style="width: 50px; height: 50px; background: linear-gradient(45deg, #6f42c1, #563d7c);">
+                            <i class="fas fa-birthday-cake text-white"></i>
+                          </div>
+                          <div class="flex-grow-1">
+                            <h6 class="mb-0 text-muted">Date of Birth</h6>
+                            <h5 class="mb-0 fw-bold">{{ userProfile.date_of_birth || 'Not provided' }}</h5>
+                          </div>
+                        </div>
+                        <small class="text-muted">
+                          <i class="fas fa-info-circle me-1"></i>
+                          Used for age-appropriate family communication
+                        </small>
+                      </div>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Linked Accounts
-                    </button>
+
+                  <div class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm info-card" style="border-radius: 15px;">
+                      <div class="card-body p-4">
+                        <div class="d-flex align-items-center mb-3">
+                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3 info-icon"
+                               style="width: 50px; height: 50px; background: linear-gradient(45deg, #28a745, #20c997);">
+                            <i class="fas fa-map-marker-alt text-white"></i>
+                          </div>
+                          <div class="flex-grow-1">
+                            <h6 class="mb-0 text-muted">Address</h6>
+                            <h5 class="mb-0 fw-bold">{{ getUserAddress() }}</h5>
+                          </div>
+                        </div>
+                        <small class="text-muted">
+                          <i class="fas fa-info-circle me-1"></i>
+                          Your current location for family coordination
+                        </small>
+                      </div>
+                    </div>
                   </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #e83e8c, #d21d72); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Status
-                    </button>
-                  </div>
-                  <div class="col-6">
-                    <button class="btn btn-lg fw-semibold w-100"
-                      style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                      Language
-                    </button>
+
+                  <!-- Connected Seniors Section -->
+                  <div class="col-12">
+                    <div class="card border-0 shadow-sm" style="border-radius: 15px;">
+                      <div class="card-header bg-transparent border-0 py-3">
+                        <div class="d-flex align-items-center">
+                          <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                               style="width: 40px; height: 40px; background: linear-gradient(45deg, #fd7e14, #e8560e);">
+                            <i class="fas fa-user-friends text-white"></i>
+                          </div>
+                          <h5 class="mb-0 fw-bold">Connected Seniors</h5>
+                          <span class="badge bg-primary rounded-pill ms-auto">{{ connectedSeniors.length }}</span>
+                        </div>
+                      </div>
+                      <div class="card-body pt-0">
+                        <div v-if="connectedSeniors.length === 0" class="text-center py-4">
+                          <div class="mb-3">
+                            <i class="fas fa-user-plus text-muted" style="font-size: 3rem; opacity: 0.3;"></i>
+                          </div>
+                          <h6 class="text-muted mb-2">No seniors connected yet</h6>
+                          <p class="text-muted small mb-3">Connect with family seniors to stay in touch and provide support.</p>
+                          <button class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-plus me-1"></i>
+                            Connect with Senior
+                          </button>
+                        </div>
+                        <div v-else class="row g-3">
+                          <div v-for="senior in connectedSeniors" :key="senior.id" class="col-12">
+                            <div class="d-flex align-items-center p-3 bg-light rounded-3 border-start border-4 border-primary connection-card">
+                              <div class="position-relative me-3 connection-avatar">
+                                <img v-if="senior.related_user.profile_pic" 
+                                     :src="getProfileImage(senior.related_user)" 
+                                     alt="Senior"
+                                     class="rounded-circle"
+                                     style="width: 50px; height: 50px; object-fit: cover;">
+                                <div v-else class="rounded-circle default-avatar d-flex align-items-center justify-content-center"
+                                     style="width: 50px; height: 50px; font-size: 1.2rem; background: linear-gradient(45deg, #fd7e14, #e8560e);">
+                                  {{ getUserInitials(senior.related_user.username) }}
+                                </div>
+                                <div class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
+                                     style="width: 12px; height: 12px;" title="Active"></div>
+                              </div>
+                              <div class="flex-grow-1">
+                                <h6 class="mb-1 fw-semibold">{{ senior.related_user.username || senior.related_user.name }}</h6>
+                                <small class="text-muted d-block">{{ senior.related_user.email }}</small>
+                                <small class="text-muted">
+                                  <i class="fas fa-user-friends me-1"></i>
+                                  {{ getDisplayRelationship(senior) }}
+                                </small>
+                              </div>
+                              <div class="text-center">
+                                <div class="text-success mb-1">
+                                  <i class="fas fa-check-circle" style="font-size: 1.2rem;"></i>
+                                </div>
+                                <small class="text-muted">Connected</small>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
