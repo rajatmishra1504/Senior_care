@@ -212,34 +212,42 @@ def emit_read_receipt(sender_id, receiver_id, message_id):
 
 
 # ---------------------------------------------------
-# WebRTC Signaling Events for Real-time Calling
+# WebRTC Signaling Events for Real-time Calling using room_id
 # ---------------------------------------------------
+
+@socketio.on('join_call_room')
+def join_call_room(data):
+    """
+    Client will call this after REST /create or /join
+    data = { 'room_id': str }
+    """
+    try:
+        room_id = data.get('room_id')
+        if room_id:
+            join_room(room_id)
+            print(f"Socket {request.sid} joined call room {room_id}")
+    except Exception as e:
+        print(f"Error joining call room: {e}")
+
 
 @socketio.on('call_offer')
 def handle_call_offer(data):
     """
-    Forward WebRTC SDP offer to the other user.
-    data = { 'to_user_id': int, 'offer': sdp }
+    data = { 'room_id': str, 'offer': sdp }
     """
     try:
-        if request.sid not in user_sessions:
-            return
-
-        sender_id = user_sessions[request.sid]['user_id']
-        to_user_id = data.get('to_user_id')
+        room_id = data.get('room_id')
         offer = data.get('offer')
 
-        if not to_user_id or not offer:
-            emit('error', {'message': 'offer or to_user_id missing'})
+        if not room_id or not offer:
+            emit('error', {'message': 'room_id or offer missing'})
             return
 
-        print(f"[SIGNAL] Offer from {sender_id} to {to_user_id}")
+        print(f"[SIGNAL] Offer in room {room_id}")
         
-        # Send offer to the recipient's personal socket room
         socketio.emit('receive_call_offer', {
-            'from_user_id': sender_id,
             'offer': offer
-        }, room=f"user_{to_user_id}")
+        }, room=room_id, include_self=False)
 
     except Exception as e:
         print(f"Error in handle_call_offer: {e}")
@@ -248,27 +256,21 @@ def handle_call_offer(data):
 @socketio.on('call_answer')
 def handle_call_answer(data):
     """
-    Forward WebRTC SDP answer to the caller.
-    data = { 'to_user_id': int, 'answer': sdp }
+    data = { 'room_id': str, 'answer': sdp }
     """
     try:
-        if request.sid not in user_sessions:
-            return
-
-        sender_id = user_sessions[request.sid]['user_id']
-        to_user_id = data.get('to_user_id')
+        room_id = data.get('room_id')
         answer = data.get('answer')
 
-        if not to_user_id or not answer:
-            emit('error', {'message': 'answer or to_user_id missing'})
+        if not room_id or not answer:
+            emit('error', {'message': 'room_id or answer missing'})
             return
         
-        print(f"[SIGNAL] Answer from {sender_id} to {to_user_id}")
+        print(f"[SIGNAL] Answer in room {room_id}")
         
         socketio.emit('receive_call_answer', {
-            'from_user_id': sender_id,
             'answer': answer
-        }, room=f"user_{to_user_id}")
+        }, room=room_id, include_self=False)
 
     except Exception as e:
         print(f"Error in handle_call_answer: {e}")
@@ -277,27 +279,21 @@ def handle_call_answer(data):
 @socketio.on('ice_candidate')
 def handle_ice_candidate(data):
     """
-    Forward ICE candidate to the other user.
-    data = { 'to_user_id': int, 'candidate': candidateDict }
+    data = { 'room_id': str, 'candidate': candidateDict }
     """
     try:
-        if request.sid not in user_sessions:
-            return
-        
-        sender_id = user_sessions[request.sid]['user_id']
-        to_user_id = data.get('to_user_id')
+        room_id = data.get('room_id')
         candidate = data.get('candidate')
         
-        if not to_user_id or not candidate:
-            emit('error', {'message': 'candidate or to_user_id missing'})
+        if not room_id or not candidate:
+            emit('error', {'message': 'room_id or candidate missing'})
             return
         
-        print(f"[SIGNAL] ICE candidate from {sender_id} to {to_user_id}")
+        print(f"[SIGNAL] ICE candidate in room {room_id}")
         
         socketio.emit('receive_ice_candidate', {
-            'from_user_id': sender_id,
             'candidate': candidate
-        }, room=f"user_{to_user_id}")
+        }, room=room_id, include_self=False)
 
     except Exception as e:
         print(f"Error in handle_ice_candidate: {e}")
@@ -306,19 +302,13 @@ def handle_ice_candidate(data):
 @socketio.on('end_call')
 def handle_end_call(data):
     """
-    Notify other user that call has ended.
-    data = { 'to_user_id': int }
+    Notify others in the room that call has ended.
+    data = { 'room_id': str }
     """
     try:
-        sender_id = user_sessions[request.sid]['user_id']
-        to_user_id = data.get('to_user_id')
-        
-        print(f"[SIGNAL] End call from {sender_id} to {to_user_id}")
-        
-        socketio.emit('call_ended', {
-            'from_user_id': sender_id
-        }, room=f"user_{to_user_id}")
-
+        room_id = data.get('room_id')
+        if room_id:
+            socketio.emit('call_ended', {}, room=room_id, include_self=False)
+            print(f"[SIGNAL] Call ended in room {room_id}")
     except Exception as e:
         print(f"Error in handle_end_call: {e}")
-
