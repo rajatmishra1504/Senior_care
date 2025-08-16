@@ -8,6 +8,24 @@ Vue.component("explore-page", {
         "Local community launches wellness drive for elderly care.",
         "New government scheme offers discounts on medicines for seniors.",
         "Experts suggest simple yoga routines for daily senior fitness."
+      ],
+      dietTips: [
+        "Eat more fiber-rich foods like fruits and whole grains.",
+        "Stay hydrated — aim for 6-8 glasses of water daily.",
+        "Include calcium and vitamin D rich foods for bone health.",
+        "Avoid processed and high-sugar snacks."
+      ],
+      exerciseTips: [
+        "Start your day with 10 minutes of light stretching.",
+        "Practice chair yoga or breathing exercises daily.",
+        "Take short walks after meals to improve digestion.",
+        "Do balance exercises to prevent falls."
+      ],
+      entertainmentOptions: [
+        "Join a local book club or start reading groups online.",
+        "Try puzzle games or crosswords for mental agility.",
+        "Listen to nostalgic music playlists.",
+        "Explore hobbies like painting, gardening, or knitting."
       ]
     };
   },
@@ -19,11 +37,11 @@ Vue.component("explore-page", {
   template: `
     <div style="min-height: 100vh; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); padding: 40px 0;">
       <div class="container text-center">
-        <!-- Header Section with white background -->
+        <!-- Header Section -->
         <div class="p-4 rounded shadow border-0 mb-4"
              style="background: white; border-radius: 20px;">
           <h2 class="text-dark mb-3 fw-bold">{{ message }}</h2>
-          <p class="text-dark fw-medium">This is where you can explore new activities, resources, and recommendations.</p>
+          <p class="text-dark fw-medium">Explore activities, resources, and recommendations for seniors.</p>
         </div>
 
         <!-- Explore Cards -->
@@ -44,7 +62,7 @@ Vue.component("explore-page", {
           </div>
         </div>
 
-        <!-- Details Section with white background -->
+        <!-- Details Section -->
         <div class="mt-5 text-start">
           <div v-if="selectedSection" class="p-4 border rounded shadow-sm"
                style="background: white; border-radius: 20px;">
@@ -55,21 +73,22 @@ Vue.component("explore-page", {
                  'Entertainment' }}
             </h4>
 
-            <!-- Dynamic Content -->
-            <div v-if="selectedSection === 'news'">
-              <ul class="list-unstyled text-dark fw-normal">
-                <li v-for="(headline, index) in newsHeadlines" :key="index" class="mb-2">
-                  • {{ headline }}
-                </li>
-              </ul>
-            </div>
-            <p v-else class="text-dark fw-normal">
-              {{ selectedSection === 'diet'
-                 ? 'Explore healthy meal plans, nutrition facts, and hydration reminders tailored for seniors.'
-                 : selectedSection === 'exercise'
-                 ? 'Learn simple, safe exercises and movement routines to keep you active and healthy.'
-                 : 'Discover books, shows, music, puzzles, and hobbies to enjoy your free time.' }}
-            </p>
+            <!-- Dynamic List Content -->
+            <ul v-if="selectedSection === 'news'" class="list-unstyled text-dark fw-normal">
+              <li v-for="(headline, index) in newsHeadlines" :key="index" class="mb-2">• {{ headline }}</li>
+            </ul>
+
+            <ul v-else-if="selectedSection === 'diet'" class="list-unstyled text-dark fw-normal">
+              <li v-for="(tip, index) in dietTips" :key="index" class="mb-2">• {{ tip }}</li>
+            </ul>
+
+            <ul v-else-if="selectedSection === 'exercise'" class="list-unstyled text-dark fw-normal">
+              <li v-for="(tip, index) in exerciseTips" :key="index" class="mb-2">• {{ tip }}</li>
+            </ul>
+
+            <ul v-else class="list-unstyled text-dark fw-normal">
+              <li v-for="(activity, index) in entertainmentOptions" :key="index" class="mb-2">• {{ activity }}</li>
+            </ul>
           </div>
         </div>
       </div>
