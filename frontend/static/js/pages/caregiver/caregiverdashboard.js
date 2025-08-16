@@ -24,6 +24,11 @@
     };
   },
   methods: {
+    extractLink(message) {
+      const urlRegex = /(https?:\/\/[^\s]+)/g;
+      const match = message.match(urlRegex);
+      return match ? match[0] : null;
+    },
     // Method to fetch user profile details
     fetchUserProfile() {
       fetch("/api/v1/user/me", {
@@ -544,7 +549,16 @@
                     </strong>
                     <small class="text-muted ms-2">{{ alert.timestamp }}</small>
                   </div>
-                  <p class="mb-0 text-dark">{{ alert.message }}</p>
+                  // <p class="mb-0 text-dark">{{ alert.message }}</p>
+                  <p class="mb-0 text-dark">
+                    {{ alert.message.replace(extractLink(alert.message), '') }}
+                  </p>
+                  <p>
+                    <a v-if="extractLink(alert.message)" :href="extractLink(alert.message)" target="_blank">
+                      Join Emergency Call
+                    </a>
+                  </p>
+                  
                 </div>
                 <div class="d-flex flex-column gap-2 ms-3">
                   <button class="btn btn-sm btn-outline-info" 

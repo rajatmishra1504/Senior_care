@@ -303,3 +303,106 @@ def emit_read_receipt(sender_id, receiver_id, message_id):
         
     except Exception as e:
         print(f"Error emitting read receipt: {e}")
+
+
+# ---------------------------------------------------
+# WebRTC Signaling Events for Real-time Calling using room_id
+# ---------------------------------------------------
+
+@socketio.on('join_call_room')
+def join_call_room(data):
+    """
+    Client will call this after REST /create or /join
+    data = { 'room_id': str }
+    """
+    try:
+        room_id = data.get('room_id')
+        if room_id:
+            join_room(room_id)
+            print(f"Socket {request.sid} joined call room {room_id}")
+    except Exception as e:
+        print(f"Error joining call room: {e}")
+
+
+@socketio.on('call_offer')
+def handle_call_offer(data):
+    """
+    data = { 'room_id': str, 'offer': sdp }
+    """
+    try:
+        room_id = data.get('room_id')
+        offer = data.get('offer')
+
+        if not room_id or not offer:
+            emit('error', {'message': 'room_id or offer missing'})
+            return
+
+        print(f"[SIGNAL] Offer in room {room_id}")
+        
+        socketio.emit('receive_call_offer', {
+            'offer': offer
+        }, room=room_id, include_self=False)
+
+    except Exception as e:
+        print(f"Error in handle_call_offer: {e}")
+
+
+@socketio.on('call_answer')
+def handle_call_answer(data):
+    """
+    data = { 'room_id': str, 'answer': sdp }
+    """
+    try:
+        room_id = data.get('room_id')
+        answer = data.get('answer')
+
+        if not room_id or not answer:
+            emit('error', {'message': 'room_id or answer missing'})
+            return
+        
+        print(f"[SIGNAL] Answer in room {room_id}")
+        
+        socketio.emit('receive_call_answer', {
+            'answer': answer
+        }, room=room_id, include_self=False)
+
+    except Exception as e:
+        print(f"Error in handle_call_answer: {e}")
+
+
+@socketio.on('ice_candidate')
+def handle_ice_candidate(data):
+    """
+    data = { 'room_id': str, 'candidate': candidateDict }
+    """
+    try:
+        room_id = data.get('room_id')
+        candidate = data.get('candidate')
+        
+        if not room_id or not candidate:
+            emit('error', {'message': 'room_id or candidate missing'})
+            return
+        
+        print(f"[SIGNAL] ICE candidate in room {room_id}")
+        
+        socketio.emit('receive_ice_candidate', {
+            'candidate': candidate
+        }, room=room_id, include_self=False)
+
+    except Exception as e:
+        print(f"Error in handle_ice_candidate: {e}")
+
+
+@socketio.on('end_call')
+def handle_end_call(data):
+    """
+    Notify others in the room that call has ended.
+    data = { 'room_id': str }
+    """
+    try:
+        room_id = data.get('room_id')
+        if room_id:
+            socketio.emit('call_ended', {}, room=room_id, include_self=False)
+            print(f"[SIGNAL] Call ended in room {room_id}")
+    except Exception as e:
+        print(f"Error in handle_end_call: {e}")
