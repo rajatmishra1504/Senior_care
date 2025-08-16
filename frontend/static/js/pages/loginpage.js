@@ -22,11 +22,20 @@ Vue.component("loginpage-component", {
         .then(function (response) {
           return response.json().then(function (data) {
             if (response.ok) {
+              // Store both access and refresh tokens
               sessionStorage.setItem("token", data.access_token);
               sessionStorage.setItem("role", data.role);
-              // Store token in localStorage for API usage
-              if (data.access_token) {
-                localStorage.setItem("access_token", data.access_token);
+              
+              // Store in localStorage for persistence
+              localStorage.setItem("access_token", data.access_token);
+              if (data.refresh_token) {
+                localStorage.setItem("refresh_token", data.refresh_token);
+              }
+              
+              // Store token expiration time for automatic refresh
+              if (data.expires_in) {
+                const expirationTime = Date.now() + (data.expires_in * 1000);
+                localStorage.setItem("token_expires_at", expirationTime);
               }
 
               if (data.role === "family") {

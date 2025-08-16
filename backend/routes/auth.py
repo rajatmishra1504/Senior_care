@@ -3,17 +3,23 @@ from flask_security.utils import verify_password, hash_password
 from backend.models import db, User, Role, RevokedToken
 from flask_jwt_extended import (
     create_access_token,
+    create_refresh_token,
     jwt_required,
     JWTManager,
     get_jwt,
     get_jwt_identity,
 )
+from datetime import timedelta
 
 
 # jwt management
 def init_jwt(app):
     app.config["JWT_SECRET_KEY"] = "your_jwt_secret_key"
     app.config["JWT_TOKEN_LOCATION"] = ["headers"]
+    # Extend token expiration to 4 hours for better user experience
+    app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=4)
+    # Refresh token expires in 30 days
+    app.config["JWT_REFRESH_TOKEN_EXPIRES"] = timedelta(days=30)
 
     jwt = JWTManager(app)
 
@@ -47,11 +53,17 @@ def login():
     if user and verify_password(password, user.password):
         if user.flagged:
             return jsonify({"error": "Your account has been flagged"}), 403
+        
+        # Create both access and refresh tokens
         access_token = create_access_token(identity=str(user.id))
-        return (
-            jsonify(access_token=access_token, role=user.role.name),
-            200,
-        )
+        refresh_token = create_refresh_token(identity=str(user.id))
+        
+        return jsonify(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            role=user.role.name,
+            expires_in=14400  # 4 hours in seconds
+        ), 200
     return jsonify({"error": "Invalid credentials"}), 401
 
 
@@ -74,6 +86,32 @@ def logout():
 
     except Exception as e:
         return jsonify({"error": "Logout failed", "details": str(e)}), 500
+
+
+@auth_bp.route("/refresh", methods=["POST"])
+@jwt_required(refresh=True)
+def refresh():
+    '''Function to refresh access token using refresh token'''
+    try:
+        current_user_id = get_jwt_identity()
+        
+        # Verify user still exists and is not flagged
+        user = User.query.get(current_user_id)
+        if not user:
+            return jsonify({"error": "User not found"}), 404
+        if user.flagged:
+            return jsonify({"error": "Account flagged"}), 403
+            
+        # Create new access token
+        new_access_token = create_access_token(identity=str(user.id))
+        
+        return jsonify(
+            access_token=new_access_token,
+            expires_in=14400  # 4 hours in seconds
+        ), 200
+        
+    except Exception as e:
+        return jsonify({"error": "Token refresh failed", "details": str(e)}), 500
 
 
 @auth_bp.route("/register", methods=["POST"])

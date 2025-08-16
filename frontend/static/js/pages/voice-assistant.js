@@ -42,7 +42,14 @@ const VoiceAssistantPage = {
       // Processing control
       isProcessing: false,
       currentChatId: null,
-      pollingCancelled: false
+      pollingCancelled: false,
+      
+      // Voice response settings
+      enableVoiceResponse: true,
+      voiceResponseOptions: [
+        { value: true, label: 'Text + Voice Response', icon: 'fas fa-volume-up' },
+        { value: false, label: 'Text Only Response', icon: 'fas fa-comment' }
+      ]
     };
   },
   
@@ -50,9 +57,32 @@ const VoiceAssistantPage = {
     this.loadConversations();
     this.setupAutoScroll();
     this.checkMicrophonePermission();
+    this.loadUserPreferences();
+    
+    // Initialize TokenManager if not already available
+    if (!window.TokenManager) {
+      console.warn('TokenManager not available, using fallback authentication');
+    }
   },
   
   methods: {
+    // Helper method for authenticated requests with fallback
+    async authenticatedFetch(url, options = {}) {
+      if (window.TokenManager) {
+        return await window.TokenManager.fetch(url, options);
+      } else {
+        // Fallback to traditional method
+        const token = sessionStorage.getItem('token');
+        return await fetch(url, {
+          ...options,
+          headers: {
+            ...options.headers,
+            'Authorization': `Bearer ${token}`
+          }
+        });
+      }
+    },
+
     async checkMicrophonePermission() {
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -85,20 +115,8 @@ const VoiceAssistantPage = {
     async loadConversations() {
       this.loadingHistory = true;
       try {
-        const response = await fetch('/api/v1/voice_assistant/conversations', {
-          headers: {
-            'Authorization': `Bearer ${sessionStorage.getItem('token')}`
-          }
-        });
-        
-        // Handle authentication errors
-        if (response.status === 401) {
-          console.error('Authentication failed loading conversations - token expired');
-          this.showNotification('Session expired. Please login again.', 'error');
-          // Redirect to login
-          window.location.href = '/login';
-          return;
-        }
+        // Use helper method for authenticated request
+        const response = await this.authenticatedFetch('/api/v1/voice_assistant/conversations');
         
         if (response.ok) {
           this.conversations = await response.json();
@@ -118,20 +136,8 @@ const VoiceAssistantPage = {
     
     async loadConversation(date) {
       try {
-        const response = await fetch(`/api/v1/voice_assistant/conversation/${date}`, {
-          headers: {
-            'Authorization': `Bearer ${sessionStorage.getItem('token')}`
-          }
-        });
-        
-        // Handle authentication errors
-        if (response.status === 401) {
-          console.error('Authentication failed loading conversation - token expired');
-          this.showNotification('Session expired. Please login again.', 'error');
-          // Redirect to login
-          window.location.href = '/login';
-          return;
-        }
+        // Use helper method for authenticated request
+        const response = await this.authenticatedFetch(`/api/v1/voice_assistant/conversation/${date}`);
         
         if (response.ok) {
           const chats = await response.json();
@@ -168,27 +174,15 @@ const VoiceAssistantPage = {
       this.isTyping = true;
       
       try {
-        // Send text directly to backend
+        // Send text directly to backend using helper method
         const formData = new FormData();
         formData.append('text', userMessage);
         formData.append('lang', this.selectedLanguage);
         
-        const response = await fetch('/api/v1/voice_assistant/', {
+        const response = await this.authenticatedFetch('/api/v1/voice_assistant/', {
           method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${sessionStorage.getItem('token')}`
-          },
           body: formData
         });
-        
-        // Handle authentication errors
-        if (response.status === 401) {
-          console.error('Authentication failed - token expired');
-          this.showNotification('Session expired. Please login again.', 'error');
-          // Redirect to login
-          window.location.href = '/login';
-          return;
-        }
         
         if (!response.ok) {
           throw new Error(`Server error: ${response.status}`);
@@ -333,11 +327,9 @@ const VoiceAssistantPage = {
       this.isTyping = true;
       
       try {
-        const response = await fetch('/api/v1/voice_assistant/', {
+        // Use helper method for authenticated request
+        const response = await this.authenticatedFetch('/api/v1/voice_assistant/', {
           method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${sessionStorage.getItem('token')}`
-          },
           body: formData
         });
         
@@ -385,23 +377,8 @@ const VoiceAssistantPage = {
         }
         
         try {
-          const response = await fetch(`/api/v1/voice_assistant/response/${chatId}`, {
-            headers: {
-              'Authorization': `Bearer ${sessionStorage.getItem('token')}`
-            }
-          });
-          
-          // Handle authentication errors
-          if (response.status === 401) {
-            console.error('Authentication failed during polling - token expired');
-            this.showNotification('Session expired. Please login again.', 'error');
-            this.isTyping = false;
-            this.sendingMessage = false;
-            this.isProcessing = false;
-            // Redirect to login
-            window.location.href = '/login';
-            return;
-          }
+          // Use helper method for authenticated request
+          const response = await this.authenticatedFetch(`/api/v1/voice_assistant/response/${chatId}`);
           
           if (!response.ok) {
             throw new Error(`Server error: ${response.status}`);
@@ -423,8 +400,10 @@ const VoiceAssistantPage = {
             this.currentChatId = null;
             this.scrollToBottom();
             
-            // Speak the response
-            this.speakResponse(data.ai_response);
+            // Speak the response only if voice response is enabled
+            if (this.enableVoiceResponse) {
+              this.speakResponse(data.ai_response);
+            }
             
             // Refresh conversations list
             this.loadConversations();
@@ -504,6 +483,35 @@ const VoiceAssistantPage = {
         event.preventDefault();
         this.sendTextMessage();
       }
+    },
+    
+    loadUserPreferences() {
+      // Load voice response preference from localStorage
+      const savedVoiceResponse = localStorage.getItem('voice_assistant_enable_voice_response');
+      if (savedVoiceResponse !== null) {
+        this.enableVoiceResponse = JSON.parse(savedVoiceResponse);
+      }
+    },
+    
+    saveUserPreferences() {
+      // Save voice response preference to localStorage
+      localStorage.setItem('voice_assistant_enable_voice_response', JSON.stringify(this.enableVoiceResponse));
+    }
+  },
+  
+  watch: {
+    enableVoiceResponse(newValue) {
+      this.saveUserPreferences();
+      
+      // Show a brief notification about the change
+      const message = newValue 
+        ? 'Voice responses enabled - AI will speak responses' 
+        : 'Voice responses disabled - Text only mode';
+      
+      // You can replace this with a more elegant notification system
+      setTimeout(() => {
+        console.log(message);
+      }, 100);
     }
   },
   
@@ -538,14 +546,32 @@ const VoiceAssistantPage = {
           </div>
         </div>
         
-        <!-- Language Selection -->
+        <!-- Language Selection and Voice Settings -->
         <div class="sidebar-footer">
-          <label class="form-label small">Language</label>
-          <select v-model="selectedLanguage" class="form-select form-select-sm">
-            <option v-for="lang in languages" :value="lang.code" :key="lang.code">
-              {{ lang.name }}
-            </option>
-          </select>
+          <div class="mb-3">
+            <label class="form-label small">Language</label>
+            <select v-model="selectedLanguage" class="form-select form-select-sm">
+              <option v-for="lang in languages" :value="lang.code" :key="lang.code">
+                {{ lang.name }}
+              </option>
+            </select>
+          </div>
+          
+          <div class="mb-3">
+            <label class="form-label small">Response Type</label>
+            <div class="voice-response-options">
+              <div 
+                v-for="option in voiceResponseOptions" 
+                :key="option.value"
+                class="response-option"
+                :class="{ 'active': enableVoiceResponse === option.value }"
+                @click="enableVoiceResponse = option.value"
+              >
+                <i :class="option.icon"></i>
+                <span class="option-label">{{ option.label }}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       
@@ -560,6 +586,10 @@ const VoiceAssistantPage = {
             {{ selectedConversation ? conversations.find(c => c.date === selectedConversation)?.display_date || 'Chat' : 'New Conversation' }}
           </h4>
           <div class="header-actions">
+            <div class="response-mode-indicator">
+              <i :class="enableVoiceResponse ? 'fas fa-volume-up' : 'fas fa-comment'"></i>
+              <span class="mode-text">{{ enableVoiceResponse ? 'Voice + Text' : 'Text Only' }}</span>
+            </div>
             <span v-if="isTyping" class="typing-indicator">
               <i class="fas fa-circle"></i>
               <i class="fas fa-circle"></i>

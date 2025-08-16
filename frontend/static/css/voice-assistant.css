@@ -148,6 +148,28 @@
   font-weight: 500;
 }
 
+.response-mode-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(102, 126, 234, 0.1);
+  border: 1px solid rgba(102, 126, 234, 0.2);
+  border-radius: 20px;
+  font-size: 0.85rem;
+  color: #667eea;
+  font-weight: 500;
+  margin-right: 15px;
+}
+
+.response-mode-indicator i {
+  font-size: 0.9rem;
+}
+
+.mode-text {
+  white-space: nowrap;
+}
+
 .typing-indicator i {
   font-size: 0.6rem;
   animation: pulse 1.5s ease-in-out infinite;
@@ -501,4 +523,57 @@
 
 .fa-3x {
   font-size: 3em;
+}
+
+/* Voice Response Options */
+.voice-response-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.response-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 2px solid rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 0.9rem;
+}
+
+.response-option:hover {
+  background: rgba(102, 126, 234, 0.1);
+  border-color: rgba(102, 126, 234, 0.3);
+  transform: translateY(-1px);
+}
+
+.response-option.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-color: #667eea;
+  color: white;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+}
+
+.response-option i {
+  font-size: 1.1rem;
+  width: 20px;
+  text-align: center;
+}
+
+.response-option .option-label {
+  font-weight: 500;
+  flex: 1;
+}
+
+.response-option.active .option-label {
+  color: white;
+}
+
+/* Improved sidebar footer spacing */
+.sidebar-footer .mb-3:last-child {
+  margin-bottom: 0 !important;
 }
