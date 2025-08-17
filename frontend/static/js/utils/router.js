@@ -265,7 +265,7 @@ const routes = [
   { path: "/senior/alerts", component: AlertsPage, meta: { requiresAuth: true } },
   { path: "/senior/messages", component: MessagesPage, meta: { requiresAuth: true } },
   { path: "/messages", component: MessagesPage, meta: { requiresAuth: true } },
-  { path: "/senior/events", component: EventsPage, meta: { requiresAuth: true } },
+  { path: "/events", component: EventsPage, meta: { requiresAuth: true } },
   { path: "/daily-activities", component: DailyActivities, meta: { requiresAuth: true } },
   { path: "/caregiver/settings", component: CaregiverSettingsPage, meta: { requiresAuth: true } },
   { path: "/senior/:id", component: SeniorProfile, meta: { requiresAuth: true } },

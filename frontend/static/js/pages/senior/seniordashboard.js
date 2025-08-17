@@ -515,7 +515,7 @@ Vue.component("senior-dashboard", {
     },
 
     viewEvents() {
-      this.showEventsModal = true;
+      this.$router.push('/events');
     },
 
     goToMedications() {

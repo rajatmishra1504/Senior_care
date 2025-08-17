@@ -35,6 +35,7 @@ def get_events():
 def get_accepted_events():
     '''Function to get all events accepted by the senior'''
     user_id = get_jwt_identity()
+    print("userid   ",user_id)
     user = User.query.get(user_id)
     if not user:
         return jsonify({"error": "User not found"}), 404
@@ -42,21 +43,27 @@ def get_accepted_events():
     reminders_q = Reminder.query.filter(
         Reminder.senior_id == user_id,
         Reminder.is_active == True,
-        Reminder.time >= now.time(),
         Reminder.is_event == True,
-        Reminder.is_appointment == False,
-        Reminder.start_date <= now.date(),  
+        Reminder.is_appointment == False, 
         Reminder.is_done == False
     ).order_by(Reminder.start_date, Reminder.time).all()
     results = []
     for r in reminders_q:
+        event = Events.query.get(r.event_id)
         results.append({
-            "id": r.id,
-            "title": r.title,
-            "message": r.message,
-            "time": r.time.strftime("%H:%M"),
-            "date": r.start_date.strftime("%Y-%m-%d")
+        "id": r.event_id,                 
+        "title": r.title.split("Event: ")[1],
+        "message": r.message,
+        "time": r.time.strftime("%H:%M"),
+        "date": r.start_date.strftime("%Y-%m-%d"),
+        "location": event.location if event else None,
+        "link": event.link if event and event.location == "virtual" else None,
+        "city": event.city if event else None,
+        "description": event.description if event else None
         })
+
+    
+    print(results)
     return jsonify({"accepted events": results}), 200
 
 
