@@ -1011,7 +1011,8 @@ Vue.component("schedule-reminder", {
                         
                         <div class="d-flex align-items-center">
                           <div class="me-4">
-                              <span v-if="getRealTimeStatus(schedule) === 'completed'" class="badge bg-success px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
+                              <!-- Status badges commented out due to timing issues -->
+                              <!-- <span v-if="getRealTimeStatus(schedule) === 'completed'" class="badge bg-success px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
                                 <i class="fa fa-check me-1"></i>Done
                               </span>
                               <span v-if="getRealTimeStatus(schedule) === 'pending'" class="badge bg-warning px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
@@ -1022,7 +1023,7 @@ Vue.component("schedule-reminder", {
                               </span>
                               <span v-if="getRealTimeStatus(schedule) === 'missed'" class="badge bg-danger px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
                                 <i class="fa fa-times me-1"></i>Missed
-                              </span>
+                              </span> -->
                           </div>
                           
                           <div v-if="schedule.status === 'pending'" class="btn-group me-4">
