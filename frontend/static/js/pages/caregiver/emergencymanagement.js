@@ -5,55 +5,64 @@ Vue.component("emergency-management", {
       emergencyMessages: []
     };
   },
-  
+
   mounted() {
     this.loadEmergencyMessages();
   },
-  
+
   methods: {
+    // Fetch missed emergency activities from backend
     loadEmergencyMessages() {
-      // Simple demo emergency messages
-      this.emergencyMessages = [
-        {
-          id: 1,
-          seniorName: 'Pradhan Ji',
-          message: 'Pradhan Ji contacted you - he is experiencing chest pain and needs immediate assistance',
-          time: '10:30 AM',
-          priority: 'High'
-        },
-        {
-          id: 2,
-          seniorName: 'sharma uncle',
-          message: 'Sharma uncle\'s daughter contacted you - her father has fallen in the bathroom and cannot get up',
-          time: '9:15 AM',
-          priority: 'High'
-        },
-        {
-          id: 3,
-          seniorName: 'Banrakash',
-          message: 'System Alert: Mr. Banrakash has shown no movement activity for 6 hours - inactivity detected',
-          time: '8:45 AM',
-          priority: 'Medium'
-        },
-        {
-          id: 4,
-          seniorName: 'Gupta Uncle',
-          message: 'Gupta Uncle contacted you - he feels dizzy and confused after missing his breakfast',
-          time: '8:00 AM',
-          priority: 'Low'
+      this.loading = true;
+      fetch("/api/v1/alerts/caregiver/missed", {
+        method: "GET",
+        headers: {
+          "Authorization": "Bearer " + sessionStorage.getItem("token"),
+          "Content-Type": "application/json"
         }
-      ];
-      
-      this.loading = false;
+      })
+      .then(res => {
+        if (!res.ok) throw new Error("Unable to load emergency alerts");
+        return res.json();
+      })
+      .then(data => {
+        // The API returns an array of missed activities (reminders/appointments/events)
+        // Transform the API data into your frontend format if needed
+        this.emergencyMessages = (data || []).map(item => ({
+          id: item.id,
+          seniorName: item.senior_name,
+          message: `${item.title} - ${item.description || ""}`.replace(/ - $/, ""),
+          time: this.formatTime(item.scheduled_time),
+          priority: item.missed_count > 0 ? "High" : "Medium" // or adjust this logic
+        }));
+        this.loading = false;
+      })
+      .catch(err => {
+        console.error("Failed to load emergency messages:", err);
+        this.loading = false;
+        this.emergencyMessages = [];
+      });
     },
-    
+
+    // Format ISO date/time string to HH:MM AM/PM
+    formatTime(isoString) {
+      if (!isoString) return "";
+      const d = new Date(isoString);
+      let hours = d.getHours();
+      const minutes = d.getMinutes().toString().padStart(2, '0');
+      const ampm = hours >= 12 ? "PM" : "AM";
+      hours = hours % 12;
+      if (hours === 0) hours = 12;
+      return `${hours}:${minutes} ${ampm}`;
+    },
+
     contactSenior(emergency) {
       const response = confirm(`Contact ${emergency.seniorName} about: ${emergency.message}?`);
       if (response) {
         alert(`Contacting ${emergency.seniorName}...`);
       }
     },
-    
+
     dismissAlert(emergencyId) {
       const response = confirm('Dismiss this emergency alert?');
       if (response) {
@@ -61,7 +70,7 @@ Vue.component("emergency-management", {
         alert('Emergency alert dismissed');
       }
     },
-    
+
     goBack() {
       // Check if we have a senior_id in query params to go back to senior profile
       const seniorId = this.$route.query.senior_id;
@@ -72,7 +81,7 @@ Vue.component("emergency-management", {
       }
     }
   },
-  
+
   template: `
     <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
     <div class="container mt-4">
@@ -90,7 +99,7 @@ Vue.component("emergency-management", {
         <p>Loading emergency messages...</p>
       </div>
       
-      <!-- Simple Emergency List -->
+      <!-- Emergency List -->
       <div v-else>
         <div v-if="emergencyMessages.length === 0" class="alert alert-info">
           No emergency alerts at this time.
