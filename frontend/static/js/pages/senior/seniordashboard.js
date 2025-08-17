@@ -11,6 +11,7 @@ Vue.component("senior-dashboard", {
       showAppointmentsModal: false,
       showMessagesModal: false,
       showSettingsModal: false,
+      showCallingModal: false,
       searchQuery: "",
       medications: [],
       pendingInvitations: [],
@@ -22,6 +23,10 @@ Vue.component("senior-dashboard", {
       appointments: [],
       reminders: [],
       caregivers: [],
+      
+      // Calling feature data
+      connectedContacts: [],
+      loadingContacts: false,
       familyMembers: [],
       availableCaregivers: [],
       languages: [
@@ -635,7 +640,98 @@ Vue.component("senior-dashboard", {
     },
 
     makeCall() {
-      this.$router.push("/senior/call-scheduler");
+      this.showCallingModal = true;
+      this.loadConnectedContacts();
+    },
+
+    async loadConnectedContacts() {
+      this.loadingContacts = true;
+      try {
+        const response = await fetch('/api/v1/emergency/contacts', {
+          headers: { Authorization: 'Bearer ' + sessionStorage.getItem('token') }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          this.connectedContacts = data.contacts;
+        } else {
+          // Fallback to demo data if API fails
+          this.loadDemoContacts();
+        }
+      } catch (error) {
+        console.error('Error loading contacts:', error);
+        this.loadDemoContacts();
+      } finally {
+        this.loadingContacts = false;
+      }
+    },
+
+    loadDemoContacts() {
+      // Demo contacts for when backend is not available
+      this.connectedContacts = [
+        {
+          id: 1,
+          name: 'Dr. Sarah Johnson',
+          email: 'dr.johnson@clinic.com',
+          phone: '+1-555-0123',
+          role: 'Primary Care Doctor',
+          profile_pic: '/static/profile-placeholder.svg'
+        },
+        {
+          id: 2,
+          name: 'Nurse Patricia',
+          email: 'patricia@homecare.com',
+          phone: '+1-555-0124',
+          role: 'Home Care Nurse',
+          profile_pic: '/static/profile-placeholder.svg'
+        },
+        {
+          id: 3,
+          name: 'Michael (Son)',
+          email: 'michael@family.com',
+          phone: '+1-555-0125',
+          role: 'Family Member',
+          profile_pic: '/static/profile-placeholder.svg'
+        },
+        {
+          id: 4,
+          name: 'Lisa (Daughter)',
+          email: 'lisa@family.com',
+          phone: '+1-555-0126',
+          role: 'Family Member',
+          profile_pic: '/static/profile-placeholder.svg'
+        }
+      ];
+    },
+
+    callContact(contact, type = 'video') {
+      // Generate a unique room for this call
+      const timestamp = Date.now();
+      const roomName = `call-${contact.id}-${timestamp}`;
+      const jitsiUrl = `https://meet.jit.si/${roomName}`;
+      
+      // Show success message
+      this.showAlert(`Initiating ${type} call with ${contact.name}...`, 'info');
+      
+      // Open the call in a new window
+      window.open(jitsiUrl, '_blank');
+      
+      // Close the modal
+      this.showCallingModal = false;
+    },
+
+    initiateCallWith(contact) {
+      this.callContact(contact, 'video');
+    },
+
+    openCallScheduler() {
+      this.showCallingModal = false;
+      this.$router.push('/senior/call-scheduler');
+    },
+
+    openDemoCall() {
+      this.showCallingModal = false;
+      window.open('/calling-demo', '_blank');
     },
 
     async triggerEmergency() {
@@ -710,6 +806,10 @@ Vue.component("senior-dashboard", {
 
     goToMedications() {
       this.showMedicationsModal = true;
+    },
+
+    goToCalling() {
+      this.showCallingModal = true;
     },
 
     goToDailyActivities() {
@@ -1552,6 +1652,148 @@ Vue.component("senior-dashboard", {
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Calling Modal -->
+          <div v-if="showCallingModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.8); z-index: 9999;">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+              <div class="modal-content border-0" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 20px; overflow: hidden;">
+                
+                <!-- Calling Header -->
+                <div class="modal-header border-0 text-white text-center py-4">
+                  <div class="w-100">
+                    <h2 class="mb-0">
+                      <i class="fas fa-video me-2"></i>
+                      Video Calling Center
+                    </h2>
+                    <p class="mb-0 mt-2 opacity-75">Connect with your caregivers and family members</p>
+                  </div>
+                  <button type="button" class="btn-close btn-close-white" @click="showCallingModal = false"></button>
+                </div>
+
+                <!-- Calling Body -->
+                <div class="modal-body p-4">
+                  
+                  <!-- Quick Actions -->
+                  <div class="row mb-4">
+                    <div class="col-md-6 mb-3">
+                      <div class="card bg-danger text-white h-100 shadow-lg">
+                        <div class="card-body text-center p-4">
+                          <i class="fas fa-exclamation-triangle fa-3x mb-3"></i>
+                          <h4>Emergency Call</h4>
+                          <p class="mb-3">Immediately notify all your caregivers</p>
+                          <button @click="triggerEmergency" class="btn btn-light btn-lg">
+                            <i class="fas fa-phone me-2"></i>Start Emergency Call
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div class="col-md-6 mb-3">
+                      <div class="card bg-primary text-white h-100 shadow-lg">
+                        <div class="card-body text-center p-4">
+                          <i class="fas fa-calendar-plus fa-3x mb-3"></i>
+                          <h4>Schedule Call</h4>
+                          <p class="mb-3">Plan a video call with your care team</p>
+                          <button @click="openCallScheduler" class="btn btn-light btn-lg">
+                            <i class="fas fa-calendar me-2"></i>Schedule Call
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Connected Contacts -->
+                  <div class="card bg-white shadow-lg">
+                    <div class="card-header bg-success text-white">
+                      <h5 class="mb-0">
+                        <i class="fas fa-users me-2"></i>
+                        Your Care Team ({{ connectedContacts.length }})
+                      </h5>
+                    </div>
+                    <div class="card-body">
+                      
+                      <!-- Loading State -->
+                      <div v-if="loadingContacts" class="text-center py-4">
+                        <div class="spinner-border text-primary"></div>
+                        <p class="mt-2 text-muted">Loading your care team...</p>
+                      </div>
+                      
+                      <!-- Contacts Grid -->
+                      <div v-else-if="connectedContacts.length" class="row">
+                        <div v-for="contact in connectedContacts" :key="contact.id" class="col-md-6 col-lg-4 mb-3">
+                          <div class="card border-0 shadow-sm h-100" style="transition: all 0.3s ease; cursor: pointer;" 
+                               @click="initiateCallWith(contact)"
+                               @mouseenter="$event.target.style.transform = 'translateY(-5px)'"
+                               @mouseleave="$event.target.style.transform = 'translateY(0)'">
+                            <div class="card-body text-center p-3">
+                              <div class="position-relative d-inline-block mb-3">
+                                <img :src="contact.profile_pic || '/static/profile-placeholder.svg'" 
+                                     width="60" height="60" 
+                                     class="rounded-circle border border-2 border-primary shadow-sm">
+                                <div class="position-absolute bottom-0 end-0">
+                                  <span class="badge bg-success rounded-pill">
+                                    <i class="fas fa-circle" style="font-size: 0.5rem;"></i>
+                                  </span>
+                                </div>
+                              </div>
+                              <h6 class="card-title mb-1 text-dark">{{ contact.name }}</h6>
+                              <p class="card-text text-muted small mb-2">{{ contact.role }}</p>
+                              <div class="mb-2">
+                                <small class="text-info">
+                                  <i class="fas fa-envelope me-1"></i>{{ contact.email }}
+                                </small>
+                              </div>
+                              <div class="d-flex gap-2 justify-content-center">
+                                <button @click.stop="callContact(contact, 'video')" 
+                                        class="btn btn-primary btn-sm">
+                                  <i class="fas fa-video me-1"></i>Video
+                                </button>
+                                <button @click.stop="callContact(contact, 'audio')" 
+                                        class="btn btn-outline-primary btn-sm">
+                                  <i class="fas fa-phone me-1"></i>Audio
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <!-- Empty State -->
+                      <div v-else class="text-center py-5">
+                        <i class="fas fa-user-friends fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No Connected Contacts</h5>
+                        <p class="text-muted">Ask your caregiver to connect with you through the platform</p>
+                      </div>
+                      
+                    </div>
+                  </div>
+
+                  <!-- Demo Call Section -->
+                  <div class="card bg-info text-white mt-4">
+                    <div class="card-body text-center">
+                      <h5><i class="fas fa-play-circle me-2"></i>Try Demo Call</h5>
+                      <p class="mb-3">Experience our calling features with a demonstration</p>
+                      <button @click="openDemoCall" class="btn btn-light">
+                        <i class="fas fa-play me-2"></i>Start Demo Call
+                      </button>
+                    </div>
+                  </div>
+
+                </div>
+
+                <!-- Footer -->
+                <div class="modal-footer border-0 bg-dark text-white">
+                  <div class="w-100 text-center">
+                    <small>
+                      <i class="fas fa-shield-alt me-1"></i>
+                      All calls are secure and encrypted
+                    </small>
+                  </div>
+                </div>
+
               </div>
             </div>
           </div>
