@@ -419,3 +419,202 @@ def health_check():
         "status": "healthy",
         "service": "voice_assistant"
     })
+
+@voiceassistant.route("/public-chat", methods=["POST"])
+def public_chat():
+    '''Function to handle public chatbot messages without authentication'''
+    print("=== PUBLIC CHAT FUNCTION CALLED ===")
+    
+    try:
+        data = request.get_json()
+        user_message = data.get("message", "").strip()
+        
+        if not user_message:
+            return jsonify({"error": "No message provided"}), 400
+        
+        print(f"Processing public chat message: {user_message}")
+        
+        # Check for predefined suggestion responses
+        response = get_predefined_response(user_message)
+        
+        if not response:
+            # If no predefined response, use AI
+            response = get_ai_response_for_public(user_message)
+        
+        return jsonify({
+            "response": response,
+            "timestamp": str(db.func.now())
+        }), 200
+        
+    except Exception as e:
+        print(f"Error in public chat: {str(e)}")
+        return jsonify({
+            "response": "I'm here to help! Feel free to ask me about SAATHI or how I can assist you.",
+            "error": "temporary_issue"
+        }), 200
+
+def get_predefined_response(message):
+    '''Get predefined responses for common questions'''
+    message_lower = message.lower().strip()
+    
+    # Suggestion 1: About the application
+    if any(phrase in message_lower for phrase in [
+        "tell me about this application", 
+        "what is saathi", 
+        "about this app",
+        "what is this application",
+        "tell me about saathi"
+    ]):
+        return """SAATHI is a comprehensive elderly care platform designed to support senior citizens in their daily lives. 
+
+🏠 **What we offer:**
+• **Daily Reminders** - Never miss medications, appointments, or important tasks
+• **Family Connection** - Stay connected with your loved ones through our family dashboard
+• **Caregiver Support** - Professional caregivers available when you need assistance
+• **Health Monitoring** - Track your wellness and get helpful health tips
+• **Emergency Support** - Quick access to help when you need it most
+
+SAATHI means "companion" in Hindi, and that's exactly what we aim to be - your trusted digital companion for healthy, independent living."""
+
+    # Suggestion 2: Features available
+    elif any(phrase in message_lower for phrase in [
+        "what are the features", 
+        "what features do you have",
+        "what can you do",
+        "features available",
+        "what services"
+    ]):
+        return """Here are the key features available in SAATHI:
+
+🔔 **Smart Reminders**
+• Medication reminders with customizable schedules
+• Appointment notifications
+• Daily activity reminders
+• Wellness check-ins
+
+👨‍👩‍👧‍👦 **Family Dashboard**
+• Real-time updates on your loved one's activities
+• Shared calendar for family coordination
+• Emergency notifications
+• Communication tools
+
+👩‍⚕️ **Caregiver Services**
+• Professional caregiver matching
+• Service scheduling and management
+• Quality monitoring and feedback
+• Emergency response coordination
+
+📱 **Health & Wellness**
+• Daily health tips and advice
+• Medication tracking
+• Appointment management
+• Emergency contact system
+
+🤖 **AI Assistant (Me!)**
+• 24/7 support and conversation
+• Answers to health and wellness questions
+• Friendly companionship when you need it"""
+
+    # Suggestion 3: How can we help
+    elif any(phrase in message_lower for phrase in [
+        "how can you help", 
+        "how can we help you",
+        "what help do you provide",
+        "how do you help",
+        "what assistance"
+    ]):
+        return """I'm here to help you in many ways! 🤗
+
+💬 **Daily Conversation**
+• Friendly chat when you feel lonely
+• Answer your questions about health, technology, or daily life
+• Provide encouragement and motivation
+
+🏥 **Health & Wellness Support**
+• Share daily health tips
+• Remind you about the importance of medications
+• Provide general wellness advice (not medical diagnosis)
+• Encourage healthy habits
+
+📱 **Technology Assistance**
+• Help you understand how to use SAATHI
+• Guide you through features and settings
+• Answer questions about our services
+
+👂 **Emotional Support**
+• Listen when you need someone to talk to
+• Provide encouragement during difficult times
+• Share uplifting quotes and positive thoughts
+
+🚨 **Information & Guidance**
+• Explain how to contact family or caregivers
+• Help you understand your care plan
+• Provide information about available services
+
+Remember, I'm available 24/7 whenever you need a friendly conversation or assistance! What would you like to talk about today?"""
+
+    # Greetings
+    elif any(phrase in message_lower for phrase in [
+        "hello", "hi", "hey", "good morning", "good afternoon", "good evening"
+    ]):
+        return """Hello! 👋 Welcome to SAATHI! I'm your friendly AI assistant.
+
+I'm here to help you learn about our platform and answer any questions you might have. 
+
+🤔 **You might want to ask me:**
+1️⃣ "Tell me about this application"
+2️⃣ "What features do you have?"
+3️⃣ "How can you help me?"
+
+Or feel free to ask me anything else! I'm here to help make your experience with SAATHI as smooth as possible. What would you like to know?"""
+
+    # Thank you
+    elif any(phrase in message_lower for phrase in ["thank you", "thanks", "thank"]):
+        return """You're very welcome! 😊 I'm so glad I could help.
+
+If you have any more questions about SAATHI or if there's anything else you'd like to know, please don't hesitate to ask. I'm here whenever you need assistance or just want to have a friendly chat!
+
+Take care, and I hope you have a wonderful day! 🌟"""
+
+    return None
+
+def get_ai_response_for_public(message):
+    '''Get AI response for public users (without authentication)'''
+    try:
+        # Create system prompt for public chatbot
+        system_prompt = """You are a helpful, caring AI assistant for the SAATHI elderly care platform. 
+        You are speaking with someone who is visiting our website and learning about our services.
+        
+        Be warm, friendly, and informative. Focus on:
+        - Explaining SAATHI's features and benefits
+        - Providing general health and wellness tips
+        - Being supportive and encouraging
+        - Directing users to sign up or learn more about our services
+        
+        Keep responses concise but helpful. Don't ask for personal information.
+        Always maintain a positive, caring tone like a helpful friend."""
+        
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": message}
+        ]
+        
+        response = client.chat.completions.create(
+            model="gpt-3.5-turbo",
+            messages=messages,
+            max_tokens=200,
+            temperature=0.7
+        )
+        
+        return response.choices[0].message.content.strip()
+        
+    except Exception as e:
+        print(f"Error in AI response: {str(e)}")
+        # Fallback responses
+        fallback_responses = [
+            "Thank you for your interest in SAATHI! I'm here to help answer any questions about our elderly care platform. What would you like to know?",
+            "I'm happy to help you learn more about SAATHI! Feel free to ask me about our features, services, or how we can support you and your loved ones.",
+            "Welcome! I'm here to assist you with information about SAATHI. Whether you want to know about our features or how we can help, I'm ready to answer your questions!"
+        ]
+        import random
+        return random.choice(fallback_responses)

@@ -61,6 +61,61 @@ Vue.component("settings-page", {
     this.loadUserProfile();
     // Load display settings
     this.loadDisplaySettings();
+    
+    // Add keyboard event listener for accessibility
+    document.addEventListener('keydown', this.handleKeydown);
+    
+    // Add CSS for improved modal scrollbars
+    const style = document.createElement('style');
+    style.textContent = `
+      /* Modal scrollbar styling for better visibility */
+      .modal-body::-webkit-scrollbar {
+        width: 8px;
+      }
+      
+      .modal-body::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 4px;
+      }
+      
+      .modal-body::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 4px;
+      }
+      
+      .modal-body::-webkit-scrollbar-thumb:hover {
+        background: #555;
+      }
+      
+      /* For Firefox */
+      .modal-body {
+        scrollbar-width: thin;
+        scrollbar-color: #888 #f1f1f1;
+      }
+      
+      /* Ensure smooth scrolling */
+      .modal-body {
+        scroll-behavior: smooth;
+      }
+      
+      /* Add visual indicator for scrollable content */
+      .modal-body::before {
+        content: '';
+        position: sticky;
+        top: 0;
+        display: block;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, #007bff, transparent);
+        z-index: 10;
+        margin-bottom: 10px;
+      }
+    `;
+    document.head.appendChild(style);
+  },
+  
+  beforeDestroy() {
+    // Clean up event listener
+    document.removeEventListener('keydown', this.handleKeydown);
   },
   methods: {
     setCategory(category) {
@@ -302,6 +357,18 @@ Vue.component("settings-page", {
     },
     selectCaregiver(caregiver) {
       this.selectedCaregiver = caregiver;
+    },
+    
+    handleKeydown(event) {
+      // Handle Escape key to close modals
+      if (event.key === 'Escape') {
+        if (this.showCaregiverListModal) {
+          this.showCaregiverListModal = false;
+        }
+        if (this.showFamilyListModal) {
+          this.showFamilyListModal = false;
+        }
+      }
     },
     async sendInvitationToSelected() {
       if (!this.selectedCaregiver) {
@@ -915,9 +982,11 @@ Vue.component("settings-page", {
 
               <!-- Caregiver Selection Modal -->
               <div v-if="showCaregiverListModal" class="modal d-block" 
-                   style="background-color: rgba(0,0,0,0.5);">
-                <div class="modal-dialog modal-lg modal-dialog-centered">
-                  <div class="modal-content" style="border-radius: 15px;">
+                   style="background-color: rgba(0,0,0,0.5);"
+                   @click.self="showCaregiverListModal = false">
+                <div class="modal-dialog modal-lg modal-dialog-centered" style="max-height: 90vh; margin: 1.75rem auto;">
+                  <div class="modal-content" style="border-radius: 15px; max-height: 85vh; display: flex; flex-direction: column;"
+                       @click.stop>
                     <!-- Simple Header -->
                     <div class="modal-header bg-primary text-white" style="border-radius: 15px 15px 0 0;">
                       <h5 class="modal-title">
@@ -929,7 +998,7 @@ Vue.component("settings-page", {
                     </div>
                     
                     <!-- Modal Body -->
-                    <div class="modal-body" style="padding: 2rem;">
+                    <div class="modal-body" style="padding: 2rem; max-height: 60vh; overflow-y: auto;">
                       <!-- Loading State -->
                       <div v-if="loadingCaregivers" class="text-center py-4">
                         <div class="spinner-border text-primary mb-3" role="status">
@@ -940,14 +1009,26 @@ Vue.component("settings-page", {
                       
                       <!-- Caregiver List -->
                       <div v-else-if="availableCaregivers.length > 0">
-                        <p class="text-muted mb-4">Choose from available {{ inviteType }}s below:</p>
+                        <p class="text-muted mb-3">Choose from available {{ inviteType }}s below:</p>
+                        
+                        <!-- Scroll hint for many items -->
+                        <div v-if="availableCaregivers.length > 4" class="alert alert-info alert-dismissible fade show" role="alert">
+                          <i class="fas fa-arrow-down me-2"></i>
+                          <small><strong>Tip:</strong> Scroll down to see all available {{ inviteType }}s</small>
+                          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
                         
                         <div class="list-group">
                           <div v-for="caregiver in availableCaregivers" :key="caregiver.id" 
                                class="list-group-item list-group-item-action d-flex align-items-center p-3"
                                :class="{ 'active': selectedCaregiver && selectedCaregiver.id === caregiver.id }"
                                style="cursor: pointer; border-radius: 10px; margin-bottom: 10px; border: 2px solid #e9ecef;"
-                               @click="selectCaregiver(caregiver)">
+                               tabindex="0"
+                               role="button"
+                               :aria-label="'Select ' + caregiver.username + ' as ' + inviteType"
+                               @click="selectCaregiver(caregiver)"
+                               @keydown.enter="selectCaregiver(caregiver)"
+                               @keydown.space.prevent="selectCaregiver(caregiver)">
                             
                             <!-- Profile Picture -->
                             <img :src="caregiver.profile_pic" 
@@ -995,9 +1076,11 @@ Vue.component("settings-page", {
 
               <!-- Family Members List Modal -->
               <div v-if="showFamilyListModal" class="modal d-block" 
-                   style="background-color: rgba(0,0,0,0.5);">
-                <div class="modal-dialog modal-lg modal-dialog-centered">
-                  <div class="modal-content" style="border-radius: 15px;">
+                   style="background-color: rgba(0,0,0,0.5);"
+                   @click.self="showFamilyListModal = false">
+                <div class="modal-dialog modal-lg modal-dialog-centered" style="max-height: 90vh; margin: 1.75rem auto;">
+                  <div class="modal-content" style="border-radius: 15px; max-height: 85vh; display: flex; flex-direction: column;"
+                       @click.stop>
                     <!-- Header -->
                     <div class="modal-header bg-info text-white" style="border-radius: 15px 15px 0 0;">
                       <h5 class="modal-title">
@@ -1008,7 +1091,7 @@ Vue.component("settings-page", {
                     </div>
                     
                     <!-- Modal Body -->
-                    <div class="modal-body" style="padding: 2rem;">
+                    <div class="modal-body" style="padding: 2rem; max-height: 60vh; overflow-y: auto;">
                       <!-- Loading State -->
                       <div v-if="loadingFamily" class="text-center py-4">
                         <div class="spinner-border text-primary mb-3" role="status">

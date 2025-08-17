@@ -681,14 +681,51 @@ def get_senior_profile(senior_id):
     if not senior:
         return jsonify({"error": "Senior not found"}), 404
 
-    # Compose daily_summary if you have such data, else use defaults
-    daily_summary = {
-        "medications": "Not tracked",
-        "meals": "Not tracked",
-        "water": "Not tracked",
-        "steps": "Not tracked",
-        "appointments": "None today"
-    }
+    # Get today's date
+    from datetime import datetime, date
+    today = date.today()
+    
+    # Count medication reminders for today
+    medication_reminders = Reminder.query.filter(
+        Reminder.senior_id == senior_id,
+        Reminder.is_active == True,
+        Reminder.start_date <= today,
+        Reminder.title.ilike('%medication%') | Reminder.title.ilike('%medicine%') | Reminder.title.ilike('%pill%') | Reminder.title.ilike('%med%'),
+        Reminder.frequency == 'daily'
+    ).all()
+    
+    completed_meds = sum(1 for r in medication_reminders if r.is_done)
+    total_meds = len(medication_reminders)
+    
+    # Get today's appointments
+    appointments_today = Reminder.query.filter(
+        Reminder.senior_id == senior_id,
+        Reminder.is_active == True,
+        Reminder.start_date == today,
+        Reminder.is_appointment == True
+    ).all()
+    
+    # Compose daily_summary with actual data
+    daily_summary = {}
+    
+    # Add medications if any exist
+    if total_meds > 0:
+        if completed_meds == total_meds:
+            daily_summary["medications"] = f"✅ All {total_meds} completed"
+        else:
+            daily_summary["medications"] = f"💊 {completed_meds} of {total_meds} completed"
+    
+    # Add appointments if any exist
+    if appointments_today:
+        if len(appointments_today) == 1:
+            appt_time = appointments_today[0].time.strftime('%I:%M %p')
+            daily_summary["appointments"] = f"📅 1 appointment at {appt_time}"
+        else:
+            daily_summary["appointments"] = f"📅 {len(appointments_today)} appointments today"
+    
+    # If no trackable activities, show a positive message
+    if not daily_summary:
+        daily_summary["status"] = "📋 No scheduled activities today"
 
     # If you have real summary data, fill it here
     # Example: if hasattr(senior, 'daily_summary') and senior.daily_summary:

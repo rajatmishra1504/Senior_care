@@ -16,6 +16,10 @@ from backend.models import Reminder
 def get_reminders():
     '''Function to get all reminders for a user'''
     user_id = get_jwt_identity()
+    
+    # Reset daily reminders for this senior
+    reset_daily_reminders(user_id)
+    
     now = datetime.utcnow()
     reminders_q = Reminder.query.filter(
         Reminder.senior_id == user_id,
@@ -323,6 +327,9 @@ def get_senior_reminders(senior_id):
     if not relationship:
         return jsonify({"error": "You don't have permission to view reminders for this senior"}), 403
     
+    # Reset daily reminders for new day
+    reset_daily_reminders(senior_id)
+    
     reminders_q = Reminder.query.filter(
         Reminder.senior_id == senior_id,
         Reminder.is_active == True
@@ -333,10 +340,42 @@ def get_senior_reminders(senior_id):
     now_time = now.time()
     results = []
     for r in reminders_q:
-        reminder_datetime = datetime.combine(r.start_date, r.time)
-        grace_deadline = reminder_datetime + timedelta(minutes=r.grace_period_minutes)
-        is_missed = (not r.is_done) and (today >= r.start_date) and (now > grace_deadline) and (not r.is_event) and (not r.is_appointment)
-        is_in_grace_period = (not r.is_done) and (today >= r.start_date) and (now > reminder_datetime) and (now <= grace_deadline) and (not r.is_event) and (not r.is_appointment)
+        # For daily reminders, only check today's status
+        if r.frequency == 'daily':
+            reminder_datetime = datetime.combine(today, r.time)
+            grace_deadline = reminder_datetime + timedelta(minutes=r.grace_period_minutes or 30)
+            
+            # A reminder is missed only if:
+            # 1. It's not done AND
+            # 2. Today is on or after the start date AND
+            # 3. Current time is past the grace deadline AND
+            # 4. It's not an event/appointment AND
+            # 5. The reminder is scheduled for today
+            is_missed = (
+                not r.is_done and 
+                today >= r.start_date and 
+                now > grace_deadline and 
+                not r.is_event and 
+                not r.is_appointment and
+                today == r.start_date  # For daily reminders, only check if it should happen today
+            )
+            
+            is_in_grace_period = (
+                not r.is_done and 
+                today >= r.start_date and 
+                now > reminder_datetime and 
+                now <= grace_deadline and 
+                not r.is_event and 
+                not r.is_appointment and
+                today == r.start_date
+            )
+        else:
+            # For non-daily reminders, use original logic
+            reminder_datetime = datetime.combine(r.start_date, r.time)
+            grace_deadline = reminder_datetime + timedelta(minutes=r.grace_period_minutes or 30)
+            is_missed = (not r.is_done) and (today >= r.start_date) and (now > grace_deadline) and (not r.is_event) and (not r.is_appointment)
+            is_in_grace_period = (not r.is_done) and (today >= r.start_date) and (now > reminder_datetime) and (now <= grace_deadline) and (not r.is_event) and (not r.is_appointment)
+            
         results.append({
             "id": r.id,
             "title": r.title,
@@ -410,6 +449,48 @@ def check_missed_reminders():
         "message": f"Checked reminders, found {len(missed_reminders)} missed activities",
         "missed_count": len(missed_reminders)
     })
+
+def reset_daily_reminders(senior_id):
+    '''Reset daily reminders for a new day'''
+    now = datetime.now()
+    today = now.date()
+    
+    # Get all daily reminders for this senior
+    daily_reminders = Reminder.query.filter(
+        Reminder.senior_id == senior_id,
+        Reminder.is_active == True,
+        Reminder.frequency == 'daily'
+    ).all()
+    
+    for reminder in daily_reminders:
+        # Always reset daily reminders if it's a new day OR if the reminder time hasn't passed today
+        should_reset = False
+        
+        if reminder.last_triggered:
+            last_trigger_date = reminder.last_triggered.date()
+            # If it's a new day, reset the daily reminder status
+            if today > last_trigger_date:
+                should_reset = True
+        else:
+            # For reminders that haven't been triggered yet, set up for today
+            if reminder.start_date <= today:
+                should_reset = True
+        
+        # Also reset if the reminder time hasn't passed today (in case it was wrongly marked as missed)
+        today_reminder_time = datetime.combine(today, reminder.time)
+        if now < today_reminder_time:
+            should_reset = True
+            
+        if should_reset:
+            reminder.is_done = False
+            reminder.status = None  # Clear any "missed" status
+            reminder.grace_period_notified = False
+            # Update last_triggered only if the time hasn't passed yet
+            if now < today_reminder_time:
+                reminder.last_triggered = None  # Clear so it can be triggered today
+                    
+    # Commit the changes
+    db.session.commit()
 
 def is_reminder_for_date(reminder, date):
     '''Check if a reminder is scheduled for a specific date'''

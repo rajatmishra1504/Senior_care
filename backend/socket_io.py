@@ -4,20 +4,65 @@ import time
 from backend.models import Reminder, User, db
 from sqlalchemy import and_
 
+def reset_all_daily_reminders(now):
+    '''Reset all daily reminders for new day across all seniors'''
+    today = now.date()
+    
+    # Get all daily reminders
+    daily_reminders = Reminder.query.filter(
+        Reminder.is_active == True,
+        Reminder.frequency == 'daily'
+    ).all()
+    
+    for reminder in daily_reminders:
+        # Check if we need to reset for a new day
+        if reminder.last_triggered:
+            last_trigger_date = reminder.last_triggered.date()
+            # If it's a new day, reset the daily reminder status
+            if today > last_trigger_date:
+                reminder.is_done = False
+                reminder.status = None
+                reminder.grace_period_notified = False
+                # Don't reset missed_count - keep it for historical tracking
+                
+        # For reminders that haven't been triggered yet, set up for today
+        elif reminder.start_date <= today:
+            reminder.is_done = False
+            reminder.status = None
+            reminder.grace_period_notified = False
+    
+    # Commit all changes at once for efficiency
+    db.session.commit()
+
 def missed_reminder_background_thread(app):
     import sys
     print("[MissedReminderThread] Background thread started", file=sys.stderr)
     with app.app_context():
         while True:
             now = datetime.now(timezone.utc)
+            
+            # First, reset daily reminders for all seniors
+            reset_all_daily_reminders(now)
+            
             reminders = Reminder.query.filter_by(is_active=True).all()
             print(f"[MissedReminderThread] Checking {len(reminders)} reminders at {now}", file=sys.stderr)
             for reminder in reminders:
                 # Only check reminders that are not done and not already notified
                 if not reminder.is_done and not reminder.grace_period_notified:
-                    scheduled_dt = datetime.combine(now.date(), reminder.time, tzinfo=timezone.utc)
+                    # For daily reminders, only check today's schedule
+                    if reminder.frequency == 'daily':
+                        scheduled_dt = datetime.combine(now.date(), reminder.time, tzinfo=timezone.utc)
+                    else:
+                        scheduled_dt = datetime.combine(reminder.start_date, reminder.time, tzinfo=timezone.utc)
+                        
                     grace_deadline = scheduled_dt + timedelta(minutes=reminder.grace_period_minutes or 30)
-                    if now > grace_deadline:
+                    
+                    # For daily reminders, only mark as missed if it's today's reminder
+                    should_check = True
+                    if reminder.frequency == 'daily':
+                        should_check = reminder.start_date <= now.date()
+                    
+                    if should_check and now > grace_deadline:
                         print(f"[MissedReminderThread] Missed detected: {reminder.title} (ID: {reminder.id}) for senior {reminder.senior_id}", file=sys.stderr)
                         # Mark as missed and notified
                         reminder.grace_period_notified = True

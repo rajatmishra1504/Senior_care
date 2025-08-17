@@ -703,56 +703,123 @@ Vue.component("senior-dashboard", {
           </div>
 
           <!-- Edit Profile Modal -->
-          <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1" style="background: rgba(248, 248, 248, 0.8); backdrop-filter: blur(6px);">
-            <div class="modal-dialog modal-dialog-centered">
-              <div class="modal-content" style="background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
-                <div class="modal-header border-0">
-                  <h5 class="modal-title text-dark fw-bold">Edit Profile</h5>
-                  <button type="button" class="btn-close" @click="showEditProfile = false"></button>
+          <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1" 
+               style="background: linear-gradient(45deg, rgba(161,196,253,0.3), rgba(194,233,251,0.3), rgba(255,193,203,0.3), rgba(255,224,155,0.3)); 
+                      backdrop-filter: blur(10px); 
+                      animation: backgroundShift 8s ease-in-out infinite;"
+               @click.self="showEditProfile = false">
+            <div class="modal-dialog modal-dialog-centered modal-xl" style="max-height: 90vh; margin: 1.75rem auto; max-width: 900px; width: 90vw;">
+              <div class="modal-content" 
+                   style="background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%); 
+                          border-radius: 20px; 
+                          border: 2px solid rgba(255,255,255,0.2); 
+                          box-shadow: 0 20px 40px rgba(0,0,0,0.3), 0 0 20px rgba(255,255,255,0.1); 
+                          max-height: 85vh; 
+                          display: flex; 
+                          flex-direction: column;
+                          backdrop-filter: blur(20px);"
+                   @click.stop>
+                <div class="modal-header border-0" style="flex-shrink: 0; background: rgba(255,255,255,0.1); border-radius: 20px 20px 0 0;">
+                  <h5 class="modal-title text-white fw-bold" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">
+                    <i class="fas fa-user-edit me-2"></i>Edit Profile
+                  </h5>
+                  <button type="button" class="btn-close btn-close-white" @click="showEditProfile = false" aria-label="Close"
+                          style="filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.3));"></button>
                 </div>
-                <div class="modal-body">
-                  <form @submit.prevent="updateProfile">
+                <div class="modal-body" style="max-height: 60vh; overflow-y: auto; padding: 2rem; background: rgba(255,255,255,0.1); margin: 0.5rem; border-radius: 15px;">
+                  <!-- Scroll hint -->
+                  <div class="alert" role="alert" style="background: linear-gradient(45deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1)); border: 2px solid rgba(255,255,255,0.3); color: white; border-radius: 15px;">
+                    <i class="fas fa-info-circle me-2" style="color: #ffd700;"></i>
+                    <small><strong>Tip:</strong> This form is scrollable. Scroll down to see all fields and the save button.</small>
+                  </div>
+                  <form id="edit-profile-form" @submit.prevent="updateProfile">
                     <!-- Profile Picture Section -->
                     <div class="mb-4 text-center">
-                      <label class="form-label fw-semibold text-dark">Profile Picture</label>
+                      <label class="form-label fw-semibold text-white" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.5);">Profile Picture</label>
                       <div class="d-flex flex-column align-items-center">
                         <img :src="profilePicturePreview || user.profile_pic || '/static/profile-placeholder.png'" 
-                             class="rounded-circle mb-3 border border-3 border-white shadow" 
-                             width="100" height="100" alt="Profile Preview">
+                             class="rounded-circle mb-3 border border-3 border-white shadow-lg" 
+                             width="120" height="120" alt="Profile Preview"
+                             style="box-shadow: 0 8px 20px rgba(0,0,0,0.3);">
                         <input type="file" @change="handleProfilePictureUpload" 
                                class="form-control" accept="image/*" 
-                               style="max-width: 300px;">
-                        <small class="text-muted mt-1">Upload PNG, JPG, JPEG, or GIF files</small>
+                               style="max-width: 400px; background: rgba(255,255,255,0.9); border: 2px solid rgba(255,255,255,0.3); border-radius: 12px;">
+                        <small class="text-white mt-1" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.5);">Upload PNG, JPG, JPEG, or GIF files</small>
                       </div>
                     </div>
 
-                    <div class="mb-3">
-                      <label for="edit-username" class="form-label fw-semibold text-dark">Username</label>
-                      <input id="edit-username" type="text" v-model="user.username" class="form-control" required>
+                    <!-- Two Column Layout for Form Fields -->
+                    <div class="row">
+                      <div class="col-md-6">
+                        <div class="mb-3">
+                          <label for="edit-username" class="form-label fw-semibold text-white" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.5);">Username</label>
+                          <input id="edit-username" type="text" v-model="user.username" class="form-control" required
+                                 style="background: rgba(255,255,255,0.9); border: 2px solid rgba(255,255,255,0.3); border-radius: 12px; padding: 12px;">
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="mb-3">
+                          <label for="edit-email" class="form-label fw-semibold text-white" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.5);">Email</label>
+                          <input id="edit-email" type="email" v-model="user.email" class="form-control" required
+                                 style="background: rgba(255,255,255,0.9); border: 2px solid rgba(255,255,255,0.3); border-radius: 12px; padding: 12px;">
+                        </div>
+                      </div>
                     </div>
-                    <div class="mb-3">
-                      <label for="edit-email" class="form-label fw-semibold text-dark">Email</label>
-                      <input id="edit-email" type="email" v-model="user.email" class="form-control" required>
+
+                    <hr style="border-color: rgba(255,255,255,0.3); margin: 2rem 0;">
+                    
+                    <h6 class="mt-4 mb-3 fw-semibold text-white text-center" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.5); font-size: 1.2rem;">Change Password (Optional)</h6>
+                    
+                    <div class="row">
+                      <div class="col-md-6">
+                        <div class="mb-3">
+                          <label for="edit-old-password" class="form-label fw-semibold text-white" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.5);">Old Password</label>
+                          <input id="edit-old-password" type="password" v-model="passwordFields.old_password" class="form-control"
+                                 style="background: rgba(255,255,255,0.9); border: 2px solid rgba(255,255,255,0.3); border-radius: 12px; padding: 12px;">
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="mb-3">
+                          <label for="edit-new-password" class="form-label fw-semibold text-white" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.5);">New Password</label>
+                          <input id="edit-new-password" type="password" v-model="passwordFields.new_password" class="form-control"
+                                 style="background: rgba(255,255,255,0.9); border: 2px solid rgba(255,255,255,0.3); border-radius: 12px; padding: 12px;">
+                        </div>
+                      </div>
                     </div>
-                    <h6 class="mt-4 fw-semibold text-dark">Change Password (Optional)</h6>
-                    <div class="mb-3">
-                      <label for="edit-old-password" class="form-label fw-semibold text-dark">Old Password</label>
-                      <input id="edit-old-password" type="password" v-model="passwordFields.old_password" class="form-control">
-                    </div>
-                    <div class="mb-3">
-                      <label for="edit-new-password" class="form-label fw-semibold text-dark">New Password</label>
-                      <input id="edit-new-password" type="password" v-model="passwordFields.new_password" class="form-control">
-                    </div>
-                    <div class="d-flex justify-content-end">
-                      <button type="submit" class="btn me-2" :disabled="loadingStates.profile"
-                              style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-                        <span v-if="loadingStates.profile" class="spinner-border spinner-border-sm me-1"></span>
-                        <i v-else class="fa fa-save me-1"></i> 
-                        {{ loadingStates.profile ? 'Saving...' : 'Save' }}
+
+                    <div class="d-flex justify-content-end gap-3" style="padding: 1.5rem 2rem; background: rgba(255,255,255,0.1); margin: -2rem -2rem 0; border-radius: 0 0 15px 15px; flex-shrink: 0;">
+                      <button type="submit" class="btn btn-success" :disabled="loadingStates.profile"
+                              style="background: linear-gradient(45deg, #28a745, #20c997); 
+                                     color: white; 
+                                     border: 2px solid rgba(255,255,255,0.3); 
+                                     border-radius: 15px; 
+                                     padding: 12px 24px; 
+                                     font-weight: 600; 
+                                     text-transform: uppercase; 
+                                     letter-spacing: 1px; 
+                                     transition: all 0.3s ease;
+                                     box-shadow: 0 4px 15px rgba(40,167,69,0.4);"
+                              onmouseover="this.style.transform='translateY(-3px) scale(1.05)'; this.style.boxShadow='0 10px 25px rgba(40,167,69,0.6)'"
+                              onmouseout="this.style.transform='translateY(0) scale(1)'; this.style.boxShadow='0 4px 15px rgba(40,167,69,0.4)'">
+                        <span v-if="loadingStates.profile" class="spinner-border spinner-border-sm me-2"></span>
+                        <i v-else class="fa fa-save me-2"></i> 
+                        {{ loadingStates.profile ? 'Saving...' : 'Save Profile' }}
                       </button>
-                      <button type="button" class="btn" @click="showEditProfile = false"
-                              style="background: linear-gradient(45deg, #6c757d, #5a6268); color: white; border: none; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-                        <i class="fa fa-times me-1"></i> Cancel
+                      <button type="button" class="btn btn-secondary"
+                              style="background: linear-gradient(45deg, #6c757d, #5a6268); 
+                                     color: white; 
+                                     border: 2px solid rgba(255,255,255,0.3); 
+                                     border-radius: 15px; 
+                                     padding: 12px 24px; 
+                                     font-weight: 600; 
+                                     text-transform: uppercase; 
+                                     letter-spacing: 1px; 
+                                     transition: all 0.3s ease;
+                                     box-shadow: 0 4px 15px rgba(108,117,125,0.4);"
+                              onmouseover="this.style.transform='translateY(-3px) scale(1.05)'; this.style.boxShadow='0 10px 25px rgba(108,117,125,0.6)'"
+                              onmouseout="this.style.transform='translateY(0) scale(1)'; this.style.boxShadow='0 4px 15px rgba(108,117,125,0.4)'"
+                              @click="showEditProfile = false">
+                        <i class="fa fa-times me-2"></i> Cancel
                       </button>
                     </div>
                   </form>

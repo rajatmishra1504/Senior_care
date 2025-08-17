@@ -18,13 +18,7 @@ Vue.component("senior-profile", {
         email: '',
         health: '',
         profile_pic: '/static/profile-placeholder.png',
-        daily_summary: {
-          medications: '',
-          meals: '',
-          water: '',
-          steps: '',
-          appointments: ''
-        }
+        daily_summary: {}
       },
       seniorAlerts: [],
       messageHistory: [],
@@ -124,13 +118,7 @@ Vue.component("senior-profile", {
             email: '',
             health: 'Unknown',
             profile_pic: '/static/profile-placeholder.png',
-            daily_summary: {
-              medications: 'Not tracked',
-              meals: 'Not tracked',
-              water: 'Not tracked',
-              steps: 'Not tracked',
-              appointments: 'None today'
-            }
+            daily_summary: {}
           };
           this.error = 'No valid senior data returned from backend. Raw response: ' + responseText;
           this.loading = false;
@@ -145,13 +133,7 @@ Vue.component("senior-profile", {
             email: '',
             health: 'Unknown',
             profile_pic: '/static/profile-placeholder.png',
-            daily_summary: {
-              medications: 'Not tracked',
-              meals: 'Not tracked',
-              water: 'Not tracked',
-              steps: 'Not tracked',
-              appointments: 'None today'
-            }
+            daily_summary: {}
           };
           this.error = 'No valid senior data returned from backend. Data: ' + JSON.stringify(data);
           this.loading = false;
@@ -163,13 +145,7 @@ Vue.component("senior-profile", {
           email: data.email,
           health: data.health || 'Good',
           profile_pic: data.profile_pic || '/static/profile-placeholder.png',
-          daily_summary: data.daily_summary || {
-            medications: 'Not tracked',
-            meals: 'Not tracked',
-            water: 'Not tracked',
-            steps: 'Not tracked',
-            appointments: 'None today'
-          }
+          daily_summary: data.daily_summary || {}
         };
         this.loading = false;
         console.log('Senior data loaded from backend:', this.senior);
@@ -511,31 +487,30 @@ Vue.component("senior-profile", {
             </h5>
           </div>
           <div class="card-body">
-            <div class="row">
-              <div class="col-md-6">
-                <p class="mb-2">
-                  <strong><i class="fa fa-pills me-5 text-primary"></i> Medications:</strong> 
-                  {{ senior.daily_summary && senior.daily_summary.medications || 'Not tracked' }}
-                </p>
-                <p class="mb-2">
-                  <strong><i class="fa fa-utensils me-5 text-success"></i> Meals:</strong> 
-                  {{ senior.daily_summary && senior.daily_summary.meals || 'Not tracked' }}
-                </p>
-                <p class="mb-2">
-                  <strong><i class="fa fa-tint me-5 text-info"></i> Water Intake:</strong> 
-                  {{ senior.daily_summary && senior.daily_summary.water || 'Not tracked' }}
-                </p>
+            <div v-if="senior.daily_summary && Object.keys(senior.daily_summary).length > 0">
+              <div class="row">
+                <div class="col-md-6" v-if="senior.daily_summary.medications">
+                  <p class="mb-3">
+                    <strong><i class="fa fa-pills me-3 text-primary"></i> Medications:</strong> 
+                    <span v-html="senior.daily_summary.medications"></span>
+                  </p>
+                </div>
+                <div class="col-md-6" v-if="senior.daily_summary.appointments">
+                  <p class="mb-3">
+                    <strong><i class="fa fa-calendar me-3 text-danger"></i> Appointments:</strong> 
+                    <span v-html="senior.daily_summary.appointments"></span>
+                  </p>
+                </div>
+                <div class="col-12" v-if="senior.daily_summary.status">
+                  <p class="mb-3 text-center text-muted">
+                    <span v-html="senior.daily_summary.status"></span>
+                  </p>
+                </div>
               </div>
-              <div class="col-md-6">
-                <p class="mb-2">
-                  <strong><i class="fa fa-walking me-5 text-warning"></i> Steps Walked:</strong> 
-                  {{ senior.daily_summary && senior.daily_summary.steps || 'Not tracked' }}
-                </p>
-                <p class="mb-2">
-                  <strong><i class="fa fa-calendar me-5 text-danger"></i> Appointments:</strong> 
-                  {{ senior.daily_summary && senior.daily_summary.appointments || 'None today' }}
-                </p>
-              </div>
+            </div>
+            <div v-else class="text-center text-muted py-3">
+              <i class="fa fa-info-circle me-2"></i>
+              No activity data available for today
             </div>
           </div>
         </div>

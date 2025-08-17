@@ -811,7 +811,7 @@ Vue.component("family-settings", {
                     </div>
                     
                     <!-- Modal Body -->
-                    <div class="modal-body" style="padding: 2rem;">
+                    <div class="modal-body" style="padding: 2rem; max-height: 60vh; overflow-y: auto;">
                       <!-- Loading State -->
                       <div v-if="loadingCaregivers" class="text-center py-4">
                         <div class="spinner-border text-primary mb-3" role="status">
@@ -891,7 +891,7 @@ Vue.component("family-settings", {
                     </div>
                     
                     <!-- Modal Body -->
-                    <div class="modal-body" style="padding: 2rem;">
+                    <div class="modal-body" style="padding: 2rem; max-height: 60vh; overflow-y: auto;">
                       <!-- Loading State -->
                       <div v-if="loadingFamily" class="text-center py-4">
                         <div class="spinner-border text-primary mb-3" role="status">
