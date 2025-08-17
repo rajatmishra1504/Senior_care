@@ -221,16 +221,16 @@ Vue.component("family-dashboard", {
       this.messageAlerts = [];
       
       // TODO: Replace with real API endpoints when available
-      // fetch("/api/v1/user/messages/system", {
-      //   headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
-      // })
-      //   .then(response => response.json())
-      //   .then(data => {
-      //     this.emergencyCount = data.emergency || 0;
-      //     this.messageCount = data.message || 0;
-      //     this.messageAlerts = data.messageAlerts || [];
-      // })
-      // .catch(error => console.error("Error fetching alerts:", error));
+      fetch("/api/v1/user/messages/system", {
+        headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` }
+      })
+        .then(response => response.json())
+        .then(data => {
+          this.emergencyCount = data.emergency || 0;
+          this.messageCount = data.message || 0;
+          this.messageAlerts = data.messageAlerts || [];
+      })
+      .catch(error => console.error("Error fetching alerts:", error));
     },
 
     openSettings() {
