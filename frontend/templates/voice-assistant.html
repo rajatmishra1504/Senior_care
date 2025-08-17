@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Voice Assistant - ElderCare</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="../static/css/voice-assistant.css">
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+        
+        .main-container {
+            height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            backdrop-filter: blur(10px);
+        }
+        
+        .loading-content {
+            text-align: center;
+            color: #667eea;
+        }
+        
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .error-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .error-content {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .error-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.8;
+        }
+        
+        .retry-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+        
+        .retry-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        /* Stop button and processing indicator styles */
+        .stop-btn {
+            background: #dc3545;
+            border: none;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 25px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .stop-btn:hover {
+            background: #c82333;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
+        }
+        
+        .processing-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 20px;
+            margin-top: 10px;
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        .processing-animation {
+            margin-right: 10px;
+            color: #667eea;
+        }
+        
+        .processing-indicator .btn-link {
+            background: none;
+            border: none;
+            color: #667eea;
+            text-decoration: underline;
+            padding: 0;
+            margin-left: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+        
+        .processing-indicator .btn-link:hover {
+            color: #5a6fd8;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading" class="loading-overlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <h4>Loading AI Assistant...</h4>
+            <p>Please wait while we initialize your voice assistant</p>
+        </div>
+    </div>
+    
+    <!-- Main Application -->
+    <div id="app" class="main-container" style="display: none;">
+        <voice-assistant-page></voice-assistant-page>
+    </div>
+    
+    <!-- Error Container -->
+    <div id="error-container" class="error-container" style="display: none;">
+        <div class="error-content">
+            <div class="error-icon">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <h3>Unable to Load Assistant</h3>
+            <p id="error-message">There was an error loading the voice assistant. Please check your connection and try again.</p>
+            <button class="btn retry-btn" onclick="location.reload()">
+                <i class="fas fa-refresh me-2"></i>Retry
+            </button>
+        </div>
+    </div>
+
+    <!-- Vue.js -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Token Manager -->
+    <script src="../static/js/utils/token-manager.js"></script>
+    
+    <!-- Voice Assistant Component -->
+    <script src="../static/js/pages/voice-assistant.js"></script>
+    
+    <script>
+        // Authentication check with improved token handling
+        function checkAuth() {
+            const token = sessionStorage.getItem('token') || localStorage.getItem('token');
+            const urlParams = new URLSearchParams(window.location.search);
+            const userIdFromUrl = urlParams.get('id');
+            
+            // If no token but we have a user ID in URL, try to get fresh token from parent window
+            if (!token && userIdFromUrl) {
+                // Check if we're in a popup/new tab and can access parent
+                try {
+                    if (window.opener && window.opener.sessionStorage) {
+                        const parentToken = window.opener.sessionStorage.getItem('token');
+                        if (parentToken) {
+                            sessionStorage.setItem('token', parentToken);
+                            return true;
+                        }
+                    }
+                } catch (e) {
+                    console.log('Cannot access parent window token');
+                }
+                
+                // Redirect to login with return URL
+                const returnUrl = encodeURIComponent(window.location.href);
+                window.location.href = `/login?redirect=${returnUrl}`;
+                return false;
+            }
+            
+            if (!token) {
+                window.location.href = '/login';
+                return false;
+            }
+            
+            return true;
+        }
+        
+        // Initialize application
+        async function initApp() {
+            try {
+                // Check authentication first
+                if (!checkAuth()) {
+                    return;
+                }
+                
+                // Check if microphone is available
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    console.warn('Microphone access is not supported in this browser');
+                    // Don't throw error, just warn and continue
+                }
+                
+                // Initialize Vue app
+                const { createApp } = Vue;
+                
+                const app = createApp({
+                    components: {
+                        'voice-assistant-page': VoiceAssistantPage
+                    }
+                });
+                
+                app.mount('#app');
+                
+                // Hide loading and show app
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('app').style.display = 'block';
+                
+            } catch (error) {
+                console.error('Failed to initialize app:', error);
+                showError(error.message);
+            }
+        }
+        
+        function showError(message) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('error-message').textContent = message;
+            document.getElementById('error-container').style.display = 'flex';
+        }
+        
+        // Request microphone permissions on page load
+        async function requestMicrophonePermission() {
+            try {
+                await navigator.mediaDevices.getUserMedia({ audio: true });
+                console.log('Microphone permission granted');
+            } catch (error) {
+                console.warn('Microphone permission denied:', error);
+                // Continue anyway - user can still use text input
+            }
+        }
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', async () => {
+            await requestMicrophonePermission();
+            setTimeout(initApp, 1000); // Small delay for better UX
+        });
+        
+        // Handle authentication errors
+        window.addEventListener('unhandledrejection', (event) => {
+            if (event.reason && event.reason.status === 401) {
+                sessionStorage.removeItem('token');
+                localStorage.removeItem('token');
+                window.location.href = '/login';
+            }
+        });
+        
+        // Handle visibility change to pause/resume
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                // Pause any ongoing speech synthesis
+                if (window.speechSynthesis) {
+                    window.speechSynthesis.pause();
+                }
+            } else {
+                // Resume speech synthesis
+                if (window.speechSynthesis) {
+                    window.speechSynthesis.resume();
+                }
+            }
+        });
+        
+        // Service Worker for offline support (optional)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then((registration) => {
+                        console.log('SW registered: ', registration);
+                    })
+                    .catch((registrationError) => {
+                        console.log('SW registration failed: ', registrationError);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>

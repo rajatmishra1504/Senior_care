@@ -12,7 +12,6 @@ Vue.component("senior-dashboard", {
       showMessagesModal: false,
       showSettingsModal: false,
       searchQuery: "",
-      voiceChats: [],
       medications: [],
       pendingInvitations: [],
       activities: [],
@@ -25,10 +24,6 @@ Vue.component("senior-dashboard", {
       caregivers: [],
       familyMembers: [],
       availableCaregivers: [],
-      isRecording: false,
-      mediaRecorder: null,
-      audioChunks: [],
-      selectedLanguage: "en",
       languages: [
         { code: "en", name: "English" },
         { code: "hi", name: "Hindi" },
@@ -67,7 +62,6 @@ Vue.component("senior-dashboard", {
           this.fetchReminders(),
           this.fetchSystemMessages(),
           this.fetchEventsAndAppointments(),
-          this.fetchVoiceChats(),
           this.fetchMedications(),
           this.checkPendingInvitations(),
           this.fetchAvailableCaregivers()
@@ -455,113 +449,20 @@ Vue.component("senior-dashboard", {
     },
 
     async startVoiceAssist() {
-      if (!this.isRecording) {
-        this.loadingStates.voice = true;
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          this.mediaRecorder = new MediaRecorder(stream);
-          this.audioChunks = [];
-          
-          this.mediaRecorder.ondataavailable = (event) => {
-            this.audioChunks.push(event.data);
-          };
-          
-          this.mediaRecorder.onstop = this.sendAudioToBackend;
-          this.mediaRecorder.start();
-          this.isRecording = true;
-        } catch (err) {
-          console.error("Error accessing microphone:", err);
-          this.showAlert("Unable to access microphone", "error");
-        } finally {
-          this.loadingStates.voice = false;
-        }
-      } else {
-        this.mediaRecorder.stop();
-        this.isRecording = false;
-      }
-    },
-
-    async sendAudioToBackend() {
-      const audioBlob = new Blob(this.audioChunks, { type: "audio/wav" });
-      const formData = new FormData();
-      formData.append("audio", audioBlob, "recording.wav");
-      formData.append("lang", this.selectedLanguage);
-
+      // Directly open the full voice assistant interface
+      const url = "/voice-assistant";
+      
+      // Check if the route is accessible before opening
       try {
-        const response = await fetch("/api/v1/voice_assistant/", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + sessionStorage.getItem("token"),
-          },
-          body: formData,
-        });
-        
-        const data = await response.json();
-        if (data.transcript) {
-          this.voiceChats.push({ 
-            id: data.chat_id, 
-            transcript: data.transcript, 
-            ai_response: null 
-          });
-          this.pollVoiceResponse(data.chat_id);
+        const testResponse = await fetch(url, { method: 'HEAD' });
+        if (testResponse.ok) {
+          window.open(url, "_blank");
         } else {
-          this.showAlert("Error transcribing audio: " + (data.error || "Unknown error"), "error");
+          this.showAlert("Voice assistant is currently unavailable. Please try again later.", "error");
         }
       } catch (error) {
-        console.error("Error sending audio:", error);
-        this.showAlert("Error processing voice command", "error");
-      }
-    },
-
-    pollVoiceResponse(chatId) {
-      const interval = setInterval(async () => {
-        try {
-          const response = await fetch(`/api/v1/voice_assistant/response/${chatId}`, {
-            headers: {
-              Authorization: "Bearer " + sessionStorage.getItem("token"),
-            },
-          });
-          
-          const data = await response.json();
-          if (data.ai_response) {
-            const chat = this.voiceChats.find((c) => c.id === chatId);
-            if (chat) {
-              chat.ai_response = data.ai_response;
-              this.speakResponse(data.ai_response);
-            }
-            clearInterval(interval);
-          } else if (data.status !== "processing") {
-            clearInterval(interval);
-            this.showAlert("Error retrieving AI response", "error");
-          }
-        } catch (error) {
-          console.error("Error polling response:", error);
-          clearInterval(interval);
-        }
-      }, 2000);
-    },
-
-    speakResponse(text) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = this.selectedLanguage;
-      window.speechSynthesis.speak(utterance);
-    },
-
-    async fetchVoiceChats() {
-      try {
-        const response = await fetch("/api/v1/voice_assistant/history", {
-          headers: {
-            Authorization: "Bearer " + sessionStorage.getItem("token"),
-          },
-        });
-        const data = await response.json();
-        this.voiceChats = data.map((chat) => ({
-          id: chat.id,
-          transcript: chat.user_message,
-          ai_response: chat.ai_response,
-        }));
-      } catch (error) {
-        console.error("Error fetching voice chat history:", error);
+        console.error("Error checking voice assistant availability:", error);
+        this.showAlert("Unable to access voice assistant. Please check your connection.", "error");
       }
     },
 
@@ -732,7 +633,7 @@ Vue.component("senior-dashboard", {
                       style="background: linear-gradient(45deg, #6f42c1, #563d7c); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
                 <span v-if="loadingStates.voice" class="spinner-border spinner-border-sm d-block mb-2"></span>
                 <i v-else class="fa fa-microphone d-block mb-2" style="font-size: 1.5em;"></i>
-                {{ isRecording ? 'Stop Voice Assist' : 'Voice Assist' }}
+                AI Assistant
               </button>
             </div>
             
@@ -897,51 +798,6 @@ Vue.component("senior-dashboard", {
                         </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Voice Assistant Modal -->
-          <div v-if="isRecording || voiceChats.length" class="modal fade show d-block" tabindex="-1" style="background: rgba(248, 248, 248, 0.8); backdrop-filter: blur(6px);">
-            <div class="modal-dialog modal-dialog-centered">
-              <div class="modal-content" style="background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); border-radius: 16px; border: none;">
-                <div class="modal-header border-0">
-                  <h5 class="modal-title text-dark fw-bold">Voice Assistant</h5>
-                  <button type="button" class="btn-close" @click="isRecording = false; voiceChats = []"></button>
-                </div>
-                <div class="modal-body">
-                  <div class="mb-3">
-                    <label class="form-label fw-semibold text-dark">Select Language</label>
-                    <select v-model="selectedLanguage" class="form-control">
-                      <option v-for="lang in languages" :value="lang.code" :key="lang.code">{{ lang.name }}</option>
-                    </select>
-                  </div>
-                  
-                  <div v-if="isRecording" class="text-center py-4">
-                    <div class="spinner-border text-primary mb-3"></div>
-                    <p class="text-dark">Recording... Click stop when finished</p>
-                  </div>
-                  
-                  <div v-else-if="voiceChats.length" class="mb-3" style="max-height: 300px; overflow-y: auto;">
-                    <h6 class="text-dark">Recent Conversations:</h6>
-                    <div v-for="chat in voiceChats.slice().reverse().slice(0, 5)" :key="chat.id" class="card mb-2">
-                      <div class="card-body p-3">
-                        <p class="mb-2"><strong>You:</strong> {{ chat.transcript }}</p>
-                        <p v-if="chat.ai_response" class="mb-0"><strong>AI:</strong> {{ chat.ai_response }}</p>
-                        <p v-else class="mb-0 text-muted"><strong>AI:</strong> Processing...</p>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div class="d-flex justify-content-center">
-                    <button class="btn me-2" @click="startVoiceAssist" :disabled="loadingStates.voice"
-                            style="background: linear-gradient(45deg, #6f42c1, #563d7c); color: white; border: none; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-                      <span v-if="loadingStates.voice" class="spinner-border spinner-border-sm me-1"></span>
-                      <i v-else class="fa fa-microphone me-1"></i> 
-                      {{ isRecording ? 'Stop Recording' : 'Start Recording' }}
-                    </button>
                   </div>
                 </div>
               </div>
