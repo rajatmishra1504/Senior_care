@@ -87,7 +87,7 @@ def get_missed_reminder_alerts():
 @message_alerts_bp.route('/mark-read/<int:alert_id>', methods=['POST'])
 @jwt_required()
 def mark_alert_read(alert_id):
-    """Mark a message alert as read"""
+    """Mark a message alert as read and prevent it from reappearing"""
     try:
         current_user = get_current_user()
         
@@ -95,11 +95,32 @@ def mark_alert_read(alert_id):
         if not message or message.receiver_id != current_user.id:
             return jsonify({"error": "Alert not found or unauthorized"}), 404
 
-        # Instead of marking as read, delete the alert from the database
+        # ENHANCED IGNORE FUNCTIONALITY: If this is a missed activity alert, mark the reminder as ignored
+        if message.message_type == 'caregiver_alert' and 'MISSED ACTIVITY ALERT' in message.content:
+            # Extract reminder title from the message content
+            import re
+            title_match = re.search(r"activity: '([^']+)'", message.content)
+            if title_match:
+                reminder_title = title_match.group(1)
+                
+                # Find the reminder and mark it as ignored to prevent future alerts
+                reminder = Reminder.query.filter(
+                    Reminder.title == reminder_title,
+                    Reminder.created_by == current_user.id,  # Only if caregiver created it
+                    Reminder.missed_count > 0
+                ).first()
+                
+                if reminder:
+                    reminder.ignored = True
+                    reminder.ignored_by = current_user.id
+                    reminder.ignored_at = datetime.now(timezone.utc)
+                    print(f"Marked reminder '{reminder_title}' as ignored to prevent future alerts")
+
+        # Delete the alert from the database to prevent reappearing on refresh
         db.session.delete(message)
         db.session.commit()
         
-        return jsonify({"success": True, "message": "Alert deleted successfully"}), 200
+        return jsonify({"success": True, "message": "Alert deleted successfully and won't reappear"}), 200
     
     except Exception as e:
         db.session.rollback()

@@ -68,9 +68,17 @@ Vue.component("schedule-reminder", {
     this.loadSeniorsList();
     this.loadSchedules();
     this.startDayChangeMonitoring(); // Start monitoring for day changes
+    
+    // Force real-time status updates every 10 seconds for immediate feedback
     this.statusInterval = setInterval(() => {
-      this.loadSchedules();
-    }, 10000); // 10 seconds, force API reload for status sync
+      console.log('[CAREGIVER] Forcing Vue re-render for real-time status at:', new Date().toLocaleTimeString());
+      this.$forceUpdate(); // Force Vue to re-render and recalculate getRealTimeStatus()
+    }, 10000); // 10 seconds for responsive status updates
+    
+    // Also force an immediate update
+    this.$nextTick(() => {
+      this.$forceUpdate();
+    });
   },
 
   beforeDestroy() {
@@ -97,32 +105,60 @@ Vue.component("schedule-reminder", {
     // Auto-update status for each schedule based on current time and grace period
     updateScheduleStatuses() {
       const now = new Date();
+      console.log('[DEBUG] updateScheduleStatuses called at:', now.toISOString());
       this.schedules.forEach(schedule => {
+        console.log('[DEBUG] Processing schedule:', {
+          title: schedule.title,
+          time: schedule.time,
+          date: schedule.scheduled_date || schedule.date,
+          is_done: schedule.is_done,
+          is_missed: schedule.is_missed,
+          is_in_grace_period: schedule.is_in_grace_period
+        });
+        
         if (schedule.is_done) {
           schedule.status = 'completed';
+          console.log('[DEBUG] Set status to completed (is_done=true)');
           return;
         }
-        // Always respect backend missed/grace flags if present
-        if (schedule.is_missed) {
-          schedule.status = 'missed';
-          return;
-        }
-        if (schedule.is_in_grace_period) {
-          schedule.status = 'grace';
-          return;
-        }
-        // Fallback to time-based logic
+        
+        // TIMING FIX: Calculate timing first, then check backend flags only for past reminders
         const [hours, minutes] = schedule.time.split(":");
-        const reminderTime = new Date();
+        const reminderTime = new Date(schedule.scheduled_date || schedule.date || new Date().toISOString().split('T')[0]);
         reminderTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+        
+        console.log('[DEBUG] Timing calculation:', {
+          now: now.toISOString(),
+          reminderTime: reminderTime.toISOString(),
+          scheduledDate: schedule.scheduled_date || schedule.date,
+          comparison: now > reminderTime ? 'now > reminder' : 'now <= reminder'
+        });
+        
         const gracePeriod = schedule.grace_period_minutes || 30;
         const graceDeadline = new Date(reminderTime.getTime() + (gracePeriod * 60 * 1000));
-        if (now > graceDeadline) {
-          schedule.status = 'missed';
-        } else if (now > reminderTime) {
-          schedule.status = 'grace';
+        
+        // CRITICAL FIX: For future reminders, ignore backend missed flags - they might be stale
+        if (now <= graceDeadline) {
+          // This reminder is not yet past its grace deadline
+          if (now > reminderTime) {
+            schedule.status = 'grace';
+            console.log('[DEBUG] Set status to grace (past reminder time, within grace period)');
+          } else {
+            schedule.status = 'pending';
+            console.log('[DEBUG] Set status to pending (before reminder time)');
+          }
         } else {
-          schedule.status = 'pending';
+          // Only for past reminders, respect backend flags
+          if (schedule.is_missed) {
+            schedule.status = 'missed';
+            console.log('[DEBUG] Set status to missed (backend is_missed=true for past reminder)');
+          } else if (schedule.is_in_grace_period) {
+            schedule.status = 'grace';
+            console.log('[DEBUG] Set status to grace (backend is_in_grace_period=true)');
+          } else {
+            schedule.status = 'missed';
+            console.log('[DEBUG] Set status to missed (past grace deadline, calculated)');
+          }
         }
       });
     },
@@ -176,7 +212,9 @@ Vue.component("schedule-reminder", {
           
           if (response.ok) {
             const data = await response.json();
+            console.log('[DEBUG] Raw API response:', data);
             this.schedules = this.formatRemindersForDisplay(data.reminders || []);
+            console.log('[DEBUG] Formatted schedules:', this.schedules);
           } else {
             const errorData = await response.json();
             console.error('Error loading reminders:', errorData.error);
@@ -638,6 +676,44 @@ Vue.component("schedule-reminder", {
       });
     },
     
+    getRealTimeStatus(schedule) {
+      // COMPLETELY REWRITTEN STATUS CALCULATION
+      if (schedule.is_done) {
+        return 'completed';
+      }
+      
+      // Get current time
+      const now = new Date();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      const currentTotalMinutes = (currentHour * 60) + currentMinute;
+      
+      // Parse reminder time
+      const [reminderHour, reminderMinute] = schedule.time.split(":").map(t => parseInt(t));
+      const reminderTotalMinutes = (reminderHour * 60) + reminderMinute;
+      
+      // Calculate grace period in minutes
+      const gracePeriodMinutes = schedule.grace_period_minutes || 30;
+      const graceDeadlineMinutes = reminderTotalMinutes + gracePeriodMinutes;
+      
+      // Enhanced debug log with actual times
+      console.log(`[${schedule.title}] Current Time: ${now.toLocaleTimeString()} (${currentTotalMinutes} min)`);
+      console.log(`[${schedule.title}] Reminder Time: ${reminderHour}:${reminderMinute.toString().padStart(2,'0')} (${reminderTotalMinutes} min)`);
+      console.log(`[${schedule.title}] Grace Deadline: ${Math.floor(graceDeadlineMinutes/60)}:${(graceDeadlineMinutes%60).toString().padStart(2,'0')} (${graceDeadlineMinutes} min)`);
+      
+      // Determine status based on time comparison
+      if (currentTotalMinutes < reminderTotalMinutes) {
+        console.log(`[${schedule.title}] ✅ PENDING - Current (${currentTotalMinutes}) < Reminder (${reminderTotalMinutes})`);
+        return 'pending';
+      } else if (currentTotalMinutes >= reminderTotalMinutes && currentTotalMinutes <= graceDeadlineMinutes) {
+        console.log(`[${schedule.title}] ⏰ GRACE - Within grace period`);
+        return 'grace';
+      } else {
+        console.log(`[${schedule.title}] ❌ MISSED - Past grace deadline`);
+        return 'missed';
+      }
+    },
+    
     getStatusColor(status) {
       switch (status) {
         case 'completed': return 'success';
@@ -935,16 +1011,16 @@ Vue.component("schedule-reminder", {
                         
                         <div class="d-flex align-items-center">
                           <div class="me-4">
-                              <span v-if="schedule.status === 'completed'" class="badge bg-success px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
+                              <span v-if="getRealTimeStatus(schedule) === 'completed'" class="badge bg-success px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
                                 <i class="fa fa-check me-1"></i>Done
                               </span>
-                              <span v-if="schedule.status === 'pending'" class="badge bg-warning px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
+                              <span v-if="getRealTimeStatus(schedule) === 'pending'" class="badge bg-warning px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
                                 <i class="fa fa-clock me-1"></i>Pending
                               </span>
-                              <span v-if="schedule.status === 'grace'" class="badge bg-primary px-3 py-2" style="border-radius: 12px; font-size: 0.9rem; background: linear-gradient(45deg, #4facfe, #00f2fe); color: white;">
+                              <span v-if="getRealTimeStatus(schedule) === 'grace'" class="badge bg-primary px-3 py-2" style="border-radius: 12px; font-size: 0.9rem; background: linear-gradient(45deg, #4facfe, #00f2fe); color: white;">
                                 <i class="fa fa-hourglass-half me-1"></i>Grace Period
                               </span>
-                              <span v-if="schedule.status === 'missed'" class="badge bg-danger px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
+                              <span v-if="getRealTimeStatus(schedule) === 'missed'" class="badge bg-danger px-3 py-2" style="border-radius: 12px; font-size: 0.9rem;">
                                 <i class="fa fa-times me-1"></i>Missed
                               </span>
                           </div>

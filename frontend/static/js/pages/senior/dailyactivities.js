@@ -58,7 +58,8 @@ Vue.component("daily-activities", {
         gracePeriod: 0
       },
       currentTime: new Date(),
-      timeUpdateInterval: null
+      timeUpdateInterval: null,
+      lastMissedCheck: null  // Throttling for duplicate prevention
     };
   },
 
@@ -195,18 +196,22 @@ Vue.component("daily-activities", {
       const today = now.toLocaleDateString('en-CA');
       
       todayReminders.forEach(reminder => {
+        // CRITICAL FIX: Use the reminder's actual date, not today's date
+        const reminderDate = reminder.start_date || today;
         const [hours, minutes] = reminder.time.split(':');
-        const reminderTime = new Date();
-        reminderTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+        
+        // Create reminder datetime using the reminder's actual date
+        const reminderTime = new Date(reminderDate + 'T' + reminder.time + ':00');
         
         const gracePeriod = reminder.grace_period_minutes || 30;
         const graceDeadline = new Date(reminderTime.getTime() + (gracePeriod * 60 * 1000));
         
         if (!reminder.is_done) {
-          if (now > graceDeadline) {
+          // Only rely on backend for missed status - don't override with frontend timing
+          if (reminder.missed_count > 0 || reminder.grace_period_notified) {
             reminder.isMissed = true;
             reminder.inGracePeriod = false;
-          } else if (now > reminderTime) {
+          } else if (now > reminderTime && now <= graceDeadline) {
             reminder.isMissed = false;
             reminder.inGracePeriod = true;
           } else {
@@ -239,6 +244,14 @@ Vue.component("daily-activities", {
     },
 
     async checkMissedReminders() {
+      // DUPLICATE PREVENTION: Throttle calls to prevent rapid repeated requests
+      const now = Date.now();
+      if (this.lastMissedCheck && (now - this.lastMissedCheck) < 30000) {
+        console.log("Skipping missed reminder check - called too recently");
+        return;
+      }
+      this.lastMissedCheck = now;
+
       // Call backend to check and update missed reminders
       try {
         const response = await fetch("/api/v1/reminders/check-missed", {
@@ -265,14 +278,18 @@ Vue.component("daily-activities", {
       if (reminder.is_done) return null;
       
       const now = this.currentTime;
-      const [hours, minutes] = reminder.time.split(':');
-      const reminderTime = new Date();
-      reminderTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+      
+      // CRITICAL FIX: Use reminder's actual date, not today's date
+      const reminderDate = reminder.start_date || now.toLocaleDateString('en-CA');
+      const reminderTime = new Date(reminderDate + 'T' + reminder.time + ':00');
       
       const gracePeriod = reminder.grace_period_minutes || 30;
       const graceDeadline = new Date(reminderTime.getTime() + (gracePeriod * 60 * 1000));
       
-      if (now > graceDeadline) {
+      // Don't override backend status - if backend says it's missed, respect that
+      if (reminder.missed_count > 0 || reminder.grace_period_notified) {
+        return 'MISSED';
+      } else if (now > graceDeadline) {
         return 'MISSED';
       } else if (now > reminderTime) {
         // In grace period

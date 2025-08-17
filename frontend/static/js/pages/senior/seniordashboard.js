@@ -510,14 +510,128 @@ Vue.component("senior-dashboard", {
         'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
         'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
         'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
-        'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)'
+        'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)',
+        'linear-gradient(135deg, #ff9a56 0%, #ffad56 100%)',
+        'linear-gradient(135deg, #cd84f1 0%, #c471ed 100%)',
+        'linear-gradient(135deg, #48c6ef 0%, #6f86d6 100%)',
+        'linear-gradient(135deg, #feada6 0%, #f5efef 100%)'
       ];
       return gradients[index % gradients.length];
     },
 
     getMedicationColor(index) {
-      const colors = ['#667eea', '#f093fb', '#4facfe', '#43e97b', '#fa709a', '#a8edea'];
+      const colors = ['#667eea', '#f093fb', '#4facfe', '#43e97b', '#fa709a', '#a8edea', '#ff9a56', '#cd84f1', '#48c6ef', '#feada6'];
       return colors[index % colors.length];
+    },
+
+    getMedicationIcon(purpose) {
+      const iconMap = {
+        'pain': 'fa-first-aid',
+        'fever': 'fa-thermometer-half',
+        'heart': 'fa-heartbeat',
+        'blood pressure': 'fa-tint',
+        'diabetes': 'fa-syringe',
+        'infection': 'fa-shield-alt',
+        'vitamin': 'fa-seedling',
+        'supplement': 'fa-plus-circle',
+        'allergy': 'fa-exclamation-triangle',
+        'cold': 'fa-snowflake',
+        'default': 'fa-pills'
+      };
+      
+      const purposeLower = (purpose || '').toLowerCase();
+      for (const [key, icon] of Object.entries(iconMap)) {
+        if (purposeLower.includes(key)) {
+          return icon;
+        }
+      }
+      return iconMap.default;
+    },
+
+    getDosageInfo(medication) {
+      // Extract dosage information from description
+      const desc = medication.description || '';
+      const dosagePattern = /(\d+\s*(?:mg|ml|tablet|capsule|pill))/i;
+      const timingPattern = /(daily|twice|thrice|morning|evening|night|before|after|with|meal)/gi;
+      
+      const dosageMatch = desc.match(dosagePattern);
+      const timingMatches = desc.match(timingPattern);
+      
+      return {
+        dosage: dosageMatch ? dosageMatch[0] : 'As prescribed',
+        timing: timingMatches ? timingMatches.join(', ') : 'Follow instructions'
+      };
+    },
+
+    getMedicationStatus(medication) {
+      // Determine medication status based on remaining days
+      const remainingDays = medication.no_of_days || 0;
+      if (remainingDays <= 0) return { status: 'completed', color: '#28a745', text: 'Done' };
+      if (remainingDays <= 3) return { status: 'ending', color: '#ffc107', text: `${remainingDays}d left` };
+      return { status: 'active', color: '#007bff', text: `${remainingDays}d left` };
+    },
+
+    checkMedicationInteractions(medication) {
+      // Basic medication interaction checking
+      const interactions = [];
+      const medName = medication.name.toLowerCase();
+      
+      // Check against other medications for potential interactions
+      this.medications.forEach(otherMed => {
+        if (otherMed.id !== medication.id) {
+          const otherName = otherMed.name.toLowerCase();
+          
+          // Basic interaction patterns (this would be more sophisticated in a real system)
+          if ((medName.includes('warfarin') && otherName.includes('aspirin')) ||
+              (medName.includes('metformin') && otherName.includes('alcohol')) ||
+              (medName.includes('digoxin') && otherName.includes('quinidine'))) {
+            interactions.push({
+              medication: otherMed.name,
+              severity: 'moderate',
+              description: 'Potential interaction detected'
+            });
+          }
+        }
+      });
+      
+      return interactions;
+    },
+
+    getMedicationPriority(medication) {
+      // Determine medication priority based on purpose and timing
+      const purpose = (medication.purpose || '').toLowerCase();
+      const urgentKeywords = ['heart', 'blood pressure', 'diabetes', 'emergency'];
+      const isUrgent = urgentKeywords.some(keyword => purpose.includes(keyword));
+      
+      if (isUrgent) return { priority: 'high', color: '#dc3545', text: 'High Priority' };
+      if (purpose.includes('pain') || purpose.includes('fever')) return { priority: 'medium', color: '#ffc107', text: 'Medium Priority' };
+      return { priority: 'normal', color: '#6c757d', text: 'Normal' };
+    },
+
+    formatMedicationSchedule(medication) {
+      // Extract schedule information from description
+      const desc = medication.description || '';
+      const schedulePatterns = {
+        'morning': '🌅 Morning',
+        'afternoon': '☀️ Afternoon', 
+        'evening': '🌅 Evening',
+        'night': '🌙 Night',
+        'before meal': '🍽️ Before meals',
+        'after meal': '🍽️ After meals',
+        'with food': '🍽️ With food',
+        'empty stomach': '⭕ Empty stomach',
+        'twice daily': '2️⃣ Twice daily',
+        'thrice daily': '3️⃣ Three times daily',
+        'once daily': '1️⃣ Once daily'
+      };
+      
+      for (const [pattern, display] of Object.entries(schedulePatterns)) {
+        if (desc.toLowerCase().includes(pattern)) {
+          return display;
+        }
+      }
+      
+      return '📋 Follow instructions';
     },
 
     makeCall() {
@@ -792,11 +906,43 @@ Vue.component("senior-dashboard", {
             </div>
             
             <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="goToMedications"
-                      style="background: linear-gradient(45deg, #fd7e14, #e8560e); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <i class="fa fa-pills d-block mb-2" style="font-size: 1.5em;"></i>
-                Medications
-                <span v-if="medications.length" class="badge bg-light text-dark ms-1">{{ medications.length }}</span>
+              <button class="btn w-100 py-4 position-relative overflow-hidden" @click="goToMedications"
+                      style="background: linear-gradient(45deg, #667eea, #764ba2); 
+                             color: white; 
+                             border: none; 
+                             box-shadow: 0 3px 6px rgba(0,0,0,0.2); 
+                             transition: all 0.3s ease;
+                             border-radius: 15px;"
+                      onmouseover="this.style.transform='translateY(-3px) scale(1.05)'; this.style.boxShadow='0 8px 20px rgba(102,126,234,0.4)'"
+                      onmouseout="this.style.transform='translateY(0) scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
+                <!-- Animated background effect -->
+                <div class="position-absolute top-0 start-0 w-100 h-100" 
+                     style="background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, transparent 50%, rgba(255,255,255,0.1) 100%); 
+                            transform: translateX(-100%); 
+                            transition: transform 0.6s ease;"
+                     onmouseover="this.style.transform='translateX(100%)'"
+                     onmouseout="this.style.transform='translateX(-100%)'"></div>
+                
+                <div class="position-relative">
+                  <div class="d-flex align-items-center justify-content-center mb-2">
+                    <i class="fa fa-pills me-2" style="font-size: 1.5em; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);"></i>
+                    <div v-if="medications.length" class="position-absolute top-0 end-0 translate-middle">
+                      <span class="badge rounded-pill bg-danger" 
+                            style="font-size: 0.7rem; 
+                                   box-shadow: 0 2px 8px rgba(220,53,69,0.4);
+                                   animation: pulse 2s infinite;">
+                        {{ medications.length }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="fw-bold" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">Medications</div>
+                  <small v-if="medications.length" class="text-white-50 mt-1 d-block">
+                    {{ medications.filter(m => getMedicationStatus(m).status === 'active').length }} active
+                  </small>
+                  <small v-else class="text-white-50 mt-1 d-block">
+                    No medications
+                  </small>
+                </div>
               </button>
             </div>
             
@@ -1027,39 +1173,240 @@ Vue.component("senior-dashboard", {
             </div>
           </div>
 
-          <!-- Medications Modal -->
-          <div v-if="showMedicationsModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(248, 248, 248, 0.8); backdrop-filter: blur(6px);">
-            <div class="modal-dialog modal-dialog-centered modal-lg">
-              <div class="modal-content" style="background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); border-radius: 16px; border: none;">
-                <div class="modal-header border-0">
-                  <h5 class="modal-title text-dark fw-bold">My Medications</h5>
-                  <button type="button" class="btn-close" @click="showMedicationsModal = false"></button>
+          <!-- Enhanced Medications Modal -->
+          <div v-if="showMedicationsModal" class="modal fade show d-block" tabindex="-1" 
+               style="background: linear-gradient(45deg, rgba(161,196,253,0.4), rgba(194,233,251,0.4), rgba(255,193,203,0.4)); 
+                      backdrop-filter: blur(15px); 
+                      animation: backgroundShift 10s ease-in-out infinite;"
+               @click.self="showMedicationsModal = false">
+            <div class="modal-dialog modal-dialog-centered modal-xl" style="max-height: 95vh; margin: 1rem auto; max-width: 1200px; width: 95vw;">
+              <div class="modal-content" 
+                   style="background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%); 
+                          border-radius: 25px; 
+                          border: 3px solid rgba(255,255,255,0.3); 
+                          box-shadow: 0 25px 50px rgba(0,0,0,0.4), 0 0 30px rgba(255,255,255,0.1); 
+                          max-height: 90vh; 
+                          display: flex; 
+                          flex-direction: column;
+                          backdrop-filter: blur(20px);
+                          overflow: hidden;"
+                   @click.stop>
+                <!-- Enhanced Header -->
+                <div class="modal-header border-0" style="flex-shrink: 0; background: linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1)); border-radius: 25px 25px 0 0; padding: 1.5rem 2rem;">
+                  <div class="d-flex align-items-center">
+                    <div class="me-3" style="background: rgba(255,255,255,0.3); padding: 12px; border-radius: 15px; backdrop-filter: blur(10px);">
+                      <i class="fas fa-pills" style="font-size: 1.8rem; color: white; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);"></i>
+                    </div>
+                    <div>
+                      <h4 class="modal-title text-white fw-bold mb-1" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.4); font-size: 1.8rem;">
+                        My Medications
+                      </h4>
+                      <p class="text-white-50 mb-0" style="font-size: 0.95rem; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Track your prescribed medications and dosages
+                      </p>
+                    </div>
+                  </div>
+                  <button type="button" class="btn-close btn-close-white" @click="showMedicationsModal = false" aria-label="Close"
+                          style="filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.3)); transform: scale(1.2);"></button>
                 </div>
-                <div class="modal-body">
-                  <div v-if="loadingStates.medications" class="text-center py-4">
-                    <div class="spinner-border text-primary"></div>
-                    <p class="text-dark mt-2">Loading medications...</p>
+                
+                <!-- Enhanced Body -->
+                <div class="modal-body" style="flex: 1; overflow-y: auto; padding: 0; background: rgba(255,255,255,0.05);">
+                  <!-- Loading State -->
+                  <div v-if="loadingStates.medications" class="text-center py-5" style="padding: 3rem;">
+                    <div class="spinner-border text-white" style="width: 3rem; height: 3rem; border-width: 4px;"></div>
+                    <p class="text-white mt-3 fw-bold" style="font-size: 1.1rem; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">
+                      Loading your medications...
+                    </p>
                   </div>
                   
-                  <div v-else-if="medications.length" class="row">
-                    <div v-for="(med, index) in medications" :key="med.id" class="col-md-6 mb-3">
-                      <div class="card h-100" :style="{background: getMedicationGradient(index)}">
-                        <div class="card-body text-white">
-                          <h6 class="card-title">{{ med.name }}</h6>
-                          <p class="card-text small">{{ med.description }}</p>
-                          <div class="small">
-                            <div><strong>Purpose:</strong> {{ med.purpose }}</div>
-                            <div><strong>Duration:</strong> {{ med.no_of_days }} days</div>
-                            <div v-if="med.caregiver"><strong>Prescribed by:</strong> {{ med.caregiver.username }}</div>
+                  <!-- Medications Grid -->
+                  <div v-else-if="medications.length" style="padding: 2rem;">
+                    <!-- Summary Stats -->
+                    <div class="row mb-4">
+                      <div class="col-md-4 mb-3">
+                        <div class="card border-0" style="background: linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1)); backdrop-filter: blur(10px); border-radius: 20px;">
+                          <div class="card-body text-center text-white py-3">
+                            <i class="fas fa-capsules fa-2x mb-2" style="color: #4facfe;"></i>
+                            <h5 class="fw-bold mb-1">{{ medications.length }}</h5>
+                            <small style="text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">Total Medications</small>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-md-4 mb-3">
+                        <div class="card border-0" style="background: linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1)); backdrop-filter: blur(10px); border-radius: 20px;">
+                          <div class="card-body text-center text-white py-3">
+                            <i class="fas fa-check-circle fa-2x mb-2" style="color: #43e97b;"></i>
+                            <h5 class="fw-bold mb-1">{{ medications.filter(m => getMedicationStatus(m).status === 'active').length }}</h5>
+                            <small style="text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">Active Medications</small>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-md-4 mb-3">
+                        <div class="card border-0" style="background: linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1)); backdrop-filter: blur(10px); border-radius: 20px;">
+                          <div class="card-body text-center text-white py-3">
+                            <i class="fas fa-exclamation-triangle fa-2x mb-2" style="color: #ffc107;"></i>
+                            <h5 class="fw-bold mb-1">{{ medications.filter(m => getMedicationStatus(m).status === 'ending').length }}</h5>
+                            <small style="text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">Ending Soon</small>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Medications Cards -->
+                    <div class="row">
+                      <div v-for="(med, index) in medications" :key="med.id" class="col-xl-4 col-lg-6 col-md-6 mb-4 medication-card">
+                        <div class="card h-100 border-0 position-relative card-hover-effect" 
+                             :style="{
+                               background: getMedicationGradient(index),
+                               borderRadius: '25px',
+                               transform: 'translateY(0)',
+                               transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+                               boxShadow: '0 10px 30px rgba(0,0,0,0.2), 0 0 20px rgba(255,255,255,0.1)',
+                               overflow: 'hidden'
+                             }">>
+                          
+                          <!-- Status Badge - Fixed positioning to avoid overlap -->
+                          <div class="position-absolute top-0 end-0 m-2" style="z-index: 10;">
+                            <span class="badge rounded-pill px-2 py-1 status-indicator" 
+                                  :style="{backgroundColor: getMedicationStatus(med).color, 
+                                          boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                                          fontSize: '0.7rem',
+                                          fontWeight: '600',
+                                          textShadow: '1px 1px 2px rgba(0,0,0,0.3)',
+                                          maxWidth: '80px',
+                                          textAlign: 'center'}">
+                              {{ getMedicationStatus(med).text }}
+                            </span>
+                          </div>
+
+                          <!-- Medication Icon - Moved to avoid overlap -->
+                          <div class="position-absolute top-0 start-0 m-2 float-animation" style="z-index: 5;">
+                            <div style="background: rgba(255,255,255,0.2); padding: 10px; border-radius: 50%; backdrop-filter: blur(10px);">
+                              <i :class="'fas ' + getMedicationIcon(med.purpose)" 
+                                 style="color: white; font-size: 1rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);"></i>
+                            </div>
+                          </div>
+
+                          <div class="card-body text-white" style="padding: 2rem 1.5rem;">
+                            <!-- Medication Name -->
+                            <h5 class="card-title fw-bold mb-3" style="margin-top: 3rem; font-size: 1.3rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.4);">
+                              {{ med.name }}
+                            </h5>
+                            
+                            <!-- Description -->
+                            <p class="card-text" style="font-size: 0.95rem; line-height: 1.4; text-shadow: 1px 1px 2px rgba(0,0,0,0.3); margin-bottom: 1.5rem;">
+                              {{ med.description || 'No description available' }}
+                            </p>
+                            
+                            <!-- Enhanced Dosage Information -->
+                            <div class="mb-3">
+                              <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-tablets me-2" style="color: rgba(255,255,255,0.8);"></i>
+                                <small class="fw-semibold" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">
+                                  <strong>Dosage:</strong> {{ getDosageInfo(med).dosage }}
+                                </small>
+                              </div>
+                              <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-clock me-2" style="color: rgba(255,255,255,0.8);"></i>
+                                <small class="fw-semibold" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">
+                                  <strong>Schedule:</strong> {{ formatMedicationSchedule(med) }}
+                                </small>
+                              </div>
+                              <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-exclamation-circle me-2" style="color: rgba(255,255,255,0.8);"></i>
+                                <small class="fw-semibold" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">
+                                  <strong>Priority:</strong> 
+                                  <span :style="{color: getMedicationPriority(med).color}">
+                                    {{ getMedicationPriority(med).text }}
+                                  </span>
+                                </small>
+                              </div>
+                            </div>
+                            
+                            <!-- Medication Details -->
+                            <div class="row g-2 mb-3">
+                              <div class="col-6">
+                                <div style="background: rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 12px; backdrop-filter: blur(5px);">
+                                  <small class="d-block text-white-50" style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;">Purpose</small>
+                                  <strong style="font-size: 0.85rem; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">{{ med.purpose || 'General' }}</strong>
+                                </div>
+                              </div>
+                              <div class="col-6">
+                                <div style="background: rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 12px; backdrop-filter: blur(5px);">
+                                  <small class="d-block text-white-50" style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;">Duration</small>
+                                  <strong style="font-size: 0.85rem; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">{{ med.no_of_days }} days</strong>
+                                </div>
+                              </div>
+                            </div>
+                            
+                            <!-- Prescribed By -->
+                            <div v-if="med.caregiver" class="mt-auto">
+                              <div style="background: rgba(255,255,255,0.1); padding: 10px 12px; border-radius: 12px; backdrop-filter: blur(5px);">
+                                <small class="d-block text-white-50 mb-1" style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;">
+                                  <i class="fas fa-user-md me-1"></i>Prescribed by
+                                </small>
+                                <strong style="font-size: 0.9rem; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">{{ med.caregiver.username }}</strong>
+                              </div>
+                            </div>
+                          </div>
+
+                          <!-- Progress Bar for Duration -->
+                          <div class="position-absolute bottom-0 start-0 w-100" style="height: 4px; background: rgba(255,255,255,0.2);">
+                            <div style="height: 100%; background: rgba(255,255,255,0.6); width: 75%; transition: width 0.3s ease;"></div>
                           </div>
                         </div>
                       </div>
                     </div>
                   </div>
                   
-                  <div v-else class="text-center py-4">
-                    <i class="fa fa-pills fa-3x text-muted mb-3"></i>
-                    <p class="text-muted">No medications found. Your caregiver can add medications for you.</p>
+                  <!-- Empty State -->
+                  <div v-else class="text-center py-5" style="padding: 4rem 2rem;">
+                    <div style="background: rgba(255,255,255,0.1); padding: 3rem; border-radius: 25px; backdrop-filter: blur(10px); border: 2px dashed rgba(255,255,255,0.3);">
+                      <i class="fas fa-pills fa-4x text-white mb-4" style="opacity: 0.6; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);"></i>
+                      <h4 class="text-white fw-bold mb-3" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">No Medications Found</h4>
+                      <p class="text-white-50 mb-4" style="font-size: 1.1rem; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">
+                        Your caregiver can add medications for you through their dashboard.
+                      </p>
+                      <div class="d-flex justify-content-center gap-3">
+                        <div class="text-center">
+                          <i class="fas fa-user-md fa-2x text-white mb-2" style="opacity: 0.7;"></i>
+                          <p class="small text-white-50 mb-0">Contact your caregiver</p>
+                        </div>
+                        <div class="text-center">
+                          <i class="fas fa-plus-circle fa-2x text-white mb-2" style="opacity: 0.7;"></i>
+                          <p class="small text-white-50 mb-0">Add medications</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Enhanced Footer -->
+                <div class="modal-footer border-0" style="background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05)); padding: 1.5rem 2rem; border-radius: 0 0 25px 25px;">
+                  <div class="d-flex justify-content-between align-items-center w-100">
+                    <div class="text-white-50" style="font-size: 0.9rem; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">
+                      <i class="fas fa-info-circle me-1"></i>
+                      Always follow your caregiver's instructions
+                    </div>
+                    <button type="button" class="btn btn-lg"
+                            style="background: linear-gradient(45deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1)); 
+                                   color: white; 
+                                   border: 2px solid rgba(255,255,255,0.3); 
+                                   border-radius: 15px; 
+                                   padding: 12px 30px; 
+                                   font-weight: 600; 
+                                   text-transform: uppercase; 
+                                   letter-spacing: 1px; 
+                                   transition: all 0.3s ease;
+                                   backdrop-filter: blur(10px);
+                                   text-shadow: 1px 1px 2px rgba(0,0,0,0.3);"
+                            onmouseover="this.style.background='linear-gradient(45deg, rgba(255,255,255,0.3), rgba(255,255,255,0.2))'; this.style.transform='translateY(-2px) scale(1.05)'"
+                            onmouseout="this.style.background='linear-gradient(45deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1))'; this.style.transform='translateY(0) scale(1)'"
+                            @click="showMedicationsModal = false">
+                      <i class="fas fa-check me-2"></i> Got it
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1271,7 +1618,7 @@ Vue.component("senior-dashboard", {
       </div>
     </div>
     
-    <!-- CSS Animations -->
+    <!-- Enhanced CSS Animations -->
     <style>
       @keyframes pulse {
         0% {
@@ -1286,6 +1633,108 @@ Vue.component("senior-dashboard", {
           transform: scale(1);
           opacity: 1;
         }
+      }
+
+      @keyframes backgroundShift {
+        0% {
+          background-position: 0% 50%;
+        }
+        50% {
+          background-position: 100% 50%;
+        }
+        100% {
+          background-position: 0% 50%;
+        }
+      }
+
+      @keyframes float {
+        0%, 100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-10px);
+        }
+      }
+
+      @keyframes shimmer {
+        0% {
+          background-position: -200% center;
+        }
+        100% {
+          background-position: 200% center;
+        }
+      }
+
+      @keyframes fadeInUp {
+        from {
+          opacity: 0;
+          transform: translateY(30px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .medication-card {
+        animation: fadeInUp 0.6s ease-out;
+      }
+
+      .medication-card:nth-child(1) { animation-delay: 0.1s; }
+      .medication-card:nth-child(2) { animation-delay: 0.2s; }
+      .medication-card:nth-child(3) { animation-delay: 0.3s; }
+      .medication-card:nth-child(4) { animation-delay: 0.4s; }
+      .medication-card:nth-child(5) { animation-delay: 0.5s; }
+      .medication-card:nth-child(6) { animation-delay: 0.6s; }
+
+      .shimmer-effect {
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(255, 255, 255, 0.4) 50%,
+          transparent 100%
+        );
+        background-size: 200% 100%;
+        animation: shimmer 2s infinite;
+      }
+
+      .float-animation {
+        animation: float 3s ease-in-out infinite;
+      }
+
+      .gradient-background {
+        background: linear-gradient(-45deg, #667eea, #764ba2, #f093fb, #4facfe);
+        background-size: 400% 400%;
+        animation: backgroundShift 8s ease infinite;
+      }
+
+      .card-hover-effect {
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .card-hover-effect:hover {
+        transform: translateY(-8px) scale(1.02);
+        box-shadow: 0 20px 40px rgba(0,0,0,0.3), 0 0 30px rgba(255,255,255,0.2);
+      }
+
+      .status-indicator {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .status-indicator::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+        transition: left 0.5s;
+      }
+
+      .status-indicator:hover::before {
+        left: 100%;
       }
     </style>
   `,

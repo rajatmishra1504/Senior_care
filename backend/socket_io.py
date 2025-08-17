@@ -27,8 +27,8 @@ def reset_all_daily_reminders(now):
                 
         # For reminders that haven't been triggered yet, set up for today
         elif reminder.start_date <= today:
-            # Only reset if it's a new day or if the reminder time hasn't passed yet today
-            today_reminder_time = datetime.combine(today, reminder.time, tzinfo=timezone.utc)
+            # TIMING FIX: Use local time instead of UTC
+            today_reminder_time = datetime.combine(today, reminder.time)
             if now <= today_reminder_time:  # Only reset if the time hasn't passed yet
                 reminder.is_done = False
                 reminder.status = None
@@ -42,7 +42,8 @@ def missed_reminder_background_thread(app):
     print("[MissedReminderThread] Background thread started", file=sys.stderr)
     with app.app_context():
         while True:
-            now = datetime.now(timezone.utc)
+            # TIMING FIX: Use local time instead of UTC to match user's timezone
+            now = datetime.now()  # Local time instead of UTC
             
             # First, reset daily reminders for all seniors
             reset_all_daily_reminders(now)
@@ -52,13 +53,18 @@ def missed_reminder_background_thread(app):
             for reminder in reminders:
                 # Only check reminders that are not done and not already notified
                 if not reminder.is_done and not reminder.grace_period_notified:
-                    # For daily reminders, only check today's schedule
+                    # For daily reminders, use the reminder's start_date or today's date
                     if reminder.frequency == 'daily':
-                        scheduled_dt = datetime.combine(now.date(), reminder.time, tzinfo=timezone.utc)
+                        # Use the reminder's actual start date, not always today's date
+                        reminder_date = reminder.start_date if reminder.start_date else now.date()
+                        scheduled_dt = datetime.combine(reminder_date, reminder.time)
                     else:
-                        scheduled_dt = datetime.combine(reminder.start_date, reminder.time, tzinfo=timezone.utc)
+                        scheduled_dt = datetime.combine(reminder.start_date, reminder.time)
                         
                     grace_deadline = scheduled_dt + timedelta(minutes=reminder.grace_period_minutes or 30)
+                    
+                    # Debug logging for timing issues
+                    print(f"[MissedReminderThread] Checking {reminder.title}: now={now}, scheduled={scheduled_dt}, grace_deadline={grace_deadline}", file=sys.stderr)
                     
                     # For daily reminders, only mark as missed if it's today's reminder
                     should_check = True

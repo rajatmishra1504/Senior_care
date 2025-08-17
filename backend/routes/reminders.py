@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime, timedelta
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import Events, Reminder, User, db, Message, senior_association
+from sqlalchemy import and_
 
 reminders = Blueprint("reminders", __name__, url_prefix="/api/v1/reminders")
 from datetime import datetime
@@ -423,17 +424,18 @@ def get_senior_reminders(senior_id):
 @reminders.route("/check-missed", methods=["POST"])
 @jwt_required()
 def check_missed_reminders():
-    '''Function to check and update missed reminders, notify caregivers'''
+    '''Function to check and update missed reminders, notify caregivers (prevents duplicates)'''
     user_id = get_jwt_identity()
     now = datetime.now()
     today = now.date()
     
-    # Get today's reminders that are not done
+    # Get today's reminders that are not done and not ignored
     reminders = Reminder.query.filter(
         Reminder.senior_id == user_id,
         Reminder.is_active == True,
         Reminder.is_done == False,
-        Reminder.start_date <= today
+        Reminder.start_date <= today,
+        Reminder.ignored == False  # Don't check ignored activities
     ).all()
     
     missed_reminders = []
@@ -447,38 +449,72 @@ def check_missed_reminders():
         reminder_datetime = datetime.combine(today, reminder.time)
         grace_deadline = reminder_datetime + timedelta(minutes=reminder.grace_period_minutes)
         
-        # Check if grace period has expired and we haven't already notified today
+        # CRITICAL FIX: Check if grace period has expired AND we haven't already notified
+        # AND there isn't already an alert for this specific reminder today
         if now > grace_deadline and not reminder.grace_period_notified:
-            # Mark as missed
+            
+            # DUPLICATE PREVENTION: Check if we already created an alert for this reminder today
+            existing_alert = Message.query.filter(
+                Message.receiver_id.in_(
+                    db.session.query(User.id).join(
+                        senior_association, 
+                        and_(
+                            senior_association.c.related_id == User.id,
+                            senior_association.c.senior_id == reminder.senior_id,
+                            senior_association.c.relation_type == 'caregiver'
+                        )
+                    )
+                ),
+                Message.content.like(f"%{reminder.title}%"),
+                Message.content.like("%MISSED ACTIVITY ALERT%"),
+                Message.message_type == 'caregiver_alert',
+                db.func.date(Message.timestamp) == today
+            ).first()
+            
+            if existing_alert:
+                print(f"Skipping duplicate alert for reminder {reminder.id} - alert already exists today")
+                continue
+            
+            # Mark as missed and set notification flag to prevent future duplicates
             reminder.missed_count += 1
             reminder.grace_period_notified = True
 
-            # Notify all caregivers if created by caregiver
+            # Notify caregivers (this function now prevents duplicates)
             notify_caregivers_of_missed_activity(reminder)
 
             # If senior created their own reminder, send a system message to the senior
             if reminder.created_by == reminder.senior_id:
                 senior = User.query.get(reminder.senior_id)
                 if senior:
-                    # Create a more detailed and helpful system message
-                    message_content = f"🚨 MISSED ACTIVITY ALERT 🚨\n\n" \
-                                    f"Activity: '{reminder.title}'\n" \
-                                    f"Scheduled time: {reminder.time.strftime('%H:%M')}\n" \
-                                    f"Grace period: {reminder.grace_period_minutes} minutes (expired)\n\n" \
-                                    f"💡 Tips:\n" \
-                                    f"• You can still mark this activity as completed if you did it late\n" \
-                                    f"• Consider adjusting your schedule or setting earlier reminders\n" \
-                                    f"• Your caregivers have been notified for safety\n\n" \
-                                    f"📱 Go to 'Daily Activities' to manage your activities."
+                    # Check if senior already has this alert today
+                    existing_senior_alert = Message.query.filter(
+                        Message.receiver_id == senior.id,
+                        Message.content.like(f"%{reminder.title}%"),
+                        Message.content.like("%MISSED ACTIVITY ALERT%"),
+                        Message.message_type == "system",
+                        db.func.date(Message.timestamp) == today
+                    ).first()
                     
-                    message = Message(
-                        sender_id=None,  # System message
-                        receiver_id=senior.id,
-                        content=message_content,
-                        priority="High",
-                        message_type="system"
-                    )
-                    db.session.add(message)
+                    if not existing_senior_alert:
+                        # Create a more detailed and helpful system message
+                        message_content = f"🚨 MISSED ACTIVITY ALERT 🚨\n\n" \
+                                        f"Activity: '{reminder.title}'\n" \
+                                        f"Scheduled time: {reminder.time.strftime('%H:%M')}\n" \
+                                        f"Grace period: {reminder.grace_period_minutes} minutes (expired)\n\n" \
+                                        f"💡 Tips:\n" \
+                                        f"• You can still mark this activity as completed if you did it late\n" \
+                                        f"• Consider adjusting your schedule or setting earlier reminders\n" \
+                                        f"• Your caregivers have been notified for safety\n\n" \
+                                        f"📱 Go to 'Daily Activities' to manage your activities."
+                        
+                        message = Message(
+                            sender_id=None,  # System message
+                            receiver_id=senior.id,
+                            content=message_content,
+                            priority="High",
+                            message_type="system"
+                        )
+                        db.session.add(message)
             missed_reminders.append(reminder)
     
     db.session.commit()
@@ -544,16 +580,31 @@ def is_reminder_for_date(reminder, date):
     return False
 
 def notify_caregivers_of_missed_activity(reminder):
-    '''Send notification ONLY to the caregiver who created the reminder, but update missed status globally'''
+    '''Send notification ONLY to the caregiver who created the reminder, with duplicate prevention'''
     senior = User.query.get(reminder.senior_id)
     senior_name = senior.username if senior else "Senior"
     creator = User.query.get(reminder.created_by) if reminder.created_by else None
+    today = datetime.now().date()
+    
     if creator and creator.role.name == 'caregiver':
-        message = Message(
-            sender_id=None,  # System message
-            receiver_id=creator.id,
-            content=f"⚠️ MISSED ACTIVITY ALERT\n\n{senior_name} missed their activity: '{reminder.title}' scheduled at {reminder.time.strftime('%H:%M')}.\n\nGrace period of {reminder.grace_period_minutes} minutes has expired.\n\nPlease check on them and provide assistance if needed.",
-            priority="High",
-            message_type="caregiver_alert"
-        )
-        db.session.add(message)
+        # DUPLICATE PREVENTION: Check if caregiver already has this alert today
+        existing_caregiver_alert = Message.query.filter(
+            Message.receiver_id == creator.id,
+            Message.content.like(f"%{reminder.title}%"),
+            Message.content.like("%MISSED ACTIVITY ALERT%"),
+            Message.message_type == 'caregiver_alert',
+            db.func.date(Message.timestamp) == today
+        ).first()
+        
+        if not existing_caregiver_alert:
+            message = Message(
+                sender_id=None,  # System message
+                receiver_id=creator.id,
+                content=f"⚠️ MISSED ACTIVITY ALERT\n\n{senior_name} missed their activity: '{reminder.title}' scheduled at {reminder.time.strftime('%H:%M')}.\n\nGrace period of {reminder.grace_period_minutes} minutes has expired.\n\nPlease check on them and provide assistance if needed.",
+                priority="High",
+                message_type="caregiver_alert"
+            )
+            db.session.add(message)
+            print(f"Created new missed activity alert for caregiver {creator.username}")
+        else:
+            print(f"Skipping duplicate caregiver alert for {creator.username} - already exists today")
