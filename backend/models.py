@@ -128,7 +128,7 @@ class Message(db.Model):
 class Events(db.Model):
     #Events model. When an event is accepted it can be added to the reminder class
     id = db.Column(db.Integer, primary_key=True)
-    city=db.Column(db.String(255), nullable=False)
+    city=db.Column(db.String(255), nullable=True)
     location = db.Column(db.String(255), nullable=True)
     title = db.Column(db.String(255), nullable=False)
     description = db.Column(db.String(255))
