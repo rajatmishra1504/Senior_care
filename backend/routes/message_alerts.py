@@ -27,12 +27,11 @@ def get_missed_reminder_alerts():
     ).all()
     senior_ids = [s[0] for s in senior_ids]
 
-    # Get missed reminder alerts (system messages about missed reminders)
+    # Get missed reminder alerts (caregiver alert messages about missed reminders)
     missed_alerts = Message.query.filter(
         and_(
             Message.receiver_id == current_user.id,
-            Message.message_type == "system",
-            Message.content.like("%missed a reminder%")
+            Message.message_type == "caregiver_alert"
         )
     ).order_by(Message.timestamp.desc()).all()
 
@@ -451,8 +450,7 @@ def get_alert_statistics():
     unread_alerts = Message.query.filter(
         and_(
             Message.receiver_id == current_user.id,
-            Message.message_type == "system",
-            Message.content.like("%missed a reminder%"),
+            Message.message_type == "caregiver_alert",
             Message.is_read == False
         )
     ).count()
@@ -462,7 +460,7 @@ def get_alert_statistics():
     today_alerts = Message.query.filter(
         and_(
             Message.receiver_id == current_user.id,
-            Message.message_type == "system",
+            Message.message_type == "caregiver_alert",
             Message.content.like("%missed a reminder%"),
             db.func.date(Message.timestamp) == today
         )

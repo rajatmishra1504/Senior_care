@@ -47,6 +47,39 @@ Vue.component("senior-dashboard", {
       }
     };
   },
+  computed: {
+    // Filter system messages that contain missed activity alerts
+    missedActivityAlerts() {
+      return this.systemMessages.filter(msg => 
+        msg.content && msg.content.includes('MISSED ACTIVITY ALERT') && !msg.is_read
+      );
+    },
+    
+    // Get other system messages (not missed activities)
+    otherSystemMessages() {
+      return this.systemMessages.filter(msg => 
+        !msg.content || !msg.content.includes('MISSED ACTIVITY ALERT')
+      );
+    },
+    
+    // Check if there are any high priority caregiver alerts with sound alarms
+    hasUrgentAlerts() {
+      return this.systemMessages.some(msg => 
+        msg.priority === 'High' && 
+        msg.message_type === 'caregiver_alert' && 
+        !msg.is_read
+      );
+    },
+    
+    // Get high priority caregiver alerts for notifications
+    highPriorityCaregiverAlerts() {
+      return this.systemMessages.filter(msg => 
+        msg.priority === 'High' && 
+        msg.message_type === 'caregiver_alert' && 
+        !msg.is_read
+      );
+    }
+  },
   mounted() {
     this.initializeDashboard();
     // Apply global display settings
@@ -66,6 +99,10 @@ Vue.component("senior-dashboard", {
           this.checkPendingInvitations(),
           this.fetchAvailableCaregivers()
         ]);
+        
+        // Check for missed activities automatically
+        await this.checkMissedActivities();
+        
         this.setupWebSocket();
       } catch (error) {
         console.error("Error initializing dashboard:", error);
@@ -514,6 +551,45 @@ Vue.component("senior-dashboard", {
       this.$router.push('/messages');
     },
 
+    playAlarmSound() {
+      // Play alarm sound for high-priority caregiver alerts
+      try {
+        const audio = new Audio('/static/sounds/alarm.mp3');
+        audio.volume = 0.8;
+        audio.play().catch(e => {
+          console.log('Audio play failed:', e);
+          // Fallback: use Web Audio API beep
+          this.playBeepSound();
+        });
+      } catch (error) {
+        console.log('Audio creation failed:', error);
+        this.playBeepSound();
+      }
+    },
+
+    playBeepSound() {
+      // Fallback beep sound using Web Audio API
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        oscillator.frequency.value = 800;
+        oscillator.type = 'sine';
+        
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1);
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 1);
+      } catch (error) {
+        console.log('Web Audio API not supported:', error);
+      }
+    },
+
     viewEvents() {
       this.showEventsModal = true;
     },
@@ -539,6 +615,53 @@ Vue.component("senior-dashboard", {
             window.open(data.jitsi_url, "_blank");
           }
         });
+      }
+    },
+
+    async checkMissedActivities() {
+      try {
+        const response = await fetch("/api/v1/reminders/check-missed", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + sessionStorage.getItem("token"),
+          },
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.missed_count > 0) {
+            console.log(`Found ${data.missed_count} missed activities`);
+            // Refresh system messages to get the latest missed activity alerts
+            await this.fetchSystemMessages();
+          }
+        }
+      } catch (error) {
+        console.error("Error checking missed activities:", error);
+      }
+    },
+
+    async markMessageAsRead(messageId) {
+      try {
+        const response = await fetch(`/api/v1/user/messages/${messageId}/read`, {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + sessionStorage.getItem("token"),
+          },
+        });
+        
+        if (response.ok) {
+          // Update the message in the local array
+          const message = this.systemMessages.find(msg => msg.id === messageId);
+          if (message) {
+            message.is_read = true;
+          }
+          this.showAlert("Message marked as read!", "success");
+        } else {
+          this.showAlert("Error marking message as read", "error");
+        }
+      } catch (error) {
+        console.error("Error marking message as read:", error);
+        this.showAlert("Error marking message as read", "error");
       }
     },
 
@@ -602,7 +725,7 @@ Vue.component("senior-dashboard", {
                 <i class="fa fa-cog me-1"></i> Settings
                 <span v-if="pendingInvitations.length > 0" class="badge bg-danger ms-1">{{ pendingInvitations.length }}</span>
               </button>
-              <button class="btn btn-sm" @click="$router.push('/senior/alerts')"
+              <button class="btn btn-sm position-relative" @click="$router.push('/senior/alerts')"
                       style="background: linear-gradient(45deg, #ffc107, #ff9800); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;">
                 <i class="fa fa-bell me-1"></i> Alerts
               </button>
@@ -615,6 +738,37 @@ Vue.component("senior-dashboard", {
                       style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; padding: 10px 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;">
                 <i class="fa fa-search me-1"></i> Search
               </button>
+            </div>
+          </div>
+
+          <!-- High Priority Caregiver Alert Banner (only for urgent caregiver alerts with sound alarms) -->
+          <div v-if="hasUrgentAlerts" class="mt-4 mb-4">
+            <div class="alert alert-danger border-0 shadow" 
+                 style="background: linear-gradient(135deg, #dc3545, #c82333); border-radius: 15px; animation: pulse 2s infinite;">
+              <div class="d-flex align-items-center">
+                <div class="me-3">
+                  <i class="fas fa-exclamation-triangle fa-2x text-white"></i>
+                </div>
+                <div class="flex-grow-1 text-white">
+                  <h5 class="mb-1 fw-bold">
+                    <i class="fas fa-bell me-2"></i>🚨 Urgent Caregiver Alert!
+                  </h5>
+                  <p class="mb-2">You have {{ highPriorityCaregiverAlerts.length }} urgent alert(s) from your caregiver that need immediate attention.</p>
+                  <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-light btn-sm" @click="$router.push('/alerts')">
+                      <i class="fas fa-eye me-1"></i>View Alerts
+                    </button>
+                    <button class="btn btn-outline-light btn-sm" @click="playAlarmSound()">
+                      <i class="fas fa-volume-up me-1"></i>Play Sound
+                    </button>
+                  </div>
+                </div>
+                <div class="ms-2">
+                  <button class="btn btn-sm btn-outline-light" @click="$router.push('/alerts')">
+                    <i class="fas fa-arrow-right"></i>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -667,20 +821,22 @@ Vue.component("senior-dashboard", {
             </div>
             
             <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="viewMessages"
-                      style="background: linear-gradient(45deg, #ffc107, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <i class="fa fa-envelope d-block mb-2" style="font-size: 1.5em;"></i>
-                Messages
-                <span v-if="systemMessages.length" class="badge bg-light text-dark ms-1">{{ systemMessages.length }}</span>
-              </button>
-            </div>
-            
-            <div class="col-6 col-md-3">
               <button class="btn w-100 py-4" @click="viewEvents"
                       style="background: linear-gradient(45deg, #e83e8c, #d21d72); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
                 <i class="fa fa-calendar d-block mb-2" style="font-size: 1.5em;"></i>
                 Events
                 <span v-if="events.length || acceptedEvents.length" class="badge bg-light text-dark ms-1">{{ events.length + acceptedEvents.length }}</span>
+              </button>
+            </div>
+            
+            <div class="col-6 col-md-3">
+              <button class="btn w-100 py-4" @click="$router.push('/messages')"
+                      style="background: linear-gradient(45deg, #17a2b8, #138496); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
+                <i class="fa fa-envelope d-block mb-2" style="font-size: 1.5em;"></i>
+                Messages
+                <span v-if="otherSystemMessages.length" class="badge bg-light text-dark ms-1">
+                  {{ otherSystemMessages.length }}
+                </span>
               </button>
             </div>
             
@@ -993,23 +1149,60 @@ Vue.component("senior-dashboard", {
                     <p class="text-dark mt-2">Loading messages...</p>
                   </div>
                   
-                  <div v-else-if="systemMessages.length" style="max-height: 400px; overflow-y: auto;">
-                    <div v-for="message in systemMessages" :key="message.id" class="card mb-2" :class="{'border-warning': !message.is_read}">
-                      <div class="card-body p-3">
-                        <div class="d-flex justify-content-between align-items-start">
-                          <div class="flex-grow-1">
-                            <p class="mb-1">{{ message.content }}</p>
-                            <small class="text-muted">{{ formatDate(message.timestamp) }}</small>
+                  <div v-else style="max-height: 500px; overflow-y: auto;">
+                    <!-- Missed Activity Alerts Section -->
+                    <div v-if="missedActivityAlerts.length" class="mb-4">
+                      <h6 class="text-danger fw-bold mb-3">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Missed Activity Alerts ({{ missedActivityAlerts.length }})
+                      </h6>
+                      <div v-for="alert in missedActivityAlerts" :key="'missed-' + alert.id" class="card mb-3 border-danger">
+                        <div class="card-body p-3" style="background: linear-gradient(135deg, #fff5f5, #ffe6e6);">
+                          <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                              <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-exclamation-circle text-danger me-2"></i>
+                                <span class="fw-bold text-danger">{{ alert.subject || 'Missed Activity' }}</span>
+                                <span class="badge bg-danger ms-2">High Priority</span>
+                              </div>
+                              <div class="text-muted small mb-2" style="white-space: pre-line;">{{ alert.content }}</div>
+                              <small class="text-muted">{{ formatDate(alert.timestamp) }}</small>
+                            </div>
                           </div>
-                          <span v-if="!message.is_read" class="badge bg-warning text-dark">New</span>
+                          <div class="mt-3 d-flex gap-2">
+                            <button class="btn btn-sm btn-primary" @click="$router.push('/senior/daily-activities')">
+                              <i class="fas fa-tasks me-1"></i>View Activities
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" @click="markMessageAsRead(alert.id)">
+                              <i class="fas fa-check me-1"></i>Mark as Read
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                  
-                  <div v-else class="text-center py-4">
-                    <i class="fa fa-envelope fa-3x text-muted mb-3"></i>
-                    <p class="text-muted">No system messages at the moment.</p>
+
+                    <!-- Other System Messages Section -->
+                    <div v-if="otherSystemMessages.length">
+                      <h6 class="text-primary fw-bold mb-3" v-if="missedActivityAlerts.length">
+                        <i class="fas fa-info-circle me-2"></i>Other System Messages
+                      </h6>
+                      <div v-for="message in otherSystemMessages" :key="'other-' + message.id" class="card mb-2" :class="{'border-warning': !message.is_read}">
+                        <div class="card-body p-3">
+                          <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                              <p class="mb-1" style="white-space: pre-line;">{{ message.content }}</p>
+                              <small class="text-muted">{{ formatDate(message.timestamp) }}</small>
+                            </div>
+                            <span v-if="!message.is_read" class="badge bg-warning text-dark">New</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <!-- No messages state -->
+                    <div v-if="!missedActivityAlerts.length && !otherSystemMessages.length" class="text-center py-4">
+                      <i class="fa fa-envelope fa-3x text-muted mb-3"></i>
+                      <p class="text-muted">No system messages at the moment.</p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1077,5 +1270,23 @@ Vue.component("senior-dashboard", {
         </div>
       </div>
     </div>
+    
+    <!-- CSS Animations -->
+    <style>
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+          opacity: 1;
+        }
+        50% {
+          transform: scale(1.05);
+          opacity: 0.7;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+    </style>
   `,
 });

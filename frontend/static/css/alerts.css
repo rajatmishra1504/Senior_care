@@ -17,7 +17,12 @@
 .alert-icon { font-size: 2em; margin-right: 16px; }
 .alert-title { font-weight: bold; font-size: 1.1em; }
 .alert-message { margin: 4px 0; }
-.alert-meta { color: #888; font-size: 0.9em; text-align: right; }
+.alert-meta { color: #888; font-size: 0.9em; }
+.alert-actions { 
+  margin-left: 16px; 
+  display: flex;
+  align-items: center;
+}
 .alert-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
 
 .fade-item {

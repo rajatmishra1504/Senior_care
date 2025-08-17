@@ -30,7 +30,8 @@ def send_due_notification(reminder, now):
 
 def send_missed_notification(reminder, now):
     senior = reminder.senior
-    contacts = senior.get_caregivers() + senior.get_family_members()
+    creator = User.query.get(reminder.created_by) if reminder.created_by else None
+    
     notification = {
         "type": "reminder_missed",
         "reminder_id": reminder.id,
@@ -38,22 +39,28 @@ def send_missed_notification(reminder, now):
         "message": f"Missed Reminder: {reminder.title} at {reminder.time.strftime('%H:%M')}",
         "time": reminder.time.strftime('%H:%M')
     }
+    
+    # Send notification to senior
     socketio.emit(
         "reminder_notification",
         notification,
         room=f"user_{senior.id}",
         namespace="/alerts"
     )
-    for user in contacts:
+    
+    # Only notify the caregiver who created the reminder (not all caregivers)
+    if creator and creator.role.name == 'caregiver':
         socketio.emit(
             "reminder_notification",
             {
                 **notification,
                 "message": f"{senior.username} missed a reminder: {reminder.title}"
             },
-            room=f"user_{user.id}",
+            room=f"user_{creator.id}",
             namespace="/alerts"
         )
+    
+    # Create message for senior
     msg_to_senior = Message(
         receiver_id=senior.id,
         content=f"Missed Reminder: {reminder.title} at {reminder.time.strftime('%H:%M')}",
@@ -62,9 +69,11 @@ def send_missed_notification(reminder, now):
         message_type="system"
     )
     db.session.add(msg_to_senior)
-    for user in contacts:
+    
+    # Only create message for the caregiver who created the reminder
+    if creator and creator.role.name == 'caregiver':
         msg_to_contact = Message(
-            receiver_id=user.id,
+            receiver_id=creator.id,
             content=f"{senior.username} missed a reminder: {reminder.title}",
             priority="High",
             timestamp=now,

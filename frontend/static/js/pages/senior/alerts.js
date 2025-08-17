@@ -6,7 +6,8 @@ Vue.component("alerts-page", {
       alerts: [],
       loading: false,
       filter: 'all',
-      search: ''
+      search: '',
+      dismissing: {}  // Track which alerts are being dismissed
     };
   },
   computed: {
@@ -111,6 +112,34 @@ Vue.component("alerts-page", {
       if(alert.type === 'family') return 'Family Alert';
       if(alert.type === 'reminder') return 'Reminder';
       return 'Alert';
+    },
+    async dismissAlert(alert) {
+      this.$set(this.dismissing, alert.id, true);
+      try {
+        const response = await fetch("/api/v1/user/dismiss-alert", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + sessionStorage.getItem("token"),
+          },
+          body: JSON.stringify({ alert_id: alert.id })
+        });
+        
+        if (response.ok) {
+          // Remove the alert from the local array
+          this.alerts = this.alerts.filter(a => a.id !== alert.id);
+          console.log('Alert dismissed successfully');
+        } else {
+          const data = await response.json();
+          console.error("Error dismissing alert:", data);
+          alert('Failed to dismiss alert');
+        }
+      } catch (error) {
+        console.error("Error dismissing alert:", error);
+        alert('Failed to dismiss alert');
+      } finally {
+        this.$set(this.dismissing, alert.id, false);
+      }
     }
   },
   template: `
@@ -145,6 +174,17 @@ Vue.component("alerts-page", {
               <span v-if="alert.date"> &middot; {{ formatDate(alert.date) }}</span>
               <span v-if="alert.time">, {{ formatTime(alert.time) }}</span>
             </div>
+          </div>
+          <div class="alert-actions">
+            <button 
+              class="btn btn-sm btn-outline-secondary" 
+              @click="dismissAlert(alert)"
+              :disabled="dismissing[alert.id]"
+              title="Dismiss alert">
+              <span v-if="dismissing[alert.id]" class="spinner-border spinner-border-sm me-1"></span>
+              <i v-else class="fa fa-times me-1"></i>
+              {{ dismissing[alert.id] ? 'Dismissing...' : 'Dismiss' }}
+            </button>
           </div>
         </div>
       </transition-group>

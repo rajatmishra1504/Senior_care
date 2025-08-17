@@ -482,7 +482,7 @@ this.emergencyNotification = {
       <div class="container mt-4">
         <div class="d-flex justify-content-center gap-5 flex-wrap" style="padding: 0 20px;">
           <button class="btn position-relative mx-2" 
-                  style="background: linear-gradient(45deg, #e0a800, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 8px;"
+                  style="background: linear-gradient(45deg, red, red); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 8px;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
                   @click="handleEmergencyAlerts">
@@ -505,7 +505,7 @@ this.emergencyNotification = {
           </button>
           
           <button class="btn position-relative mx-2" 
-                  style="background: linear-gradient(45deg, red, red); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 8px;"
+                  style="background: linear-gradient(45deg, #e0a800, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 8px;"
                   onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
                   onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
                   @click="toggleMessageAlerts">

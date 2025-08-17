@@ -1,7 +1,7 @@
 from datetime import datetime, timezone, timedelta
 import threading
 import time
-from backend.models import Reminder, User, db
+from backend.models import Reminder, User, db, Message
 from sqlalchemy import and_
 
 def reset_all_daily_reminders(now):
@@ -27,9 +27,12 @@ def reset_all_daily_reminders(now):
                 
         # For reminders that haven't been triggered yet, set up for today
         elif reminder.start_date <= today:
-            reminder.is_done = False
-            reminder.status = None
-            reminder.grace_period_notified = False
+            # Only reset if it's a new day or if the reminder time hasn't passed yet today
+            today_reminder_time = datetime.combine(today, reminder.time, tzinfo=timezone.utc)
+            if now <= today_reminder_time:  # Only reset if the time hasn't passed yet
+                reminder.is_done = False
+                reminder.status = None
+                reminder.grace_period_notified = False
     
     # Commit all changes at once for efficiency
     db.session.commit()
@@ -69,9 +72,10 @@ def missed_reminder_background_thread(app):
                         reminder.missed_count = (reminder.missed_count or 0) + 1
                         reminder.status = "missed"
                         db.session.commit()
-                        # Send real-time alert to all caregivers and create system Message
+                        # Send real-time alert only to the caregiver who created the reminder
                         senior = reminder.senior
-                        contacts = senior.get_caregivers() if hasattr(senior, 'get_caregivers') else []
+                        creator = User.query.get(reminder.created_by) if reminder.created_by else None
+                        
                         notification = {
                             "type": "reminder_missed",
                             "reminder_id": reminder.id,
@@ -81,22 +85,24 @@ def missed_reminder_background_thread(app):
                             "senior_name": senior.username,
                             "senior_id": senior.id
                         }
-                        for user in contacts:
-                            # Create a system message for the missed reminder
+                        
+                        # Only notify the caregiver who created the reminder
+                        if creator and creator.role.name == 'caregiver':
+                            # Create a caregiver alert message for the missed reminder
                             missed_msg = Message(
                                 sender_id=senior.id,
-                                receiver_id=user.id,
+                                receiver_id=creator.id,
                                 content=notification["message"],
                                 priority="High",
-                                message_type="system"
+                                message_type="caregiver_alert"
                             )
                             db.session.add(missed_msg)
                             db.session.commit()
-                            print(f"[MissedReminderThread] Created missed alert Message for caregiver {user.id}", file=sys.stderr)
+                            print(f"[MissedReminderThread] Created missed alert Message for caregiver {creator.id} (creator)", file=sys.stderr)
                             socketio.emit(
                                 "reminder_notification",
                                 notification,
-                                room=f"user_{user.id}",
+                                room=f"user_{creator.id}",
                                 namespace="/alerts"
                             )
             time.sleep(30)  # Check every 30 seconds

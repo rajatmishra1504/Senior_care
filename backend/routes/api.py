@@ -19,12 +19,13 @@ def get_senior_alerts():
 
         alerts = []
 
-        # 1. Missed activities set by senior (self) - always show
+        # 1. Missed activities set by senior (self) - always show (unless ignored)
         missed_own = Reminder.query.filter(
             Reminder.senior_id == user_id,
             Reminder.created_by == user_id,
             Reminder.is_done == False,
-            Reminder.missed_count > 0
+            Reminder.missed_count > 0,
+            Reminder.ignored == False  # Don't show dismissed alerts
         ).all()
         for rem in missed_own:
             alerts.append({
@@ -39,7 +40,8 @@ def get_senior_alerts():
         # 2. Caregiver alert messages (messages with type 'caregiver_alert' sent to this senior)
         caregiver_alerts = Message.query.filter_by(
             receiver_id=user_id, 
-            message_type='caregiver_alert'
+            message_type='caregiver_alert',
+            is_read=False  # Only show unread alerts
         ).order_by(Message.timestamp.desc()).all()
         
         for msg in caregiver_alerts:
@@ -80,12 +82,13 @@ def get_senior_alerts():
                 'timestamp': iso_timestamp
             })
 
-        # 2b. Missed activities set by caregiver - only show if a related message from caregiver exists
+        # 2b. Missed activities set by caregiver - only show if a related message from caregiver exists (and not ignored)
         missed_caregiver = Reminder.query.filter(
             Reminder.senior_id == user_id,
             Reminder.created_by != user_id,
             Reminder.is_done == False,
-            Reminder.missed_count > 0
+            Reminder.missed_count > 0,
+            Reminder.ignored == False  # Don't show dismissed alerts
         ).all()
         # Get all messages from caregivers to this senior about missed reminders
         caregiver_msgs = Message.query.filter(
@@ -113,7 +116,11 @@ def get_senior_alerts():
                 })
 
         # 3. Family alerts (messages with type 'family_alert' sent to this senior)
-        family_alerts = Message.query.filter_by(receiver_id=user_id, message_type='family_alert').order_by(Message.timestamp.desc()).all()
+        family_alerts = Message.query.filter_by(
+            receiver_id=user_id, 
+            message_type='family_alert',
+            is_read=False  # Only show unread alerts
+        ).order_by(Message.timestamp.desc()).all()
         for msg in family_alerts:
             sender = User.query.get(msg.sender_id) if msg.sender_id else None
             
@@ -151,7 +158,76 @@ def get_senior_alerts():
                 'timestamp': iso_timestamp
             })
 
-        # 4. Other reminders/alerts (future extensibility)
+        # 4. System messages (alerts about missed activities set by senior themselves)
+        system_messages = Message.query.filter_by(
+            receiver_id=user_id, 
+            message_type='system',
+            is_read=False  # Only show unread alerts
+        ).order_by(Message.timestamp.desc()).all()
+        
+        # Filter out system messages related to dismissed reminders
+        valid_system_messages = []
+        for msg in system_messages:
+            # Check if this is a missed activity alert
+            if 'MISSED ACTIVITY ALERT' in msg.content:
+                # Extract activity name from the message content to check if reminder is dismissed
+                import re
+                activity_match = re.search(r"Activity: '([^']+)'", msg.content)
+                if activity_match:
+                    activity_name = activity_match.group(1)
+                    # Check if this reminder is dismissed
+                    dismissed_reminder = Reminder.query.filter(
+                        Reminder.senior_id == user_id,
+                        Reminder.title == activity_name,
+                        Reminder.ignored == True
+                    ).first()
+                    if not dismissed_reminder:
+                        valid_system_messages.append(msg)
+                else:
+                    # If we can't extract activity name, include it (safety)
+                    valid_system_messages.append(msg)
+            else:
+                # Non-missed activity system messages, include them
+                valid_system_messages.append(msg)
+        
+        for msg in valid_system_messages:
+            # Properly format date and time
+            formatted_date = None
+            formatted_time = None
+            iso_timestamp = None
+            
+            if msg.timestamp:
+                try:
+                    # Ensure we have a proper datetime object
+                    if isinstance(msg.timestamp, str):
+                        dt = datetime.fromisoformat(msg.timestamp.replace('Z', '+00:00'))
+                    else:
+                        dt = msg.timestamp
+                    
+                    formatted_date = dt.date().isoformat()
+                    formatted_time = dt.time().strftime('%H:%M')
+                    iso_timestamp = dt.isoformat()
+                except Exception as e:
+                    print(f"Date formatting error for system message {msg.id}: {e}")
+                    # Fallback to current time
+                    now = datetime.now(timezone.utc)
+                    formatted_date = now.date().isoformat()
+                    formatted_time = now.time().strftime('%H:%M')
+                    iso_timestamp = now.isoformat()
+            
+            alerts.append({
+                'id': f'system-{msg.id}',
+                'type': 'missed',  # Use 'missed' type for missed activity system messages
+                'message': msg.content,
+                'from': 'System',
+                'date': formatted_date,
+                'time': formatted_time,
+                'priority': msg.priority,
+                'timestamp': iso_timestamp,
+                'subject': msg.subject if hasattr(msg, 'subject') and msg.subject else None
+            })
+
+        # 5. Other reminders/alerts (future extensibility)
         # ...
 
         # Sort alerts by timestamp descending (most recent first)
@@ -180,6 +256,126 @@ def get_senior_alerts():
     except Exception as e:
         import traceback
         print("Error in get_senior_alerts:", e)
+        traceback.print_exc()
+        return jsonify({'error': 'Internal server error', 'details': str(e)}), 500
+
+@alerts_api.route('/api/v1/user/dismiss-alert', methods=['POST'])
+@jwt_required()
+def dismiss_alert():
+    try:
+        user_id = get_jwt_identity()
+        user = User.query.get(user_id)
+        if not user or user.role != 'senior':
+            return jsonify({'error': 'Unauthorized'}), 403
+            
+        data = request.get_json()
+        alert_id = data.get('alert_id')
+        
+        if not alert_id:
+            return jsonify({'error': 'Alert ID is required'}), 400
+            
+        # Parse the alert ID to determine the type and actual ID
+        if alert_id.startswith('system-'):
+            # System message
+            message_id = alert_id.replace('system-', '')
+            message = Message.query.filter_by(
+                id=message_id, 
+                receiver_id=user_id, 
+                message_type='system'
+            ).first()
+            if message:
+                message.is_read = True
+                
+                # If this is a missed activity alert, also mark the reminder as ignored
+                if 'MISSED ACTIVITY ALERT' in message.content:
+                    import re
+                    activity_match = re.search(r"Activity: '([^']+)'", message.content)
+                    if activity_match:
+                        activity_name = activity_match.group(1)
+                        # Find and ignore the related reminder
+                        reminder = Reminder.query.filter(
+                            Reminder.senior_id == user_id,
+                            Reminder.title == activity_name
+                        ).first()
+                        if reminder:
+                            reminder.ignored = True
+                            reminder.ignored_by = user_id
+                            reminder.ignored_at = datetime.now(timezone.utc)
+                            
+                            # Also mark other related system messages as read
+                            related_messages = Message.query.filter(
+                                Message.receiver_id == user_id,
+                                Message.message_type == 'system',
+                                Message.content.like(f"%Activity: '{activity_name}'%"),
+                                Message.is_read == False,
+                                Message.id != message.id  # Don't update the current message again
+                            ).all()
+                            
+                            for msg in related_messages:
+                                msg.is_read = True
+                
+                db.session.commit()
+                return jsonify({'success': True, 'message': 'System alert dismissed'})
+                
+        elif alert_id.startswith('caregiver-msg-'):
+            # Caregiver message
+            message_id = alert_id.replace('caregiver-msg-', '')
+            message = Message.query.filter_by(
+                id=message_id, 
+                receiver_id=user_id, 
+                message_type='caregiver_alert'
+            ).first()
+            if message:
+                message.is_read = True
+                db.session.commit()
+                return jsonify({'success': True, 'message': 'Caregiver alert dismissed'})
+                
+        elif alert_id.startswith('family-'):
+            # Family message  
+            message_id = alert_id.replace('family-', '')
+            message = Message.query.filter_by(
+                id=message_id, 
+                receiver_id=user_id, 
+                message_type='family_alert'
+            ).first()
+            if message:
+                message.is_read = True
+                db.session.commit()
+                return jsonify({'success': True, 'message': 'Family alert dismissed'})
+                
+        elif alert_id.startswith('self-') or alert_id.startswith('caregiver-'):
+            # Missed activity alerts (from reminders)
+            # For these, we'll create a dismissed flag or mark them as acknowledged
+            # For now, we can mark the reminder as "acknowledged" by creating a system message
+            reminder_id = alert_id.replace('self-', '').replace('caregiver-', '')
+            reminder = Reminder.query.filter_by(id=reminder_id, senior_id=user_id).first()
+            if reminder:
+                # Mark the reminder as acknowledged by setting a flag
+                # We could add an "acknowledged" field to Reminder model or use existing fields
+                # For now, let's use a simple approach - we'll add this to ignored field
+                reminder.ignored = True
+                reminder.ignored_by = user_id
+                reminder.ignored_at = datetime.now(timezone.utc)
+                
+                # Also mark all related system messages about this reminder as read
+                related_messages = Message.query.filter(
+                    Message.receiver_id == user_id,
+                    Message.message_type == 'system',
+                    Message.content.like(f"%Activity: '{reminder.title}'%"),
+                    Message.is_read == False
+                ).all()
+                
+                for msg in related_messages:
+                    msg.is_read = True
+                
+                db.session.commit()
+                return jsonify({'success': True, 'message': 'Missed activity alert dismissed'})
+                
+        return jsonify({'error': 'Alert not found'}), 404
+        
+    except Exception as e:
+        import traceback
+        print("Error in dismiss_alert:", e)
         traceback.print_exc()
         return jsonify({'error': 'Internal server error', 'details': str(e)}), 500
 from flask import Blueprint, jsonify,request
@@ -371,6 +567,26 @@ def get_system_messages():
         (Message.message_type == "system")
     ).order_by(Message.timestamp.desc()).all()
 
+    filtered_messages = []
+    for message in messages:
+        # Check if this is a system message about a dismissed reminder
+        if message.content and "MISSED ACTIVITY ALERT for" in message.content:
+            # Extract activity name from the message
+            import re
+            activity_match = re.search(r'MISSED ACTIVITY ALERT for (.+?) at', message.content)
+            if activity_match:
+                activity_name = activity_match.group(1)
+                # Check if the corresponding reminder is dismissed
+                dismissed_reminder = Reminder.query.filter_by(
+                    user_id=user_id,
+                    activity_name=activity_name,
+                    ignored=True
+                ).first()
+                if dismissed_reminder:
+                    continue  # Skip this message as its reminder is dismissed
+        
+        filtered_messages.append(message)
+
     message_data = [
         {
             "id": msg.id,
@@ -378,7 +594,7 @@ def get_system_messages():
             "timestamp": msg.timestamp.isoformat(),
             "is_read": msg.is_read
         }
-        for msg in messages
+        for msg in filtered_messages
     ]
 
     return jsonify({"messages": message_data})

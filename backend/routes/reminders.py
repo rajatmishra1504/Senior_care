@@ -175,6 +175,32 @@ def get_all_reminders():
     
     results = []
     for r in reminders_q:
+        # Get creator information
+        creator_info = None
+        if r.created_by:
+            creator = User.query.get(r.created_by)
+            if creator:
+                if creator.role.name == 'caregiver':
+                    creator_info = {
+                        "name": creator.username,
+                        "type": "caregiver"
+                    }
+                elif creator.id == user_id:
+                    creator_info = {
+                        "name": "You",
+                        "type": "self"
+                    }
+                else:
+                    creator_info = {
+                        "name": creator.username,
+                        "type": "other"
+                    }
+        else:
+            creator_info = {
+                "name": "You",
+                "type": "self"
+            }
+            
         results.append({
             "id": r.id,
             "title": r.title,
@@ -187,7 +213,8 @@ def get_all_reminders():
             "is_appointment": r.is_appointment,
             "missed_count": r.missed_count,
             "grace_period_minutes": r.grace_period_minutes,
-            "grace_period_notified": r.grace_period_notified
+            "grace_period_notified": r.grace_period_notified,
+            "creator": creator_info
         })
     return jsonify({"reminders": results})
 
@@ -420,7 +447,7 @@ def check_missed_reminders():
         reminder_datetime = datetime.combine(today, reminder.time)
         grace_deadline = reminder_datetime + timedelta(minutes=reminder.grace_period_minutes)
         
-        # Check if grace period has expired
+        # Check if grace period has expired and we haven't already notified today
         if now > grace_deadline and not reminder.grace_period_notified:
             # Mark as missed
             reminder.missed_count += 1
@@ -433,10 +460,21 @@ def check_missed_reminders():
             if reminder.created_by == reminder.senior_id:
                 senior = User.query.get(reminder.senior_id)
                 if senior:
+                    # Create a more detailed and helpful system message
+                    message_content = f"🚨 MISSED ACTIVITY ALERT 🚨\n\n" \
+                                    f"Activity: '{reminder.title}'\n" \
+                                    f"Scheduled time: {reminder.time.strftime('%H:%M')}\n" \
+                                    f"Grace period: {reminder.grace_period_minutes} minutes (expired)\n\n" \
+                                    f"💡 Tips:\n" \
+                                    f"• You can still mark this activity as completed if you did it late\n" \
+                                    f"• Consider adjusting your schedule or setting earlier reminders\n" \
+                                    f"• Your caregivers have been notified for safety\n\n" \
+                                    f"📱 Go to 'Daily Activities' to manage your activities."
+                    
                     message = Message(
                         sender_id=None,  # System message
                         receiver_id=senior.id,
-                        content=f"⚠️ You missed your own activity: '{reminder.title}' scheduled at {reminder.time.strftime('%H:%M')}. Grace period of {reminder.grace_period_minutes} minutes has expired.",
+                        content=message_content,
                         priority="High",
                         message_type="system"
                     )
@@ -516,6 +554,6 @@ def notify_caregivers_of_missed_activity(reminder):
             receiver_id=creator.id,
             content=f"⚠️ MISSED ACTIVITY ALERT\n\n{senior_name} missed their activity: '{reminder.title}' scheduled at {reminder.time.strftime('%H:%M')}.\n\nGrace period of {reminder.grace_period_minutes} minutes has expired.\n\nPlease check on them and provide assistance if needed.",
             priority="High",
-            message_type="system"
+            message_type="caregiver_alert"
         )
         db.session.add(message)

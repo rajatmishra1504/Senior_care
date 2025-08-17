@@ -622,6 +622,14 @@ Vue.component("daily-activities", {
                             <span class="badge bg-warning">
                               <i class="fa fa-hourglass-half me-1"></i>{{ getTimeLeft(reminder) }}
                             </span>
+                            <span v-if="reminder.creator && reminder.creator.type === 'caregiver'" 
+                                  class="badge bg-info ms-1">
+                              <i class="fa fa-user-md me-1"></i>Added by {{ reminder.creator.name }}
+                            </span>
+                            <span v-else-if="reminder.creator && reminder.creator.type === 'self'" 
+                                  class="badge bg-success ms-1">
+                              <i class="fa fa-user me-1"></i>Added by You
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -672,6 +680,14 @@ Vue.component("daily-activities", {
                             </span>
                             <span class="badge bg-secondary">
                               <i class="fa fa-clock me-1"></i>{{ getTimeLeft(reminder) }}
+                            </span>
+                            <span v-if="reminder.creator && reminder.creator.type === 'caregiver'" 
+                                  class="badge bg-info ms-1">
+                              <i class="fa fa-user-md me-1"></i>Added by {{ reminder.creator.name }}
+                            </span>
+                            <span v-else-if="reminder.creator && reminder.creator.type === 'self'" 
+                                  class="badge bg-success ms-1">
+                              <i class="fa fa-user me-1"></i>Added by You
                             </span>
                           </div>
                         </div>
@@ -736,6 +752,15 @@ Vue.component("daily-activities", {
                                   :class="reminder.isMissed ? 'bg-danger' : 'bg-primary'">
                               <i class="fa fa-hourglass-half me-1"></i>{{ getTimeLeft(reminder) }}
                             </span>
+                            <br>
+                            <span v-if="reminder.creator && reminder.creator.type === 'caregiver'" 
+                                  class="badge bg-info mt-1">
+                              <i class="fa fa-user-md me-1"></i>Added by {{ reminder.creator.name }}
+                            </span>
+                            <span v-else-if="reminder.creator && reminder.creator.type === 'self'" 
+                                  class="badge bg-success mt-1">
+                              <i class="fa fa-user me-1"></i>Added by You
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -783,6 +808,15 @@ Vue.component("daily-activities", {
                         </span>
                         <span class="badge bg-info">
                           <i class="fa fa-clock me-1"></i>{{ formatTime(reminder.time) }}
+                        </span>
+                        <br>
+                        <span v-if="reminder.creator && reminder.creator.type === 'caregiver'" 
+                              class="badge bg-info mt-1">
+                          <i class="fa fa-user-md me-1"></i>Added by {{ reminder.creator.name }}
+                        </span>
+                        <span v-else-if="reminder.creator && reminder.creator.type === 'self'" 
+                              class="badge bg-success mt-1">
+                          <i class="fa fa-user me-1"></i>Added by You
                         </span>
                       </div>
                     </div>
