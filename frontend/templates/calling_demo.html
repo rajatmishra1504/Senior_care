@@ -47,11 +47,17 @@
         .contact-card {
             transition: all 0.3s ease;
             cursor: pointer;
+            border: 2px solid transparent;
         }
         
         .contact-card:hover {
             transform: scale(1.05);
             box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            border-color: #007bff;
+        }
+        
+        .contact-card:hover .btn-primary {
+            background: linear-gradient(45deg, #007bff, #0056b3);
         }
         
         .online-indicator {
@@ -91,6 +97,55 @@
             right: 20px;
             z-index: 1000;
             max-width: 350px;
+        }
+        
+        .contact-enhanced {
+            transition: all 0.3s ease;
+            border-radius: 15px;
+            overflow: hidden;
+        }
+        
+        .contact-enhanced:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+        }
+        
+        .contact-avatar {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .contact-avatar img {
+            transition: transform 0.3s ease;
+        }
+        
+        .contact-enhanced:hover .contact-avatar img {
+            transform: scale(1.1);
+        }
+        
+        .contact-status {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 14px;
+            height: 14px;
+            border: 2px solid white;
+            border-radius: 50%;
+        }
+        
+        .contact-info {
+            padding: 0.75rem;
+        }
+        
+        .contact-enhanced .btn {
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s ease;
+        }
+        
+        .contact-enhanced:hover .btn {
+            opacity: 1;
+            transform: translateY(0);
         }
     </style>
 </head>
@@ -240,17 +295,47 @@
                             
                             <div class="row">
                                 <div v-for="contact in contacts" :key="contact.id" class="col-md-4 col-lg-3 mb-3">
-                                    <div @click="callContact(contact)" class="contact-card card shadow-sm">
+                                    <div @click="callContact(contact)" class="contact-card card shadow-sm h-100">
                                         <div class="card-body text-center p-3">
-                                            <div class="position-relative d-inline-block mb-2">
-                                                <img :src="contact.avatar" width="60" height="60" class="rounded-circle">
+                                            <div class="position-relative d-inline-block mb-3">
+                                                <img :src="contact.avatar" width="70" height="70" class="rounded-circle border border-3 border-primary" style="object-fit: cover;">
                                                 <div v-if="contact.online" class="online-indicator"></div>
                                             </div>
-                                            <h6 class="card-title mb-1">{{ contact.name }}</h6>
+                                            <h6 class="card-title mb-1 fw-bold">{{ contact.name }}</h6>
                                             <p class="card-text text-muted small mb-2">{{ contact.role }}</p>
-                                            <span :class="['badge', contact.online ? 'bg-success' : 'bg-secondary']">
-                                                {{ contact.online ? 'Online' : 'Offline' }}
-                                            </span>
+                                            
+                                            <!-- Contact Details -->
+                                            <div class="text-start mb-3">
+                                                <p class="small mb-1">
+                                                    <i class="fas fa-envelope text-primary me-2"></i>
+                                                    {{ contact.email }}
+                                                </p>
+                                                <p class="small mb-0" v-if="contact.phone">
+                                                    <i class="fas fa-phone text-success me-2"></i>
+                                                    {{ contact.phone }}
+                                                </p>
+                                            </div>
+                                            
+                                            <!-- Status and Call Button -->
+                                            <div class="d-flex flex-column gap-2">
+                                                <span :class="['badge w-100', contact.online ? 'bg-success' : 'bg-secondary']">
+                                                    <i :class="['fas', contact.online ? 'fa-circle' : 'fa-moon', 'me-1']"></i>
+                                                    {{ contact.online ? 'Online - Available' : 'Offline' }}
+                                                </span>
+                                                
+                                                <button v-if="contact.online" 
+                                                        @click.stop="callContact(contact)"
+                                                        class="btn btn-primary btn-sm w-100">
+                                                    <i class="fas fa-video me-1"></i>
+                                                    Call Now
+                                                </button>
+                                                <button v-else 
+                                                        class="btn btn-outline-secondary btn-sm w-100" 
+                                                        disabled>
+                                                    <i class="fas fa-clock me-1"></i>
+                                                    Offline
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -401,6 +486,10 @@
                     }, 5000);
                 },
                 
+                showContactDetails(contact) {
+                    alert(`Contact Details:\n\nName: ${contact.name}\nRole: ${contact.role}\nEmail: ${contact.email}\nPhone: ${contact.phone || 'Not provided'}\nStatus: ${contact.online ? 'Online' : 'Offline'}`);
+                },
+                
                 getNotificationIcon(type) {
                     const icons = {
                         success: 'check-circle',
@@ -413,12 +502,17 @@
             },
             
             mounted() {
+                // Load real contacts from backend
+                this.loadContacts();
+                
                 // Simulate some real-time updates
                 setInterval(() => {
                     // Randomly update online status
                     if (Math.random() > 0.9) {
                         const contact = this.contacts[Math.floor(Math.random() * this.contacts.length)];
-                        contact.online = !contact.online;
+                        if (contact) {
+                            contact.online = !contact.online;
+                        }
                     }
                     
                     // Update stats occasionally
@@ -427,7 +521,82 @@
                         this.stats.onlineUsers = this.contacts.filter(c => c.online).length;
                     }
                 }, 3000);
-            }
+            },
+            
+            methods: {
+                async loadContacts() {
+                    try {
+                        const response = await fetch('/api/v1/emergency/contacts', {
+                            headers: { 
+                                Authorization: 'Bearer ' + (sessionStorage.getItem('token') || 'demo-token')
+                            }
+                        });
+                        
+                        if (response.ok) {
+                            const data = await response.json();
+                            this.contacts = data.contacts.map(contact => ({
+                                id: contact.id,
+                                name: contact.name,
+                                role: contact.role,
+                                avatar: contact.profile_pic,
+                                online: contact.online,
+                                email: contact.email,
+                                phone: contact.phone
+                            }));
+                            
+                            // Update online users count
+                            this.stats.onlineUsers = this.contacts.filter(c => c.online).length;
+                        } else {
+                            // Use demo data if backend not available
+                            this.loadDemoContacts();
+                        }
+                    } catch (error) {
+                        console.error('Error loading contacts:', error);
+                        this.loadDemoContacts();
+                    }
+                },
+                
+                loadDemoContacts() {
+                    // Fallback demo data
+                    this.contacts = [
+                        {
+                            id: 'senior1',
+                            name: 'Margaret Smith',
+                            role: 'Senior Patient',
+                            avatar: '/static/profile-placeholder.svg',
+                            online: true,
+                            email: 'margaret@example.com',
+                            phone: '+1-555-0101'
+                        },
+                        {
+                            id: 'caregiver1',
+                            name: 'Dr. Johnson',
+                            role: 'Primary Care Doctor',
+                            avatar: '/static/profile-placeholder.svg',
+                            online: true,
+                            email: 'dr.johnson@clinic.com',
+                            phone: '+1-555-0102'
+                        },
+                        {
+                            id: 'family1',
+                            name: 'Sarah Williams',
+                            role: 'Family Member',
+                            avatar: '/static/profile-placeholder.svg',
+                            online: false,
+                            email: 'sarah@example.com',
+                            phone: '+1-555-0103'
+                        },
+                        {
+                            id: 'nurse1',
+                            name: 'Nurse Patricia',
+                            role: 'Home Care Nurse',
+                            avatar: '/static/profile-placeholder.svg',
+                            online: true,
+                            email: 'patricia@homecare.com',
+                            phone: '+1-555-0104'
+                        }
+                    ];
+                },
         });
     </script>
 </body>

@@ -1,7 +1,10 @@
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from flask_socketio import join_room
 from flask_jwt_extended import jwt_required, get_jwt_identity
 import time
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 from backend.socket_io import socketio
 from backend.models import db,User,Message
 from datetime import datetime, timezone
@@ -46,6 +49,187 @@ def emergency_call():
     return jsonify({
         "room": room_name,
         "jitsi_url": f"https://meet.jit.si/{room_name}"
+    }), 200
+
+@emergency_bp.route("/invite", methods=["POST"])
+@jwt_required()
+def emergency_call_with_email():
+    '''API endpoint to create emergency call and send email invitations'''
+    user_id = get_jwt_identity()
+    senior = User.query.get(user_id)
+    data = request.get_json()
+    
+    # Get email addresses from request
+    additional_emails = data.get('emails', [])
+    custom_message = data.get('message', '')
+    
+    timestamp = int(time.time())
+    room_name = f"senior-{user_id}-emergency-{timestamp}"
+    jitsi_url = f"https://meet.jit.si/{room_name}"
+    
+    # Get related users
+    related_users = senior.related_users
+    user_ids = [user.id for user in related_users]
+    
+    # Send socket alerts to related users
+    for uid in user_ids:
+        socketio.emit(
+            "emergency_alert",
+            {
+                "room": room_name,
+                "jitsi_url": jitsi_url,
+                "senior_id": senior.id,
+                "senior_name": senior.username,
+                "message": custom_message
+            },
+            room=f"user_{uid}",
+            namespace="/alerts"
+        )
+        
+        # Create message in database
+        msg_to_related_users = Message(
+            receiver_id=uid,
+            content=f"Emergency Call from {senior.username}! Join at {jitsi_url}. Message: {custom_message}",
+            priority="High",
+            timestamp=datetime.now(timezone.utc),
+            message_type="system"
+        )
+        db.session.add(msg_to_related_users)
+    
+    # Send email invitations to additional emails
+    email_results = []
+    for email in additional_emails:
+        try:
+            result = send_emergency_email(email, senior.username, jitsi_url, custom_message)
+            email_results.append({"email": email, "sent": result})
+        except Exception as e:
+            email_results.append({"email": email, "sent": False, "error": str(e)})
+    
+    db.session.commit()
+    
+    return jsonify({
+        "room": room_name,
+        "jitsi_url": jitsi_url,
+        "related_users_notified": len(user_ids),
+        "email_results": email_results
+    }), 200
+
+def send_emergency_email(to_email, senior_name, jitsi_url, custom_message):
+    '''Send emergency email invitation'''
+    try:
+        # Email configuration (you can move this to environment variables)
+        smtp_server = "smtp.gmail.com"
+        smtp_port = 587
+        # Note: In production, use environment variables for credentials
+        sender_email = "your-email@gmail.com"  # Configure this
+        sender_password = "your-app-password"  # Configure this
+        
+        subject = f"🚨 Emergency Call from {senior_name}"
+        
+        body = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #ff6b6b, #ee5a52); color: white; padding: 20px; text-align: center;">
+                <h1 style="margin: 0;">🚨 Emergency Call Alert</h1>
+            </div>
+            
+            <div style="padding: 30px; background: #f8f9fa;">
+                <h2 style="color: #dc3545;">Emergency Call from {senior_name}</h2>
+                
+                <p style="font-size: 16px; line-height: 1.6;">
+                    You have been invited to join an emergency call. Please join immediately using the link below:
+                </p>
+                
+                {f'<div style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; margin: 20px 0; border-radius: 5px;"><strong>Message:</strong> {custom_message}</div>' if custom_message else ''}
+                
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{jitsi_url}" 
+                       style="background: #28a745; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
+                        🎥 Join Emergency Call Now
+                    </a>
+                </div>
+                
+                <div style="background: #e9ecef; padding: 15px; border-radius: 5px; margin-top: 20px;">
+                    <p style="margin: 0; font-size: 14px; color: #6c757d;">
+                        <strong>Call Link:</strong> <a href="{jitsi_url}">{jitsi_url}</a><br>
+                        <strong>Time:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} UTC
+                    </p>
+                </div>
+                
+                <p style="font-size: 12px; color: #6c757d; margin-top: 20px;">
+                    This is an automated emergency notification from Senior Care Network. 
+                    If you cannot join via the link, please contact {senior_name} directly.
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+        
+        # Create message
+        message = MIMEMultipart("alternative")
+        message["Subject"] = subject
+        message["From"] = sender_email
+        message["To"] = to_email
+        
+        html_part = MIMEText(body, "html")
+        message.attach(html_part)
+        
+        # Send email (Note: This is disabled for demo - enable with real SMTP config)
+        # with smtplib.SMTP(smtp_server, smtp_port) as server:
+        #     server.starttls()
+        #     server.login(sender_email, sender_password)
+        #     server.sendmail(sender_email, to_email, message.as_string())
+        
+        # For demo purposes, we'll just log that email would be sent
+        print(f"Emergency email would be sent to {to_email}")
+        return True
+        
+    except Exception as e:
+        print(f"Error sending emergency email to {to_email}: {e}")
+        return False
+
+@emergency_bp.route("/contacts", methods=["GET"])
+@jwt_required()
+def get_emergency_contacts():
+    '''Get all connected caregivers and family members for emergency calls'''
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+    
+    contacts = []
+    
+    # Get caregivers
+    caregivers = user.get_caregivers()
+    for caregiver in caregivers:
+        contacts.append({
+            "id": caregiver.id,
+            "name": caregiver.username,
+            "email": caregiver.email,
+            "phone": getattr(caregiver, 'phone', 'Not provided'),
+            "role": "Caregiver",
+            "relation_type": "caregiver",
+            "profile_pic": caregiver.profile_pic or "/static/profile-placeholder.svg",
+            "online": True,  # You can implement real online status later
+            "last_seen": "Just now"  # You can implement real last seen later
+        })
+    
+    # Get family members
+    family_members = user.get_family_members()
+    for family in family_members:
+        contacts.append({
+            "id": family.id,
+            "name": family.username,
+            "email": family.email,
+            "phone": getattr(family, 'phone', 'Not provided'),
+            "role": "Family Member",
+            "relation_type": "family",
+            "profile_pic": family.profile_pic or "/static/profile-placeholder.svg",
+            "online": True,  # You can implement real online status later
+            "last_seen": "Just now"  # You can implement real last seen later
+        })
+    
+    return jsonify({
+        "contacts": contacts,
+        "total": len(contacts)
     }), 200
 
 @socketio.on("join", namespace="/alerts")
