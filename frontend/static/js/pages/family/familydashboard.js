@@ -23,7 +23,158 @@ Vue.component("family-dashboard", {
       quickMessageText: "", // Quick message content
       selectedSeniorForMessage: null, // Senior selected for quick message
       showChatInterface: false, // Chat interface visibility
-      showChatInterface: false, // Control chat interface visibility
+      
+      // New Explore & Educational Features
+      showExploreModal: false, // Control explore modal visibility
+      showEducationalModal: false, // Control educational modal visibility
+      currentExploreCategory: null, // Current explore category
+      currentEducationalPost: null, // Current educational blog post
+      
+      // Explore categories for family members
+      exploreCategories: [
+        {
+          id: 'news',
+          title: 'Latest News',
+          icon: 'fa-newspaper',
+          color: '#007bff',
+          description: 'Stay updated with current events and news'
+        },
+        {
+          id: 'weather',
+          title: 'Weather Updates',
+          icon: 'fa-cloud-sun',
+          color: '#17a2b8',
+          description: 'Check weather conditions and forecasts'
+        },
+        {
+          id: 'health',
+          title: 'Health Tips',
+          icon: 'fa-heartbeat',
+          color: '#28a745',
+          description: 'Health and wellness information'
+        },
+        {
+          id: 'family',
+          title: 'Family Activities',
+          icon: 'fa-users',
+          color: '#ffc107',
+          description: 'Ideas for family bonding and activities'
+        },
+        {
+          id: 'technology',
+          title: 'Tech Help',
+          icon: 'fa-laptop',
+          color: '#6f42c1',
+          description: 'Technology tips and tutorials'
+        },
+        {
+          id: 'finance',
+          title: 'Financial Tips',
+          icon: 'fa-money-bill-wave',
+          color: '#fd7e14',
+          description: 'Financial planning and budgeting advice'
+        }
+      ],
+      
+      // Educational content focused on caregiver care
+      educationalPosts: [
+        {
+          id: 1,
+          title: "Understanding Caregiver Burnout: Signs and Prevention",
+          summary: "Learn to recognize the warning signs of caregiver burnout and discover effective strategies to prevent and manage it.",
+          content: "Caregiver burnout is a state of physical, emotional, and mental exhaustion that affects people who care for others. Key signs include chronic fatigue, increased irritability, social withdrawal, and neglecting personal care. Prevention strategies include taking regular breaks, seeking support, maintaining social connections, and practicing self-care. Remember: taking care of yourself is not selfish—it's essential for providing quality care to your loved one.",
+          date: "August 17, 2025",
+          category: "Mental Health",
+          author: "Dr. Sarah Johnson, Geriatric Specialist",
+          image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
+          readTime: "5 min read",
+          tags: ["burnout", "self-care", "mental health"]
+        },
+        {
+          id: 2,
+          title: "Creating a Safe Home Environment for Seniors",
+          summary: "Essential modifications and safety measures to prevent accidents and maintain independence at home.",
+          content: "A safe home environment is crucial for senior independence. Key modifications include installing grab bars in bathrooms, improving lighting throughout the house, removing trip hazards like loose rugs, securing handrails on stairs, and ensuring emergency contacts are easily accessible. Consider installing a medical alert system and keeping a first aid kit readily available. Regular safety assessments help identify new risks as mobility changes.",
+          date: "August 16, 2025",
+          category: "Home Safety",
+          author: "Maria Rodriguez, Occupational Therapist",
+          image: "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=400",
+          readTime: "7 min read",
+          tags: ["safety", "home modifications", "independence"]
+        },
+        {
+          id: 3,
+          title: "Nutrition Planning for Elderly Family Members",
+          summary: "How to ensure proper nutrition and meal planning for seniors with specific dietary needs.",
+          content: "Proper nutrition becomes increasingly important with age. Focus on nutrient-dense foods, adequate hydration, and addressing common challenges like decreased appetite or difficulty chewing. Plan meals rich in fiber, lean proteins, and essential vitamins. Consider meal prep strategies, involve seniors in food choices when possible, and monitor for signs of malnutrition. Consult healthcare providers about supplements and special dietary requirements.",
+          date: "August 15, 2025",
+          category: "Nutrition",
+          author: "James Chen, Registered Dietitian",
+          image: "https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=400",
+          readTime: "6 min read",
+          tags: ["nutrition", "meal planning", "health"]
+        },
+        {
+          id: 4,
+          title: "Communication Strategies with Memory Loss",
+          summary: "Effective techniques for communicating with family members experiencing memory issues or dementia.",
+          content: "Communicating with someone experiencing memory loss requires patience and specific strategies. Use simple, clear sentences, maintain eye contact, speak slowly and calmly, and allow extra time for responses. Avoid arguing about forgotten information; instead, redirect conversations positively. Create visual cues and maintain familiar routines. Remember that emotions often remain intact even when memory fades—focus on feelings rather than facts.",
+          date: "August 14, 2025",
+          category: "Communication",
+          author: "Dr. Lisa Park, Neuropsychologist",
+          image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
+          readTime: "8 min read",
+          tags: ["communication", "memory loss", "dementia care"]
+        },
+        {
+          id: 5,
+          title: "Managing Medications: Organization and Safety",
+          summary: "Best practices for organizing, monitoring, and safely administering medications for elderly family members.",
+          content: "Medication management is crucial for senior safety. Use pill organizers with clear labeling, maintain an updated medication list, understand potential interactions, and establish consistent timing. Keep emergency contacts for healthcare providers readily available. Watch for side effects and changes in condition. Consider using medication reminder apps or services. Never stop or change medications without consulting healthcare providers first.",
+          date: "August 13, 2025",
+          category: "Healthcare",
+          author: "PharmD Jennifer White",
+          image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
+          readTime: "6 min read",
+          tags: ["medications", "safety", "healthcare management"]
+        },
+        {
+          id: 6,
+          title: "Building a Support Network for Family Caregivers",
+          summary: "How to create and maintain a strong support system while caring for elderly family members.",
+          content: "A strong support network is essential for successful caregiving. Connect with other family caregivers, join support groups (online or in-person), utilize community resources, and don't hesitate to ask for help. Build relationships with healthcare providers, consider respite care services, and maintain friendships outside of caregiving. Remember that asking for help shows strength, not weakness. Document resources and emergency contacts for quick access.",
+          date: "August 12, 2025",
+          category: "Support Systems",
+          author: "Carol Thompson, Social Worker",
+          image: "https://images.unsplash.com/photo-1544027993-37dbfe43562a?w=400",
+          readTime: "7 min read",
+          tags: ["support networks", "community resources", "respite care"]
+        },
+        {
+          id: 7,
+          title: "Legal and Financial Planning for Senior Care",
+          summary: "Important legal documents and financial considerations for long-term senior care planning.",
+          content: "Proper planning protects both seniors and caregivers. Essential documents include power of attorney, advance directives, wills, and healthcare proxies. Understand insurance coverage including Medicare, Medicaid, and long-term care insurance. Plan for potential care costs and explore available benefits. Consider consulting with elder law attorneys and financial planners. Early planning provides more options and reduces stress during crises.",
+          date: "August 11, 2025",
+          category: "Legal & Financial",
+          author: "Robert Davis, Elder Law Attorney",
+          image: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400",
+          readTime: "9 min read",
+          tags: ["legal planning", "financial planning", "documentation"]
+        },
+        {
+          id: 8,
+          title: "Technology Tools for Remote Monitoring and Care",
+          summary: "Helpful technology solutions to monitor and support elderly family members from a distance.",
+          content: "Technology can enhance safety and connection. Consider medical alert systems, medication reminder apps, video calling for regular check-ins, smart home devices for monitoring, and GPS tracking for safety. Many solutions are user-friendly and designed specifically for seniors. Start with simple tools and gradually introduce new technology. Ensure seniors are comfortable with devices and have proper support for troubleshooting.",
+          date: "August 10, 2025",
+          category: "Technology",
+          author: "Tech Specialist Mike Anderson",
+          image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400",
+          readTime: "6 min read",
+          tags: ["technology", "remote monitoring", "safety devices"]
+        }
+      ]
     };
   },
   methods: {
@@ -241,6 +392,49 @@ Vue.component("family-dashboard", {
     goToChatMessages() {
       this.$router.push('/family/messages');
     },
+    
+    // New methods for Explore & Educational Features
+    openExploreModal() {
+      this.showExploreModal = true;
+      this.currentExploreCategory = null;
+    },
+    
+    goToExplorePage() {
+      this.$router.push('/family/explore');
+    },
+    
+    closeExploreModal() {
+      this.showExploreModal = false;
+      this.currentExploreCategory = null;
+    },
+    
+    selectExploreCategory(category) {
+      this.currentExploreCategory = category;
+      // Here you could fetch real-time data based on category
+      console.log('Selected explore category:', category);
+    },
+    
+    openEducationalModal() {
+      this.showEducationalModal = true;
+      this.currentEducationalPost = null;
+    },
+    
+    closeEducationalModal() {
+      this.showEducationalModal = false;
+      this.currentEducationalPost = null;
+    },
+    
+    selectEducationalPost(post) {
+      this.currentEducationalPost = post;
+    },
+    
+    goBackToEducationalList() {
+      this.currentEducationalPost = null;
+    },
+    
+    goBackToExploreCategories() {
+      this.currentExploreCategory = null;
+    },
 
     // Method to handle emergency alerts click
     handleEmergencyAlerts() {
@@ -441,6 +635,53 @@ this.emergencyNotification = {
               {{ messageCount }}
             </span>
           </button>
+        </div>
+      </div>
+
+      <!-- New Feature Buttons Section -->
+      <div class="container mt-4">
+        <div class="row justify-content-center">
+          <div class="col-md-8">
+            <div class="card shadow-lg border-0" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 20px;">
+              <div class="card-body p-4">
+                <h4 class="text-white text-center mb-4 font-weight-bold">
+                  <i class="fa fa-star me-2"></i> Family Care Hub
+                </h4>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <button class="btn w-100 h-100 position-relative" 
+                            style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 4px 8px rgba(0,0,0,0.2); padding: 20px; border-radius: 15px; transition: all 0.3s ease; min-height: 100px;"
+                            onmouseover="this.style.transform='translateY(-5px) scale(1.02)'; this.style.boxShadow='0 8px 16px rgba(0,0,0,0.3)'"
+                            onmouseout="this.style.transform='translateY(0) scale(1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.2)'"
+                            @click="goToExplorePage">
+                      <div class="d-flex flex-column align-items-center">
+                        <i class="fa fa-compass fa-2x mb-2"></i>
+                        <h6 class="mb-1 font-weight-bold">Explore Features</h6>
+                        <small style="opacity: 0.9;">News, Weather, Health Tips & More</small>
+                      </div>
+                    </button>
+                  </div>
+                  <div class="col-md-6">
+                    <button class="btn w-100 h-100 position-relative" 
+                            style="background: linear-gradient(45deg, #6f42c1, #e83e8c); color: white; border: none; box-shadow: 0 4px 8px rgba(0,0,0,0.2); padding: 20px; border-radius: 15px; transition: all 0.3s ease; min-height: 100px;"
+                            onmouseover="this.style.transform='translateY(-5px) scale(1.02)'; this.style.boxShadow='0 8px 16px rgba(0,0,0,0.3)'"
+                            onmouseout="this.style.transform='translateY(0) scale(1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.2)'"
+                            @click="openEducationalModal">
+                      <div class="d-flex flex-column align-items-center">
+                        <i class="fa fa-graduation-cap fa-2x mb-2"></i>
+                        <h6 class="mb-1 font-weight-bold">Educational Resources</h6>
+                        <small style="opacity: 0.9;">Caregiver Care & Tips</small>
+                      </div>
+                      <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill" 
+                            style="background: linear-gradient(45deg, #ff6b6b, #ffa726);">
+                        New
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -664,6 +905,224 @@ this.emergencyNotification = {
               <img :src="senior.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle mb-2" width="70" height="70" :alt="senior.name">
               <router-link :to="'/senior/' + senior.id" class="fw-semibold text-decoration-none text-dark">{{ senior.name }}</router-link>
               <small class="text-muted mt-1" style="font-style: italic;">{{ senior.relation }}</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      
+      <!-- Explore Features Modal -->
+      <div v-if="showExploreModal" class="modal d-block" style="background: rgba(0,0,0,0.8);" @click.self="closeExploreModal">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+          <div class="modal-content" style="border-radius: 20px; border: none; overflow: hidden; max-height: 90vh;">
+            
+            <!-- Modal Header -->
+            <div class="modal-header text-white border-0" 
+                 style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+              <h4 class="modal-title font-weight-bold">
+                <i class="fa fa-compass me-2"></i>
+                <span v-if="!currentExploreCategory">Explore Features</span>
+                <span v-else>{{ currentExploreCategory.title }}</span>
+              </h4>
+              <button type="button" class="btn-close btn-close-white" @click="closeExploreModal"></button>
+            </div>
+
+            <div class="modal-body p-0" style="overflow-y: auto; max-height: calc(90vh - 120px);">
+              
+              <!-- Explore Categories View -->
+              <div v-if="!currentExploreCategory" class="p-4">
+                <div class="row g-4">
+                  <div v-for="category in exploreCategories" :key="category.id" class="col-md-6 col-lg-4">
+                    <div class="card h-100 border-0 shadow-sm" 
+                         style="border-radius: 15px; cursor: pointer; transition: all 0.3s ease;"
+                         @click="selectExploreCategory(category)"
+                         onmouseover="this.style.transform='translateY(-5px)'; this.style.boxShadow='0 10px 25px rgba(0,0,0,0.15)'"
+                         onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 10px rgba(0,0,0,0.1)'">
+                      <div class="card-body text-center p-4">
+                        <div class="mb-3">
+                          <i :class="category.icon" class="fa fa-3x" :style="{color: category.color}"></i>
+                        </div>
+                        <h5 class="card-title font-weight-bold text-dark">{{ category.title }}</h5>
+                        <p class="card-text text-muted">{{ category.description }}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Selected Category Content -->
+              <div v-if="currentExploreCategory" class="p-4">
+                <div class="d-flex align-items-center mb-4">
+                  <button class="btn btn-outline-secondary me-3" @click="goBackToExploreCategories">
+                    <i class="fa fa-arrow-left me-2"></i> Back to Categories
+                  </button>
+                  <div class="d-flex align-items-center">
+                    <i :class="currentExploreCategory.icon" class="fa fa-2x me-3" :style="{color: currentExploreCategory.color}"></i>
+                    <div>
+                      <h5 class="mb-0">{{ currentExploreCategory.title }}</h5>
+                      <small class="text-muted">{{ currentExploreCategory.description }}</small>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Category Content Area -->
+                <div class="card border-0 shadow-sm" style="border-radius: 15px;">
+                  <div class="card-body p-4 text-center">
+                    <div style="padding: 60px 20px;">
+                      <i :class="currentExploreCategory.icon" class="fa fa-4x mb-4" :style="{color: currentExploreCategory.color, opacity: 0.3}"></i>
+                      <h4 class="mb-3">{{ currentExploreCategory.title }} Content</h4>
+                      <p class="text-muted mb-4">
+                        This feature will provide real-time {{ currentExploreCategory.title.toLowerCase() }} information.
+                        <br>Integration with external APIs can be added here for live content.
+                      </p>
+                      <div class="alert alert-info" role="alert">
+                        <i class="fa fa-info-circle me-2"></i>
+                        <strong>Feature Coming Soon!</strong> This section will be populated with live {{ currentExploreCategory.title.toLowerCase() }} data.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Educational Resources Modal -->
+      <div v-if="showEducationalModal" class="modal d-block" style="background: rgba(0,0,0,0.8);" @click.self="closeEducationalModal">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+          <div class="modal-content" style="border-radius: 20px; border: none; overflow: hidden; max-height: 90vh;">
+            
+            <!-- Modal Header -->
+            <div class="modal-header text-white border-0" 
+                 style="background: linear-gradient(135deg, #6f42c1 0%, #e83e8c 100%);">
+              <h4 class="modal-title font-weight-bold">
+                <i class="fa fa-graduation-cap me-2"></i>
+                <span v-if="!currentEducationalPost">Educational Resources</span>
+                <span v-else>{{ currentEducationalPost.title }}</span>
+              </h4>
+              <button type="button" class="btn-close btn-close-white" @click="closeEducationalModal"></button>
+            </div>
+
+            <div class="modal-body p-0" style="overflow-y: auto; max-height: calc(90vh - 120px);">
+              
+              <!-- Educational Posts List -->
+              <div v-if="!currentEducationalPost" class="p-4">
+                <div class="mb-4">
+                  <h5 class="text-center mb-4">
+                    <i class="fa fa-heart text-danger me-2"></i>
+                    Caring for Your Caregivers: Essential Resources
+                  </h5>
+                  <p class="text-center text-muted">
+                    Discover valuable insights and practical tips for supporting family members who care for seniors.
+                  </p>
+                </div>
+
+                <div class="row g-4">
+                  <div v-for="post in educationalPosts" :key="post.id" class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm" 
+                         style="border-radius: 15px; cursor: pointer; transition: all 0.3s ease;"
+                         @click="selectEducationalPost(post)"
+                         onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 20px rgba(0,0,0,0.15)'"
+                         onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 10px rgba(0,0,0,0.1)'">
+                      
+                      <!-- Post Image -->
+                      <div style="height: 200px; overflow: hidden; border-radius: 15px 15px 0 0;">
+                        <img :src="post.image" class="card-img-top" style="height: 100%; object-fit: cover; width: 100%;" :alt="post.title">
+                      </div>
+                      
+                      <!-- Post Content -->
+                      <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                          <span class="badge rounded-pill" 
+                                style="background: linear-gradient(45deg, #6f42c1, #e83e8c); color: white;">
+                            {{ post.category }}
+                          </span>
+                          <small class="text-muted">{{ post.readTime }}</small>
+                        </div>
+                        
+                        <h6 class="card-title font-weight-bold" style="line-height: 1.3;">{{ post.title }}</h6>
+                        <p class="card-text text-muted flex-grow-1" style="font-size: 0.9rem;">{{ post.summary }}</p>
+                        
+                        <div class="d-flex justify-content-between align-items-center mt-auto pt-2">
+                          <small class="text-muted">
+                            <i class="fa fa-calendar me-1"></i> {{ post.date }}
+                          </small>
+                          <div>
+                            <span v-for="tag in post.tags.slice(0, 2)" :key="tag" 
+                                  class="badge bg-light text-dark me-1" style="font-size: 0.7rem;">
+                              {{ tag }}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Selected Educational Post -->
+              <div v-if="currentEducationalPost" class="p-4">
+                <div class="d-flex align-items-center mb-4">
+                  <button class="btn btn-outline-secondary me-3" @click="goBackToEducationalList">
+                    <i class="fa fa-arrow-left me-2"></i> Back to Resources
+                  </button>
+                </div>
+
+                <!-- Post Header -->
+                <div class="mb-4">
+                  <div class="d-flex justify-content-between align-items-start mb-3">
+                    <span class="badge rounded-pill px-3 py-2" 
+                          style="background: linear-gradient(45deg, #6f42c1, #e83e8c); color: white; font-size: 0.9rem;">
+                      {{ currentEducationalPost.category }}
+                    </span>
+                    <div class="text-muted text-end">
+                      <small>{{ currentEducationalPost.readTime }}</small><br>
+                      <small>{{ currentEducationalPost.date }}</small>
+                    </div>
+                  </div>
+                  
+                  <h2 class="font-weight-bold mb-3">{{ currentEducationalPost.title }}</h2>
+                  
+                  <div class="d-flex align-items-center mb-3">
+                    <i class="fa fa-user-circle fa-lg text-muted me-2"></i>
+                    <span class="text-muted">{{ currentEducationalPost.author }}</span>
+                  </div>
+                  
+                  <div class="mb-3">
+                    <span v-for="tag in currentEducationalPost.tags" :key="tag" 
+                          class="badge bg-light text-dark me-2 mb-1">
+                      #{{ tag }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Post Image -->
+                <div class="mb-4" style="border-radius: 15px; overflow: hidden;">
+                  <img :src="currentEducationalPost.image" 
+                       class="img-fluid w-100" 
+                       style="max-height: 300px; object-fit: cover;" 
+                       :alt="currentEducationalPost.title">
+                </div>
+
+                <!-- Post Content -->
+                <div class="card border-0 shadow-sm" style="border-radius: 15px;">
+                  <div class="card-body p-4">
+                    <h5 class="mb-3 text-primary">Summary</h5>
+                    <p class="text-muted mb-4" style="font-style: italic; font-size: 1.1rem;">{{ currentEducationalPost.summary }}</p>
+                    
+                    <h5 class="mb-3 text-primary">Full Article</h5>
+                    <div style="line-height: 1.8; font-size: 1rem;">
+                      {{ currentEducationalPost.content }}
+                    </div>
+                    
+                    <div class="alert alert-info mt-4" role="alert">
+                      <i class="fa fa-lightbulb me-2"></i>
+                      <strong>Remember:</strong> Every caregiving situation is unique. Always consult with healthcare professionals for specific medical advice and support.
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

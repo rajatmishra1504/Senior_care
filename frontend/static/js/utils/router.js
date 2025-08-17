@@ -14,6 +14,7 @@ const EmergencyManagement = { template: "<emergency-management :emergency-id='$r
 const ScheduleReminder = { template: "<schedule-reminder :senior-id='$route.params.id'></schedule-reminder>" };
 
 const ExplorePage = { template: "<explore-page></explore-page>" };
+const FamilyExplore = { template: "<family-explore></family-explore>" };
 const TutorialPage = { template: "<tutorial-page></tutorial-page>" };
 const SettingsPage = { template: "<settings-page></settings-page>" };
 const CaregiverSettingsPage = { template: "<caregiver-settings-page></caregiver-settings-page>" };
@@ -253,6 +254,7 @@ const routes = [
   { path: "/know-more", component: KnowMore },
   { path: "/terms", component: Terms },
   { path: "/family/dashboard", component: FamilyDashboard, meta: { requiresAuth: true } },
+  { path: "/family/explore", component: FamilyExplore, meta: { requiresAuth: true } },
   { path: "/family/settings", component: { template: "<family-settings></family-settings>" }, meta: { requiresAuth: true } },
   { path: "/family/messages", component: FamilyMessages, meta: { requiresAuth: true } },
   { path: "/caregiver/dashboard", component: CaregiverDashboard, meta: { requiresAuth: true } },
