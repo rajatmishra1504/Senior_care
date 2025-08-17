@@ -14,6 +14,14 @@ Vue.component('call-scheduler', {
                   Schedule a Call
                 </h2>
                 <p class="mb-0 mt-2 opacity-75">Connect with seniors and families seamlessly</p>
+                
+                <!-- Demo Link -->
+                <div class="mt-3">
+                  <a href="/calling-demo" target="_blank" class="btn btn-light btn-sm">
+                    <i class="fas fa-play me-1"></i>
+                    Try Video Call Demo
+                  </a>
+                </div>
               </div>
 
               <!-- Complete Call Scheduler -->

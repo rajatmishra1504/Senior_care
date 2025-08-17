@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Calling Demo - Senior Care Network</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Vue.js -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <!-- Socket.IO (for real implementation) -->
+    <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+    
+    <style>
+        .calling-dashboard {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .feature-card {
+            transition: all 0.3s ease;
+            border: none;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+        
+        .demo-video-preview {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            height: 200px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+        
+        .contact-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .contact-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        
+        .online-indicator {
+            width: 12px;
+            height: 12px;
+            background: #28a745;
+            border: 2px solid white;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+        }
+        
+        .stats-card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 15px;
+        }
+        
+        .btn-call {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            border: none;
+            border-radius: 50px;
+            padding: 12px 30px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-call:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(40, 167, 69, 0.3);
+        }
+        
+        .notification-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            max-width: 350px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="calling-dashboard">
+        
+        <!-- Navigation -->
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+            <div class="container">
+                <a class="navbar-brand" href="#" style="font-weight: bold;">
+                    <i class="fas fa-video me-2" style="color: #6f42c1;"></i>
+                    Senior Care Network
+                </a>
+                
+                <div class="navbar-nav ms-auto">
+                    <a class="nav-link" href="#" @click="showDashboard = true; showCall = false">
+                        <i class="fas fa-home me-1"></i> Dashboard
+                    </a>
+                    <a class="nav-link" href="#">
+                        <i class="fas fa-cog me-1"></i> Settings
+                    </a>
+                </div>
+            </div>
+        </nav>
+        
+        <!-- Main Dashboard -->
+        <div v-if="showDashboard" class="container py-5">
+            
+            <!-- Page Header -->
+            <div class="row mb-5">
+                <div class="col-12 text-center text-white">
+                    <h1 class="display-4 fw-bold mb-3">
+                        <i class="fas fa-video me-3"></i>
+                        Video Calling System
+                    </h1>
+                    <p class="lead">Connect with seniors and caregivers through high-quality video calls</p>
+                </div>
+            </div>
+            
+            <!-- Statistics Cards -->
+            <div class="row mb-5">
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card text-white text-center p-4">
+                        <i class="fas fa-phone fa-3x mb-3" style="color: #28a745;"></i>
+                        <h3>{{ stats.totalCalls }}</h3>
+                        <p class="mb-0">Total Calls Today</p>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card text-white text-center p-4">
+                        <i class="fas fa-users fa-3x mb-3" style="color: #17a2b8;"></i>
+                        <h3>{{ stats.onlineUsers }}</h3>
+                        <p class="mb-0">Users Online</p>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card text-white text-center p-4">
+                        <i class="fas fa-clock fa-3x mb-3" style="color: #ffc107;"></i>
+                        <h3>{{ stats.avgDuration }}m</h3>
+                        <p class="mb-0">Avg Call Duration</p>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card text-white text-center p-4">
+                        <i class="fas fa-star fa-3x mb-3" style="color: #e83e8c;"></i>
+                        <h3>{{ stats.satisfaction }}%</h3>
+                        <p class="mb-0">Satisfaction Rate</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Feature Showcase -->
+            <div class="row mb-5">
+                <div class="col-lg-8">
+                    <!-- Demo Video Call -->
+                    <div class="card feature-card shadow-lg h-100">
+                        <div class="card-body p-5">
+                            <h3 class="card-title mb-4">
+                                <i class="fas fa-video me-2 text-primary"></i>
+                                Video Call Demo
+                            </h3>
+                            
+                            <div class="demo-video-preview">
+                                <i class="fas fa-play-circle"></i>
+                            </div>
+                            
+                            <p class="card-text mb-4">
+                                Experience our high-quality video calling system with crystal clear audio and video. 
+                                Perfect for connecting with loved ones and healthcare providers.
+                            </p>
+                            
+                            <div class="d-flex gap-3">
+                                <button @click="startDemoCall('video')" class="btn btn-call text-white">
+                                    <i class="fas fa-video me-2"></i>
+                                    Start Video Demo
+                                </button>
+                                <button @click="startDemoCall('audio')" class="btn btn-outline-primary">
+                                    <i class="fas fa-phone me-2"></i>
+                                    Voice Demo
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Quick Actions -->
+                <div class="col-lg-4">
+                    <div class="card feature-card shadow-lg h-100">
+                        <div class="card-body p-4">
+                            <h4 class="card-title mb-4">Quick Actions</h4>
+                            
+                            <div class="d-grid gap-3">
+                                <button @click="showFeature('scheduling')" class="btn btn-outline-primary">
+                                    <i class="fas fa-calendar me-2"></i>
+                                    Schedule Call
+                                </button>
+                                
+                                <button @click="showFeature('contacts')" class="btn btn-outline-secondary">
+                                    <i class="fas fa-address-book me-2"></i>
+                                    View Contacts
+                                </button>
+                                
+                                <button @click="showFeature('history')" class="btn btn-outline-info">
+                                    <i class="fas fa-history me-2"></i>
+                                    Call History
+                                </button>
+                                
+                                <button @click="showFeature('settings')" class="btn btn-outline-warning">
+                                    <i class="fas fa-cog me-2"></i>
+                                    Call Settings
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Contact List -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card feature-card shadow-lg">
+                        <div class="card-body p-4">
+                            <h4 class="card-title mb-4">
+                                <i class="fas fa-users me-2 text-success"></i>
+                                Available Contacts
+                            </h4>
+                            
+                            <div class="row">
+                                <div v-for="contact in contacts" :key="contact.id" class="col-md-4 col-lg-3 mb-3">
+                                    <div @click="callContact(contact)" class="contact-card card shadow-sm">
+                                        <div class="card-body text-center p-3">
+                                            <div class="position-relative d-inline-block mb-2">
+                                                <img :src="contact.avatar" width="60" height="60" class="rounded-circle">
+                                                <div v-if="contact.online" class="online-indicator"></div>
+                                            </div>
+                                            <h6 class="card-title mb-1">{{ contact.name }}</h6>
+                                            <p class="card-text text-muted small mb-2">{{ contact.role }}</p>
+                                            <span :class="['badge', contact.online ? 'bg-success' : 'bg-secondary']">
+                                                {{ contact.online ? 'Online' : 'Offline' }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+        
+        <!-- Video Call Component -->
+        <video-call v-if="showCall" 
+                   :user-id="selectedContact ? selectedContact.id : 'demo'"
+                   :call-type="callType"
+                   :demo-mode="true"
+                   @call-ended="handleCallEnded">
+        </video-call>
+        
+        <!-- Notification Toast -->
+        <div v-if="notification" class="notification-toast">
+            <div :class="['alert', 'alert-' + notification.type, 'alert-dismissible']">
+                <i :class="['fas', 'fa-' + getNotificationIcon(notification.type), 'me-2']"></i>
+                {{ notification.message }}
+                <button @click="notification = null" type="button" class="btn-close"></button>
+            </div>
+        </div>
+        
+    </div>
+    
+    <!-- Include Video Call Component -->
+    <script src="/static/js/pages/caregiver/videocall.js"></script>
+    
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                showDashboard: true,
+                showCall: false,
+                callType: 'video',
+                selectedContact: null,
+                notification: null,
+                
+                stats: {
+                    totalCalls: 23,
+                    onlineUsers: 8,
+                    avgDuration: 12,
+                    satisfaction: 95
+                },
+                
+                contacts: [
+                    {
+                        id: 'senior1',
+                        name: 'Margaret Smith',
+                        role: 'Senior Patient',
+                        avatar: '/static/profile-placeholder.svg',
+                        online: true
+                    },
+                    {
+                        id: 'caregiver1',
+                        name: 'Dr. Johnson',
+                        role: 'Primary Care Doctor',
+                        avatar: '/static/profile-placeholder.svg',
+                        online: true
+                    },
+                    {
+                        id: 'family1',
+                        name: 'Sarah Williams',
+                        role: 'Family Member',
+                        avatar: '/static/profile-placeholder.svg',
+                        online: false
+                    },
+                    {
+                        id: 'nurse1',
+                        name: 'Nurse Patricia',
+                        role: 'Home Care Nurse',
+                        avatar: '/static/profile-placeholder.svg',
+                        online: true
+                    },
+                    {
+                        id: 'senior2',
+                        name: 'Robert Davis',
+                        role: 'Senior Patient',
+                        avatar: '/static/profile-placeholder.svg',
+                        online: true
+                    },
+                    {
+                        id: 'therapist1',
+                        name: 'Mike Thompson',
+                        role: 'Physical Therapist',
+                        avatar: '/static/profile-placeholder.svg',
+                        online: false
+                    }
+                ]
+            },
+            
+            methods: {
+                startDemoCall(type) {
+                    this.callType = type;
+                    this.selectedContact = {
+                        id: 'demo-user',
+                        name: 'Demo Senior User',
+                        role: 'Demo Patient'
+                    };
+                    this.showDashboard = false;
+                    this.showCall = true;
+                    
+                    this.showNotification('info', `Starting ${type} call demo...`);
+                },
+                
+                callContact(contact) {
+                    if (!contact.online) {
+                        this.showNotification('warning', `${contact.name} is currently offline`);
+                        return;
+                    }
+                    
+                    this.selectedContact = contact;
+                    this.callType = 'video';
+                    this.showDashboard = false;
+                    this.showCall = true;
+                    
+                    this.showNotification('success', `Calling ${contact.name}...`);
+                },
+                
+                handleCallEnded() {
+                    this.showCall = false;
+                    this.showDashboard = true;
+                    this.selectedContact = null;
+                    
+                    this.showNotification('info', 'Call ended');
+                },
+                
+                showFeature(feature) {
+                    const messages = {
+                        scheduling: 'Call scheduling feature coming soon!',
+                        contacts: 'Contact management feature available',
+                        history: 'Call history feature coming soon!',
+                        settings: 'Call settings feature coming soon!'
+                    };
+                    
+                    this.showNotification('info', messages[feature] || 'Feature coming soon!');
+                },
+                
+                showNotification(type, message) {
+                    this.notification = { type, message };
+                    setTimeout(() => {
+                        this.notification = null;
+                    }, 5000);
+                },
+                
+                getNotificationIcon(type) {
+                    const icons = {
+                        success: 'check-circle',
+                        error: 'exclamation-circle',
+                        warning: 'exclamation-triangle',
+                        info: 'info-circle'
+                    };
+                    return icons[type] || 'info-circle';
+                }
+            },
+            
+            mounted() {
+                // Simulate some real-time updates
+                setInterval(() => {
+                    // Randomly update online status
+                    if (Math.random() > 0.9) {
+                        const contact = this.contacts[Math.floor(Math.random() * this.contacts.length)];
+                        contact.online = !contact.online;
+                    }
+                    
+                    // Update stats occasionally
+                    if (Math.random() > 0.95) {
+                        this.stats.totalCalls += Math.floor(Math.random() * 3);
+                        this.stats.onlineUsers = this.contacts.filter(c => c.online).length;
+                    }
+                }, 3000);
+            }
+        });
+    </script>
+</body>
+</html>

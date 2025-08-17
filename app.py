@@ -35,6 +35,17 @@ def audio_test():
         print(f"Error serving audio-test.html: {e}")
         return f"<h1>Audio Test Unavailable</h1><p>Error: {str(e)}</p>", 404
 
+# Calling demo page
+@app.route("/calling-demo")
+def calling_demo():
+    try:
+        with open("frontend/templates/calling_demo.html", "r", encoding="utf-8") as f:
+            content = f.read()
+        return content
+    except Exception as e:
+        print(f"Error serving calling_demo.html: {e}")
+        return f"<h1>Calling Demo Unavailable</h1><p>Error: {str(e)}</p>", 404
+
 # Serve index.html for all unknown routes except static/js/css and API routes
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
