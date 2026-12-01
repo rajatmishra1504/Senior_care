@@ -1,0 +1,67 @@
+name: Android build
+
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      # Set this under Settings > Secrets and variables > Actions > Variables
+      SAATHI_SERVER_URL: ${{ vars.SAATHI_SERVER_URL }}
+      SAATHI_VERSION_CODE: ${{ github.run_number }}
+      SAATHI_VERSION_NAME: 1.0.${{ github.run_number }}
+      HAS_KEYSTORE: ${{ secrets.SAATHI_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Warn if the server address is missing
+        if: env.SAATHI_SERVER_URL == ''
+        run: echo "::warning::SAATHI_SERVER_URL is not set, so the app will only show a 'Server not set' page."
+
+      - run: npm ci
+      - run: npx cap sync android
+
+      - name: Build debug APK (for testing on your phone)
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saathi-debug-apk
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+
+      - name: Build signed release bundle (for the Play Store)
+        if: ${{ env.HAS_KEYSTORE == 'true' }}
+        working-directory: mobile/android
+        env:
+          SAATHI_KEYSTORE_BASE64: ${{ secrets.SAATHI_KEYSTORE_BASE64 }}
+          SAATHI_KEYSTORE_PASSWORD: ${{ secrets.SAATHI_KEYSTORE_PASSWORD }}
+          SAATHI_KEY_ALIAS: ${{ secrets.SAATHI_KEY_ALIAS }}
+          SAATHI_KEY_PASSWORD: ${{ secrets.SAATHI_KEY_PASSWORD }}
+        run: |
+          echo "$SAATHI_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          SAATHI_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew bundleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('mobile/android/app/build/outputs/bundle/release/*.aab') != '' }}
+        with:
+          name: saathi-release-aab
+          path: mobile/android/app/build/outputs/bundle/release/*.aab
