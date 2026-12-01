@@ -220,3 +220,35 @@ class UserSettings(db.Model):
     button_size = db.Column(db.String(10), default="normal")          
 
     user = db.relationship('User', backref=db.backref('settings', uselist=False))
+
+
+class ReminderLog(db.Model):
+    """One row per reminder per day: was it done or missed, and when.
+
+    This history feeds the health-risk model (backend/ai/health_risk.py).
+    reminder_id is not a foreign key so logs survive reminder deletion.
+    """
+    __tablename__ = 'reminder_log'
+    __table_args__ = (db.UniqueConstraint('reminder_id', 'scheduled_date', name='uq_reminder_log_day'),)
+    id = db.Column(db.Integer, primary_key=True)
+    reminder_id = db.Column(db.Integer, nullable=False, index=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    title = db.Column(db.String(255), nullable=False)
+    is_medicine = db.Column(db.Boolean, default=False)
+    scheduled_date = db.Column(db.Date, nullable=False)
+    scheduled_time = db.Column(db.Time, nullable=False)
+    status = db.Column(db.String(10), nullable=False)  # 'done' or 'missed'
+    completed_at = db.Column(db.DateTime, nullable=True)  # local time it was marked done
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class RiskAssessment(db.Model):
+    """Saved result of a health-risk check for a senior."""
+    __tablename__ = 'risk_assessment'
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    level = db.Column(db.String(20), nullable=False)  # low, medium, high, insufficient_data
+    score = db.Column(db.Integer, nullable=False, default=0)
+    reasons = db.Column(db.Text, nullable=True)  # JSON list of strings
+    alerted = db.Column(db.Boolean, default=False)  # family/caregivers were notified
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))

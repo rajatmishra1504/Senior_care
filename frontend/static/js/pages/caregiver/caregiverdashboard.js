@@ -477,6 +477,9 @@ this.emergencyNotification = {
         </div>
       </div>
 
+      <!-- Health-risk overview of connected seniors -->
+      <health-risk-panel></health-risk-panel>
+
       <!-- Alert Buttons -->
       
       <div class="container mt-4">

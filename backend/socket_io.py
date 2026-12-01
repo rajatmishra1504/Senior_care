@@ -40,6 +40,7 @@ def reset_all_daily_reminders(now):
 def missed_reminder_background_thread(app):
     import sys
     print("[MissedReminderThread] Background thread started", file=sys.stderr)
+    last_risk_check = None
     with app.app_context():
         while True:
             # TIMING FIX: Use local time instead of UTC to match user's timezone
@@ -47,6 +48,17 @@ def missed_reminder_background_thread(app):
             
             # First, reset daily reminders for all seniors
             reset_all_daily_reminders(now)
+
+            # Health-risk history and hourly risk checks (never stop the reminder loop)
+            try:
+                from backend.ai.health_risk import record_missed_occurrences, run_risk_checks
+                record_missed_occurrences(now)
+                if last_risk_check is None or now - last_risk_check >= timedelta(hours=1):
+                    last_risk_check = now
+                    run_risk_checks(now, socketio)
+            except Exception as exc:
+                db.session.rollback()
+                print(f"[MissedReminderThread] health-risk check failed: {exc}", file=sys.stderr)
             
             reminders = Reminder.query.filter_by(is_active=True).all()
             print(f"[MissedReminderThread] Checking {len(reminders)} reminders at {now}", file=sys.stderr)
@@ -55,9 +67,9 @@ def missed_reminder_background_thread(app):
                 if not reminder.is_done and not reminder.grace_period_notified:
                     # For daily reminders, use the reminder's start_date or today's date
                     if reminder.frequency == 'daily':
-                        # Use the reminder's actual start date, not always today's date
-                        reminder_date = reminder.start_date if reminder.start_date else now.date()
-                        scheduled_dt = datetime.combine(reminder_date, reminder.time)
+                        # A daily reminder is due at its time *today* (using the start
+                        # date marked it missed every morning before it was due).
+                        scheduled_dt = datetime.combine(now.date(), reminder.time)
                     else:
                         scheduled_dt = datetime.combine(reminder.start_date, reminder.time)
                         

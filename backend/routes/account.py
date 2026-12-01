@@ -17,7 +17,9 @@ from backend.models import (
     Message,
     RelationshipInvitation,
     Reminder,
+    ReminderLog,
     RevokedToken,
+    RiskAssessment,
     User,
     UserSettings,
     VoiceAssistantChat,
@@ -60,6 +62,8 @@ def delete_user_and_data(user):
         db.session.delete(chat)
 
     UserSettings.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+    ReminderLog.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
+    RiskAssessment.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
 
     Message.query.filter(
         (Message.sender_id == user_id) | (Message.receiver_id == user_id)

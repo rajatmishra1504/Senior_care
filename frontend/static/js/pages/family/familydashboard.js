@@ -598,6 +598,9 @@ this.emergencyNotification = {
         </div>
       </div>
 
+      <!-- Health-risk overview of connected seniors -->
+      <health-risk-panel></health-risk-panel>
+
       <!-- Alert Buttons -->
       <div class="container mt-4">
         <div class="d-flex justify-content-center gap-5 flex-wrap" style="padding: 0 30px;">

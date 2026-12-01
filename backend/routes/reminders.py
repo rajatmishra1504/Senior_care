@@ -101,6 +101,11 @@ def mark_reminder_done(reminder_id):
     if not reminder:
         return jsonify({"error": "Reminder not found"}), 404
     reminder.is_done = True
+    try:
+        from backend.ai.health_risk import log_reminder_done
+        log_reminder_done(reminder)
+    except Exception as exc:  # history logging must never block marking done
+        print(f"[health-risk] could not log reminder done: {exc}")
     db.session.commit()
     return jsonify({"message": "Reminder marked as done."})
 
