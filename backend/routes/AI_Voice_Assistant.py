@@ -12,7 +12,7 @@ AUDIO_FOLDER = "backend/static/voice_assistant_files"
 #Important note: We have included the API key to help project reviewers to check whether the Voice assistant feature works.
 
 aai.settings.api_key ="1fe5bd20a1be4a3db417f24463c66be5"
-OPEN_AI_API_KEY="REMOVED_OPENROUTER_KEY"
+OPEN_AI_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")  # set OPENROUTER_API_KEY in your environment
 
 transcribe_config = aai.TranscriptionConfig(speech_model=aai.SpeechModel.universal)
 client = OpenAI(
