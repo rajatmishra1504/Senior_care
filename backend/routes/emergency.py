@@ -117,12 +117,15 @@ def emergency_call_with_email():
 def send_emergency_email(to_email, senior_name, jitsi_url, custom_message):
     '''Send emergency email invitation'''
     try:
-        # Email configuration (you can move this to environment variables)
-        smtp_server = "smtp.gmail.com"
-        smtp_port = 587
-        # Note: In production, use environment variables for credentials
-        sender_email = "your-email@gmail.com"  # Configure this
-        sender_password = "your-app-password"  # Configure this
+        # Email configuration comes from environment variables (see .env.example)
+        from backend.config import Config
+        smtp_server = Config.SMTP_SERVER
+        smtp_port = Config.SMTP_PORT
+        sender_email = Config.SMTP_USERNAME
+        sender_password = Config.SMTP_PASSWORD
+        if not sender_email or not sender_password:
+            print("Emergency email skipped: SMTP_USERNAME/SMTP_PASSWORD not set")
+            return False
         
         subject = f"🚨 Emergency Call from {senior_name}"
         

@@ -9,10 +9,11 @@ from backend.models import db, VoiceAssistantChat, User
 
 voiceassistant = Blueprint("VoiceAssistant", __name__, url_prefix="/api/v1/voice_assistant")
 AUDIO_FOLDER = "backend/static/voice_assistant_files"
-#Important note: We have included the API key to help project reviewers to check whether the Voice assistant feature works.
+from backend.config import Config
 
-aai.settings.api_key ="1fe5bd20a1be4a3db417f24463c66be5"
-OPEN_AI_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")  # set OPENROUTER_API_KEY in your environment
+# API keys come from environment variables (see .env.example).
+aai.settings.api_key = Config.ASSEMBLYAI_API_KEY
+OPEN_AI_API_KEY = Config.OPENROUTER_API_KEY
 
 transcribe_config = aai.TranscriptionConfig(speech_model=aai.SpeechModel.universal)
 client = OpenAI(
@@ -74,7 +75,7 @@ def complete_ai(user_id, chat_id, transcript_text, app):
             messages.append({"role": "user", "content": transcript_text})
             
             print(f"Calling OpenAI API with {len(messages)} messages...")
-            print(f"API Key starts with: {OPEN_AI_API_KEY[:10]}...")
+            print(f"API key configured: {bool(OPEN_AI_API_KEY)}")
             print(f"Using base URL: https://openrouter.ai/api/v1")
             
             # Call OpenAI API

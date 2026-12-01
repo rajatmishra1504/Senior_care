@@ -23,7 +23,11 @@ def create_app():
     user_datastore = SQLAlchemyUserDatastore(db, User, Role)
     Security(app, user_datastore)
     init_jwt(app)
-    socketio.init_app(app, cors_allowed_origins="*")
+    cors_origins = app.config.get("CORS_ORIGINS", "*")
+    socketio.init_app(
+        app,
+        cors_allowed_origins="*" if cors_origins == "*" else [o.strip() for o in cors_origins.split(",")],
+    )
 
     # Enable CORS for API endpoints
     from backend.cors import enable_cors

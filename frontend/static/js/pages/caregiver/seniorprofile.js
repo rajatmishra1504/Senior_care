@@ -86,7 +86,7 @@ Vue.component("senior-profile", {
       console.log('Token found:', token);
       try {
         // Use full backend URL to avoid frontend-backend proxy issues
-  const response = await fetch(`http://localhost:5000/api/v1/user/seniors/${seniorId}`, {
+  const response = await fetch(`/api/v1/user/seniors/${seniorId}`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }

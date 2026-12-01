@@ -1,12 +1,46 @@
+import os
+
+try:
+    # Load variables from a local .env file during development (optional).
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ImportError:  # python-dotenv not installed
+    pass
+
+
+def _env(name, default=None):
+    value = os.environ.get(name)
+    return value if value not in (None, "") else default
+
+
 class Config:
-    SECRET_KEY = "your_secret_key"
-    SQLALCHEMY_DATABASE_URI = "sqlite:///saathi.db"
+    # Secrets: always set these in production (see .env.example).
+    SECRET_KEY = _env("SECRET_KEY", "dev-only-change-me")
+    JWT_SECRET_KEY = _env("JWT_SECRET_KEY", "dev-only-change-me-jwt")
+    SECURITY_PASSWORD_SALT = _env("SECURITY_PASSWORD_SALT", "dev-only-change-me-salt")
+
+    SQLALCHEMY_DATABASE_URI = _env("DATABASE_URL", "sqlite:///saathi.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SECURITY_PASSWORD_SALT = "your_salt"
     SECURITY_REGISTERABLE = True
     SECURITY_CONFIRMABLE = False
     SECURITY_RECOVERABLE = True
     SECURITY_TRACKABLE = True
     SECURITY_PASSWORD_HASH = "bcrypt"
-    CELERY_BROKER_URL = "redis://localhost:6379/0"
-    CELERY_RESULT_BACKEND = "redis://localhost:6379/0"
+    CELERY_BROKER_URL = _env("REDIS_URL", "redis://localhost:6379/0")
+    CELERY_RESULT_BACKEND = _env("REDIS_URL", "redis://localhost:6379/0")
+
+    # Comma-separated list of origins allowed to call the API, or "*".
+    CORS_ORIGINS = _env("CORS_ORIGINS", "*")
+
+    # Third-party API keys
+    OPENROUTER_API_KEY = _env("OPENROUTER_API_KEY", "")
+    ASSEMBLYAI_API_KEY = _env("ASSEMBLYAI_API_KEY", "")
+
+    # Outgoing email for emergency alerts
+    SMTP_SERVER = _env("SMTP_SERVER", "smtp.gmail.com")
+    SMTP_PORT = int(_env("SMTP_PORT", "587"))
+    SMTP_USERNAME = _env("SMTP_USERNAME", "")
+    SMTP_PASSWORD = _env("SMTP_PASSWORD", "")
+
+    DEBUG = _env("FLASK_DEBUG", "0") == "1"

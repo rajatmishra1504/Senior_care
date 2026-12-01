@@ -65,3 +65,14 @@ coverage.xml
 # Jupyter Notebooks
 *.ipynb_checkpoints
 
+
+# Local secrets
+.env
+
+# Mobile build output
+mobile/node_modules/
+mobile/android/app/build/
+mobile/android/.gradle/
+mobile/android/build/
+*.keystore
+*.jks

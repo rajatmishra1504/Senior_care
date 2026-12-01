@@ -65,4 +65,10 @@ if __name__ == "__main__":
     from backend.socket_io import missed_reminder_background_thread
     import threading
     threading.Thread(target=missed_reminder_background_thread, args=(app,), daemon=True).start()
-    socketio.run(app, debug=True)
+    import os
+    socketio.run(
+        app,
+        host=os.environ.get("HOST", "127.0.0.1"),
+        port=int(os.environ.get("PORT", "5000")),
+        debug=app.config.get("DEBUG", False),
+    )

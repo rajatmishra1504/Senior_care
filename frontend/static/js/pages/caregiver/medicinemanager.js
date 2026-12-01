@@ -37,7 +37,7 @@ Vue.component("medicine-manager", {
       const id = this.$route.params.id || this.seniorId;
       console.log('Loading senior data for Medicine Manager, ID:', id);
       const token = sessionStorage.getItem('token');
-      fetch(`http://localhost:5000/api/v1/user/seniors/${id}`, {
+      fetch(`/api/v1/user/seniors/${id}`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -68,7 +68,7 @@ Vue.component("medicine-manager", {
       try {
         const seniorId = this.$route.params.id || this.seniorId;
         const token = sessionStorage.getItem('token');
-        const response = await fetch(`http://localhost:5000/api/v1/medicines/senior/${seniorId}`, {
+        const response = await fetch(`/api/v1/medicines/senior/${seniorId}`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -164,7 +164,7 @@ Vue.component("medicine-manager", {
       }
 
       try {
-        const response = await fetch('http://localhost:5000/api/v1/medicines/add', {
+        const response = await fetch('/api/v1/medicines/add', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -207,7 +207,7 @@ Vue.component("medicine-manager", {
       if (confirm("Are you sure you want to remove this medicine from the schedule?")) {
         try {
           const token = sessionStorage.getItem('token');
-          const response = await fetch(`http://localhost:5000/api/v1/medicines/remove/${medicineId}`, {
+          const response = await fetch(`/api/v1/medicines/remove/${medicineId}`, {
             method: 'DELETE',
             headers: {
               'Authorization': `Bearer ${token}`

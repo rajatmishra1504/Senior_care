@@ -454,7 +454,7 @@ Vue.component("family-messages", {
       console.log("🔌 Initializing Socket.IO connection...");
       const token = sessionStorage.getItem("token");
       
-      this.socket = io('http://localhost:5000', {
+      this.socket = io(window.location.origin, {
         auth: {
           token: token
         }

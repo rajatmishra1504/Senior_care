@@ -14,7 +14,7 @@ from datetime import timedelta
 
 # jwt management
 def init_jwt(app):
-    app.config["JWT_SECRET_KEY"] = "your_jwt_secret_key"
+    app.config.setdefault("JWT_SECRET_KEY", app.config.get("SECRET_KEY"))
     app.config["JWT_TOKEN_LOCATION"] = ["headers"]
     # Extend token expiration to 4 hours for better user experience
     app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=4)
