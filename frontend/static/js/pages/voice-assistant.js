@@ -469,7 +469,10 @@ const VoiceAssistantPage = {
     
     performSpeech(text) {
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = this.selectedLanguage === 'en' ? 'en-US' : this.selectedLanguage;
+      // The assistant replies in the language the user spoke, so read Hindi
+      // text with a Hindi voice even when English is selected.
+      const lang = (this.selectedLanguage === 'en' && /[\u0900-\u097F]/.test(text)) ? 'hi' : this.selectedLanguage;
+      utterance.lang = lang === 'en' ? 'en-US' : (lang === 'hi' ? 'hi-IN' : lang);
       utterance.rate = 0.9;
       utterance.pitch = 1;
       utterance.volume = 1;
@@ -477,8 +480,8 @@ const VoiceAssistantPage = {
       // Try to select the best voice for the language
       const voices = window.speechSynthesis.getVoices();
       const preferredVoice = voices.find(voice => 
-        voice.lang.startsWith(this.selectedLanguage) && voice.localService
-      ) || voices.find(voice => voice.lang.startsWith(this.selectedLanguage));
+        voice.lang.startsWith(lang) && voice.localService
+      ) || voices.find(voice => voice.lang.startsWith(lang));
       
       if (preferredVoice) {
         utterance.voice = preferredVoice;

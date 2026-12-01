@@ -15,7 +15,6 @@ from backend.config import Config
 aai.settings.api_key = Config.ASSEMBLYAI_API_KEY
 OPEN_AI_API_KEY = Config.OPENROUTER_API_KEY
 
-transcribe_config = aai.TranscriptionConfig(speech_model=aai.SpeechModel.universal)
 client = OpenAI(
     base_url="https://openrouter.ai/api/v1",
     api_key=OPEN_AI_API_KEY,
@@ -23,175 +22,63 @@ client = OpenAI(
 
 languages = ['en', 'hi', 'bn', 'gu', 'kn', 'ml', 'mr', 'pa', 'ta', 'te']
 
+def _ai_client():
+    """The AI model client, or None if no API key is configured."""
+    return client if OPEN_AI_API_KEY else None
+
+
+def _transcription_config(lang):
+    """A fresh config per request (a shared one would leak languages between users)."""
+    if lang and lang in languages:
+        return aai.TranscriptionConfig(speech_model=aai.SpeechModel.universal, language_code=lang)
+    return aai.TranscriptionConfig(speech_model=aai.SpeechModel.universal, language_detection=True)
+
+
 def complete_ai(user_id, chat_id, transcript_text, app):
-    '''Function to get Gen AI response for the transcribe text with conversation context'''
-    print(f"=== COMPLETE_AI THREAD STARTED ===")
-    print(f"User ID: {user_id}, Chat ID: {chat_id}, Text: {transcript_text}")
-    try:
-        with app.app_context():
-            print(f"Processing AI request - User: {user_id}, Chat: {chat_id}, Message: {transcript_text}")
-            
-            # Get conversation history for context
-            recent_chats = VoiceAssistantChat.query.filter_by(user_id=user_id)\
-                .order_by(VoiceAssistantChat.created_at.desc())\
-                .limit(10).all()
-            
-            # Build conversation context
-            conversation_history = []
-            for chat in reversed(recent_chats):
-                if chat.user_message and chat.ai_response:
-                    conversation_history.append({
-                        "role": "user",
-                        "content": chat.user_message
-                    })
-                    conversation_history.append({
-                        "role": "assistant", 
-                        "content": chat.ai_response
-                    })
-            
-            # Get user info for personalization
-            user = User.query.get(user_id)
-            user_name = user.username if user else "there"
-            
-            # Create system prompt
-            system_prompt = f"""You are a helpful, caring AI assistant for an elderly care application. 
-            You are talking to {user_name}. Be warm, friendly, and supportive. 
-            You can help with:
-            - General questions and conversation
-            - Health and wellness advice (but not medical diagnosis)
-            - Reminders and scheduling
-            - Emotional support and companionship
-            
-            Keep your responses conversational, warm, and helpful. 
-            Don't be overly technical. Speak like a caring friend or family member."""
-            
-            # Prepare messages for OpenAI
-            messages = [{"role": "system", "content": system_prompt}]
-            
-            # Add recent conversation history
-            messages.extend(conversation_history[-6:])  # Last 3 exchanges
-            
-            # Add current message
-            messages.append({"role": "user", "content": transcript_text})
-            
-            print(f"Calling OpenAI API with {len(messages)} messages...")
-            print(f"API key configured: {bool(OPEN_AI_API_KEY)}")
-            print(f"Using base URL: https://openrouter.ai/api/v1")
-            
-            # Call OpenAI API
-            response = client.chat.completions.create(
-                model="gpt-3.5-turbo",
-                messages=messages,
-                max_tokens=150,
-                temperature=0.7
+    """Work out the assistant's reply in the background and save it."""
+    from backend.ai.assistant import respond
+    from backend.socket_io import socketio
+
+    with app.app_context():
+        reply = None
+        try:
+            user = db.session.get(User, int(user_id))
+            recent = (
+                VoiceAssistantChat.query.filter(
+                    VoiceAssistantChat.user_id == user_id,
+                    VoiceAssistantChat.id != chat_id,
+                )
+                .order_by(VoiceAssistantChat.created_at.desc())
+                .limit(3)
+                .all()
             )
-            
-            reply = response.choices[0].message.content.strip()
-            print(f"OpenAI API response: {reply[:100]}...")
-            # Don't return here - continue to database save
-            
-    except Exception as e:
-        print(f"Error in OpenAI API call: {str(e)}")
-        # Provide intelligent fallback based on user input
-        import random
-        
-        text_lower = transcript_text.lower()
-        if any(word in text_lower for word in ['hello', 'hi', 'hey', 'good morning', 'good afternoon']):
-            fallback_responses = [
-                "Hello! It's wonderful to hear from you. How are you feeling today?",
-                "Hi there! I'm here to help you with anything you need. What's on your mind?"
-            ]
-        elif any(word in text_lower for word in ['help', 'what can you do']):
-            fallback_responses = [
-                "I'm here to help you with questions, reminders, or just friendly conversation. What would you like to discuss?",
-                "I can assist with information, chat about your day, or help with daily tasks. How can I help?"
-            ]
-        elif any(word in text_lower for word in ['what', 'how', 'why', 'when', 'where']) and '?' in transcript_text:
-            fallback_responses = [
-                f"That's a great question! Let me think about that for you...",
-                f"I'd be happy to help with that question. Let me see what I can tell you..."
-            ]
-        elif any(word in text_lower for word in ['calculate', 'math', '+', '-', '*', '/', 'add', 'subtract']):
-            # Try to handle simple math
-            try:
-                if '+' in transcript_text:
-                    parts = transcript_text.split('+')
-                    if len(parts) == 2:
-                        num1 = float(parts[0].strip().split()[-1])
-                        num2 = float(parts[1].strip().split()[0])
-                        result = num1 + num2
-                        reply = f"{num1} + {num2} = {result}"
-                    else:
-                        reply = "I can help with math! Could you ask in the format 'what is 2 + 2'?"
-                elif 'what is' in text_lower and any(op in transcript_text for op in ['+', '-', '*', '/']):
-                    # Extract the math expression
-                    import re
-                    math_match = re.search(r'(\d+)\s*([+\-*/])\s*(\d+)', transcript_text)
-                    if math_match:
-                        num1, operator, num2 = math_match.groups()
-                        num1, num2 = float(num1), float(num2)
-                        if operator == '+':
-                            result = num1 + num2
-                        elif operator == '-':
-                            result = num1 - num2
-                        elif operator == '*':
-                            result = num1 * num2
-                        elif operator == '/':
-                            result = num1 / num2 if num2 != 0 else "undefined (division by zero)"
-                        reply = f"{num1} {operator} {num2} = {result}"
-                    else:
-                        reply = "I can help with math! Try asking 'what is 2 + 2' or similar."
-                else:
-                    reply = "I can help with basic math calculations. Try asking 'what is 2 + 2' or similar!"
-            except:
-                reply = "I can help with math calculations. Could you try asking in a format like 'what is 2 + 2'?"
-        else:
-            fallback_responses = [
-                f"I understand you're asking about '{transcript_text}'. While I'm having some connection issues with my full capabilities right now, I'm here to help however I can!",
-                f"That's interesting! I'd love to help you with that. I'm experiencing some technical difficulties, but feel free to ask me anything."
-            ]
-            reply = random.choice(fallback_responses)
-                
-        print(f"Using intelligent fallback response: {reply[:100]}...")
-                
-    except Exception as e:
-        # Emergency fallback
-        reply = f"Hello! I heard you say: '{transcript_text}'. I'm here to help you with anything you need. How can I assist you today?"
-        print(f"Error in AI processing, using emergency fallback: {str(e)}")
-    
-    # Save the response to database
-    print(f"About to save response to database...")
-    try:
-        with app.app_context():
-            print(f"Inside app context for saving...")
-            # Force a fresh query to ensure we're working with the current session
-            chat = db.session.query(VoiceAssistantChat).filter_by(id=chat_id).first()
+            history = []
+            for past in reversed(recent):
+                if past.user_message and past.ai_response:
+                    history.append({"role": "user", "content": past.user_message})
+                    history.append({"role": "assistant", "content": past.ai_response})
+
+            reply = respond(
+                user,
+                transcript_text,
+                history=history,
+                client=_ai_client(),
+                model=Config.AI_MODEL,
+                socketio=socketio,
+            )
+        except Exception as exc:
+            db.session.rollback()
+            print(f"[voice assistant] reply failed for chat {chat_id}: {exc}")
+            reply = "Sorry, something went wrong on my side. Please try again in a moment."
+
+        try:
+            chat = db.session.get(VoiceAssistantChat, chat_id)
             if chat:
-                print(f"Found chat {chat_id} in database")
-                if "</think>" in reply:
-                    reply = reply.split("</think>")[1].strip()
-                print(f"Setting ai_response to: {reply[:50]}...")
                 chat.ai_response = reply
-                print(f"About to commit...")
                 db.session.commit()
-                print(f"Commit successful!")
-                print(f"Response saved for chat {chat_id}: {reply[:100]}...")
-                
-                # Verify the save worked
-                print(f"About to verify save...")
-                verification = db.session.query(VoiceAssistantChat).filter_by(id=chat_id).first()
-                if verification and verification.ai_response:
-                    print(f"Verification SUCCESS: Response saved to database for chat {chat_id}")
-                else:
-                    print(f"Verification FAILED: Response not found in database for chat {chat_id}")
-                    print(f"Verification chat ai_response: {verification.ai_response if verification else 'No chat found'}")
-            else:
-                print(f"Chat {chat_id} not found in database")
-    except Exception as db_error:
-        print(f"Database error when saving response: {str(db_error)}")
-        import traceback
-        traceback.print_exc()
-    
+        except Exception as exc:
+            db.session.rollback()
+            print(f"[voice assistant] could not save reply for chat {chat_id}: {exc}")
     return reply
 
 @voiceassistant.route("/", methods=["POST"])
@@ -229,9 +116,7 @@ def transcribe():
     if not file:
         return jsonify({"error": "No audio file or text provided"}), 400
         
-    if lang and lang in languages:
-        transcribe_config.language_code = lang
-        #if no lang is selected, language is automatically selected by Assembly AI
+    transcribe_config = _transcription_config(lang)
 
     filename = f"{uuid.uuid4()}.wav"
     filepath = AUDIO_FOLDER+"/"+filename
@@ -379,8 +264,7 @@ def modify_chat(chat_id):
     transcript_text = None
 
     if file:
-        if lang and lang in languages:
-            transcribe_config.language_code = lang
+        transcribe_config = _transcription_config(lang)
         filename = f"{uuid.uuid4()}.wav"
         filepath = os.path.join(AUDIO_FOLDER, filename)
         file.save(filepath)
@@ -601,7 +485,7 @@ def get_ai_response_for_public(message):
         ]
         
         response = client.chat.completions.create(
-            model="gpt-3.5-turbo",
+            model=Config.AI_MODEL,
             messages=messages,
             max_tokens=200,
             temperature=0.7

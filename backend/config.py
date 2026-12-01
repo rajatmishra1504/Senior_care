@@ -38,6 +38,8 @@ class Config:
     # Third-party API keys
     OPENROUTER_API_KEY = _env("OPENROUTER_API_KEY", "")
     ASSEMBLYAI_API_KEY = _env("ASSEMBLYAI_API_KEY", "")
+    # Any OpenRouter model that supports tool calling
+    AI_MODEL = _env("AI_MODEL", "openai/gpt-4o-mini")
 
     # Outgoing email for emergency alerts
     SMTP_SERVER = _env("SMTP_SERVER", "smtp.gmail.com")
