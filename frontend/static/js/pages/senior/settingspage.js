@@ -1157,6 +1157,7 @@ Vue.component("settings-page", {
           </div>
         </div>
       </div>
+      <delete-account-section></delete-account-section>
     </div>
   `
 });

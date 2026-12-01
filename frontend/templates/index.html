@@ -40,6 +40,9 @@
 
 </head>
 <body>
+    <!-- Restore saved login before anything reads it -->
+    <script src="/static/js/utils/auth-persist.js?v=1"></script>
+
     <!-- Vue App mounts here -->
     <div id="app">
       <navbar-component></navbar-component>
@@ -50,6 +53,7 @@
     <script src="/static/js/components/navbar.js?v=2"></script>
     <script src="/static/js/pages/caregiver/messagealerts.js?v=3"></script>
     <script src="/static/js/utils/display-settings.js?v=1"></script>
+    <script src="/static/js/components/account-deletion.js?v=1"></script>
 
     <!-- Router and app initialization -->
     <script src="/static/js/utils/router.js?v=13&time=1691617000&force=refresh"></script>

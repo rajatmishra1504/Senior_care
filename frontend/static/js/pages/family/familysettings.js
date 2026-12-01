@@ -957,6 +957,7 @@ Vue.component("family-settings", {
           </div>
         </div>
       </div>
+      <delete-account-section></delete-account-section>
     </div>
   `
 });

@@ -34,7 +34,7 @@ Vue.component("navbar-component", {
       }
     
       try {
-        const response = await fetch("/auth/logout", {
+        const response = await fetch("/api/v1/auth/logout", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,

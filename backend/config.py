@@ -27,6 +27,8 @@ class Config:
     SECURITY_RECOVERABLE = True
     SECURITY_TRACKABLE = True
     SECURITY_PASSWORD_HASH = "bcrypt"
+    # Keep Flask-Security's built-in pages away from the app's /login and /register
+    SECURITY_URL_PREFIX = "/security"
     CELERY_BROKER_URL = _env("REDIS_URL", "redis://localhost:6379/0")
     CELERY_RESULT_BACKEND = _env("REDIS_URL", "redis://localhost:6379/0")
 

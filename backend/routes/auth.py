@@ -107,6 +107,7 @@ def refresh():
         
         return jsonify(
             access_token=new_access_token,
+            role=user.role.name,
             expires_in=14400  # 4 hours in seconds
         ), 200
         

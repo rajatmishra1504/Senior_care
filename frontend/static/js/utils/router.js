@@ -253,6 +253,7 @@ const routes = [
   { path: "/register", component: RegisterPage },
   { path: "/know-more", component: KnowMore },
   { path: "/terms", component: Terms },
+  { path: "/delete-account", component: { template: "<delete-account-page></delete-account-page>" } },
   { path: "/family/dashboard", component: FamilyDashboard, meta: { requiresAuth: true } },
   { path: "/family/explore", component: FamilyExplore, meta: { requiresAuth: true } },
   { path: "/family/settings", component: { template: "<family-settings></family-settings>" }, meta: { requiresAuth: true } },
