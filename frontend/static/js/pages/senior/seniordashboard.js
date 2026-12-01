@@ -736,11 +736,15 @@ Vue.component("senior-dashboard", {
 
     async triggerEmergency() {
       try {
+        // Share location with family if the phone allows it (waits at most ~5s)
+        const location = window.saathiGetLocation ? await window.saathiGetLocation(5000) : null;
         const response = await fetch("/api/v1/emergency/", {
           method: "POST",
           headers: {
             Authorization: "Bearer " + sessionStorage.getItem("token"),
+            "Content-Type": "application/json",
           },
+          body: JSON.stringify(location ? { location: location } : {}),
         });
         const data = await response.json();
         
@@ -1102,6 +1106,11 @@ Vue.component("senior-dashboard", {
               <i class="fa fa-exclamation-triangle me-2" style="font-size: 1.2em;"></i>
               Emergency Button
             </button>
+            <div class="mt-3">
+              <router-link to="/nearby-help" class="btn btn-lg btn-light rounded-pill px-4 shadow-sm">
+                <i class="fas fa-hospital mr-2 text-danger"></i>Nearby hospitals &amp; help
+              </router-link>
+            </div>
           </div>
 
           <!-- Edit Profile Modal -->

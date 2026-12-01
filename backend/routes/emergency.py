@@ -11,44 +11,73 @@ from datetime import datetime, timezone
 
 emergency_bp = Blueprint("emergency", __name__,url_prefix=  "/api/v1/emergency")
 
+def _location_from(data):
+    """Optional {"location": {"lat": .., "lon": .., "accuracy": ..}} sent by the app."""
+    loc = (data or {}).get("location") or {}
+    try:
+        lat, lon = float(loc.get("lat")), float(loc.get("lon"))
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    accuracy = loc.get("accuracy")
+    return {
+        "lat": lat,
+        "lon": lon,
+        "accuracy": round(float(accuracy)) if isinstance(accuracy, (int, float)) else None,
+        "maps_url": f"https://www.google.com/maps/search/?api=1&query={lat:.6f},{lon:.6f}",
+    }
+
+
+def _location_text(location):
+    return f" Location: {location['maps_url']}" if location else ""
+
+
 @emergency_bp.route("/", methods=["POST"])
 @jwt_required()
 def emergency_call():
     '''API endpoint to create a new emergency call'''
-    #Creating the emergency call
     user_id = get_jwt_identity()
-    senior = User.query.get(user_id)
-    timestamp = int(time.time())
-    room_name = f"senior-{user_id}-emergency-{timestamp}"
-    related_users = senior.related_users
-    user_ids = [user.id for user in related_users]
-    print(user_ids)
-    for uid in user_ids:
-        socketio.emit(
-            "emergency_alert",
-            {
-                "room": room_name,
-                "jitsi_url": f"https://meet.jit.si/{room_name}",
-                "senior_id": senior.id,
-                "senior_name": senior.username,
-            },
-            room=f"user_{uid}",
-            namespace="/alerts"
-        )#emit a emergency alert to be received by the frontend
-        msg_to_related_users = Message(
-        receiver_id=uid,
-        content=f"Emergency Call from {senior.username}! Join at https://meet.jit.si/{room_name}",
-        priority="High",
-        timestamp=datetime.now(timezone.utc),
-        message_type="system"
-    )
-    db.session.add(msg_to_related_users)
-    db.session.commit() 
+    senior = db.session.get(User, int(user_id))
+    data = request.get_json(silent=True) or {}
+    location = _location_from(data)
 
+    room_name = f"senior-{user_id}-emergency-{int(time.time())}"
+    jitsi_url = f"https://meet.jit.si/{room_name}"
+    related_users = list(senior.related_users or [])
+
+    for person in related_users:
+        try:
+            socketio.emit(
+                "emergency_alert",
+                {
+                    "room": room_name,
+                    "jitsi_url": jitsi_url,
+                    "senior_id": senior.id,
+                    "senior_name": senior.username,
+                    "location": location,
+                },
+                room=f"user_{person.id}",
+                namespace="/alerts",
+            )
+        except Exception as exc:  # the saved message below still reaches them
+            print(f"[emergency] socket alert failed for user {person.id}: {exc}")
+        db.session.add(
+            Message(
+                receiver_id=person.id,
+                content=f"Emergency Call from {senior.username}! Join at {jitsi_url}.{_location_text(location)}",
+                priority="High",
+                timestamp=datetime.now(timezone.utc),
+                message_type="system",
+            )
+        )
+    db.session.commit()
 
     return jsonify({
         "room": room_name,
-        "jitsi_url": f"https://meet.jit.si/{room_name}"
+        "jitsi_url": jitsi_url,
+        "related_users_notified": len(related_users),
+        "location_shared": bool(location),
     }), 200
 
 @emergency_bp.route("/invite", methods=["POST"])
@@ -57,11 +86,12 @@ def emergency_call_with_email():
     '''API endpoint to create emergency call and send email invitations'''
     user_id = get_jwt_identity()
     senior = User.query.get(user_id)
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     
     # Get email addresses from request
     additional_emails = data.get('emails', [])
     custom_message = data.get('message', '')
+    location = _location_from(data)
     
     timestamp = int(time.time())
     room_name = f"senior-{user_id}-emergency-{timestamp}"
@@ -80,7 +110,8 @@ def emergency_call_with_email():
                 "jitsi_url": jitsi_url,
                 "senior_id": senior.id,
                 "senior_name": senior.username,
-                "message": custom_message
+                "message": custom_message,
+                "location": location,
             },
             room=f"user_{uid}",
             namespace="/alerts"
@@ -89,7 +120,7 @@ def emergency_call_with_email():
         # Create message in database
         msg_to_related_users = Message(
             receiver_id=uid,
-            content=f"Emergency Call from {senior.username}! Join at {jitsi_url}. Message: {custom_message}",
+            content=f"Emergency Call from {senior.username}! Join at {jitsi_url}. Message: {custom_message}{_location_text(location)}",
             priority="High",
             timestamp=datetime.now(timezone.utc),
             message_type="system"
@@ -100,7 +131,7 @@ def emergency_call_with_email():
     email_results = []
     for email in additional_emails:
         try:
-            result = send_emergency_email(email, senior.username, jitsi_url, custom_message)
+            result = send_emergency_email(email, senior.username, jitsi_url, custom_message + _location_text(location))
             email_results.append({"email": email, "sent": result})
         except Exception as e:
             email_results.append({"email": email, "sent": False, "error": str(e)})
@@ -207,7 +238,7 @@ def get_emergency_contacts():
             "id": caregiver.id,
             "name": caregiver.username,
             "email": caregiver.email,
-            "phone": getattr(caregiver, 'phone', 'Not provided'),
+            "phone": caregiver.contact_number or "",
             "role": "Caregiver",
             "relation_type": "caregiver",
             "profile_pic": caregiver.profile_pic or "/static/profile-placeholder.svg",
@@ -222,7 +253,7 @@ def get_emergency_contacts():
             "id": family.id,
             "name": family.username,
             "email": family.email,
-            "phone": getattr(family, 'phone', 'Not provided'),
+            "phone": family.contact_number or "",
             "role": "Family Member",
             "relation_type": "family",
             "profile_pic": family.profile_pic or "/static/profile-placeholder.svg",

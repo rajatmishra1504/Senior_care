@@ -23,6 +23,9 @@ The repo includes a `Dockerfile`, so any host that runs Docker works
      SQLite file is wiped whenever a cloud container restarts.
    - `TZ`: your users' time zone (reminders use server local time)
    - `SMTP_USERNAME` / `SMTP_PASSWORD` for emergency emails (optional)
+   - `MAPS_USER_AGENT`: your app name and a contact, e.g. `Saathi/1.0 (you@example.com)`.
+     Nearby hospitals use the free OpenStreetMap services, which ask for this.
+     For heavy traffic, run your own Overpass server or switch to a paid places API.
 3. Deploy, then open the HTTPS address it gives you (for example
    `https://saathi.onrender.com`) and check that you can log in.
 
@@ -89,7 +92,9 @@ upload to Play. The version number increases automatically on every run.
    data, so expect a careful review:
    - **Privacy policy URL**: a public page explaining what data you collect
      (health records, medicines, messages, voice recordings) and why.
-   - **Data safety form**: declare the same data.
+   - **Data safety form**: declare the same data, including **precise location**
+     (used for nearby hospitals and shared with family only when the senior
+     sends an SOS).
    - **Account deletion**: apps that let people create accounts must let them
      delete their account, both in the app and from a web page. Saathi doesn't
      have this yet.

@@ -431,7 +431,8 @@
     window.socket.on("emergency_alert", (data) => {
 this.emergencyNotification = {
     seniorName: data.senior_name,
-    jitsiUrl: data.jitsi_url
+    jitsiUrl: data.jitsi_url,
+    mapsUrl: data.location ? data.location.maps_url : null
   };
   });
   }
@@ -442,6 +443,7 @@ this.emergencyNotification = {
       <div v-if="emergencyNotification" class="alert alert-danger">
   Emergency from {{ emergencyNotification.seniorName }}!
   <button @click="joinEmergencyCall">Join Emergency Call</button>
+  <a v-if="emergencyNotification.mapsUrl" :href="emergencyNotification.mapsUrl" target="_blank" rel="noopener" class="btn btn-sm btn-light ml-2">See location on map</a>
   <button @click="emergencyNotification=null">Dismiss</button>
 </div>
       <div class="container mt-4">

@@ -59,6 +59,8 @@ EMERGENCY_PATTERNS = [
     r"\bemergency\b",
     r"\bhelp me\b",
     r"\bcall (an )?ambulance\b",
+    r"\bneed (an )?ambulance\b",
+    r"\bneed (a |an )?(hospital|doctor) (right )?(now|urgently|immediately|quickly)\b",
     r"\bsomeone help\b",
     # Hindi (romanised)
     r"\bmadad karo\b",
@@ -220,6 +222,31 @@ def _reminder_title(text):
     return title[0].upper() + title[1:]
 
 
+_NEARBY_WORDS = re.compile(
+    r"\b(near(by|est)?|closest|around (me|here)|where( is|'s)?|find|paas|kahan|kaha)\b|पास|कहाँ|कहां|नज़दीक|नजदीक",
+    re.IGNORECASE,
+)
+_PLACE_TYPES = [
+    ("pharmacy", re.compile(r"\b(pharmacy|pharmacies|chemist|medical store|medicine shop|dawai ki dukan)\b|दवा की दुकान|मेडिकल", re.I)),
+    ("hospital", re.compile(r"\b(hospitals?|aspatal|haspatal)\b|अस्पताल|हॉस्पिटल", re.I)),
+    ("doctor", re.compile(r"\b(doctors?|clinics?|physician|dawakhana)\b|डॉक्टर|क्लिनिक|दवाखाना", re.I)),
+]
+_AMBULANCE_NUMBER_RE = re.compile(
+    r"\b(ambulance|emergency|helpline)\b.*\b(number|no\.?|phone|call kaise|contact)\b|"
+    r"\b(number|phone)\b.*\b(ambulance|emergency|helpline)\b|एम्बुलेंस.*(नंबर|नम्बर)",
+    re.IGNORECASE,
+)
+
+
+def _nearby_type(text):
+    if not _NEARBY_WORDS.search(text or ""):
+        return None
+    for kind, pattern in _PLACE_TYPES:
+        if pattern.search(text):
+            return kind
+    return None
+
+
 def parse_command(text, now=None):
     """Recognise the core commands. Returns a tool call dict or None."""
     if not text:
@@ -237,6 +264,13 @@ def parse_command(text, now=None):
                 "frequency": frequency,
             },
         }
+
+    if _AMBULANCE_NUMBER_RE.search(text):
+        return {"name": "emergency_numbers", "arguments": {}}
+
+    place_type = _nearby_type(text)
+    if place_type:
+        return {"name": "find_nearby", "arguments": {"type": place_type}}
 
     if re.search(r"\b(medicines?|medications?|tablets?|pills?|dawai|dawa)\b", lowered) or "दवा" in text:
         if re.search(r"\b(what|which|my|list|show|tell|kaun|kya)\b", lowered) or "क्या" in text or "कौन" in text:
@@ -286,6 +320,26 @@ TOOL_SCHEMAS = [
         "function": {
             "name": "list_medicines",
             "description": "Get the senior's current medicines as recorded by their caregiver.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "find_nearby",
+            "description": "Find the nearest hospitals, doctors/clinics or pharmacies to the senior, with distance and phone number.",
+            "parameters": {
+                "type": "object",
+                "properties": {"type": {"type": "string", "enum": ["hospital", "doctor", "pharmacy"]}},
+                "required": ["type"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "emergency_numbers",
+            "description": "Get ambulance, emergency and elder helpline phone numbers for the senior's country.",
             "parameters": {"type": "object", "properties": {}},
         },
     },
@@ -427,8 +481,52 @@ def tool_alert_family(user, reason, socketio=None):
     return {"ok": True, "notified": len(related)}
 
 
+def tool_find_nearby(user, place_type, location=None):
+    from backend.services.places import PlacesError, find_nearby, geocode
+
+    if place_type not in ("hospital", "doctor", "pharmacy"):
+        place_type = "hospital"
+    try:
+        if location:
+            lat, lon = location
+        else:
+            place = ", ".join(p for p in [user.city, user.state, user.country] if p) or (user.location or "")
+            if not place:
+                return {"ok": False, "error": "no_location", "type": place_type}
+            found = geocode(place)
+            if not found:
+                return {"ok": False, "error": "no_location", "type": place_type}
+            lat, lon = found[0], found[1]
+        result = find_nearby(place_type, lat, lon, radius=5000, limit=3)
+    except PlacesError:
+        return {"ok": False, "error": "service_unavailable", "type": place_type}
+    return {
+        "ok": True,
+        "type": place_type,
+        "places": [
+            {
+                "name": p["name"],
+                "distance_km": round(p["distance_m"] / 1000, 1),
+                "phone": p["phone"],
+                "emergency": p["emergency"],
+            }
+            for p in result["places"]
+        ],
+    }
+
+
+def tool_emergency_numbers(user):
+    from backend.services.places import emergency_numbers
+
+    return {"numbers": [{"label": n["label"], "number": n["number"]} for n in emergency_numbers(user.country)][:4]}
+
+
 def run_tool(name, arguments, user, now=None, socketio=None):
     arguments = arguments or {}
+    if name == "find_nearby":
+        return tool_find_nearby(user, arguments.get("type", "hospital"))
+    if name == "emergency_numbers":
+        return tool_emergency_numbers(user)
     if name == "create_reminder":
         return tool_create_reminder(
             user, arguments.get("title"), arguments.get("time"), arguments.get("frequency", "once"), now
@@ -494,6 +592,27 @@ def describe_result(name, result, text):
         parts = [m["name"] + (f" for {m['purpose']}" if m["purpose"] else "") for m in items]
         return _t(text, "Your medicines are: " + "; ".join(parts) + ".", "आपकी दवाइयाँ: " + "; ".join(m["name"] for m in items) + "।")
 
+    if name == "find_nearby":
+        kind = {"hospital": ("hospitals", "अस्पताल"), "doctor": ("doctors or clinics", "डॉक्टर/क्लिनिक"),
+                "pharmacy": ("pharmacies", "दवा की दुकानें")}[result.get("type", "hospital")]
+        if not result.get("ok"):
+            if result.get("error") == "no_location":
+                return _t(text, "I don't know where you live yet. Please add your city in your profile, or open Nearby Help to use your phone's location.",
+                          "मुझे आपका शहर नहीं पता। प्रोफ़ाइल में अपना शहर जोड़ें, या 'Nearby Help' खोलें।")
+            return _t(text, "I couldn't reach the map service just now. Please open Nearby Help or try again in a minute. In an emergency call 112.",
+                      "अभी मैप सेवा से जुड़ नहीं पाया। थोड़ी देर बाद कोशिश करें। आपातकाल में 112 पर कॉल करें।")
+        places = result.get("places", [])
+        if not places:
+            return _t(text, f"I couldn't find {kind[0]} near you. In an emergency call 108 for an ambulance.",
+                      f"आपके पास कोई {kind[1]} नहीं मिला। आपातकाल में एम्बुलेंस के लिए 108 पर कॉल करें।")
+        parts = [f"{p['name']}, {p['distance_km']} km away" + (f", phone {p['phone']}" if p["phone"] else "") for p in places]
+        return _t(text, f"The nearest {kind[0]}: " + "; ".join(parts) + ". Open Nearby Help for directions.",
+                  f"सबसे पास के {kind[1]}: " + "; ".join(f"{p['name']} ({p['distance_km']} किमी)" for p in places) + "।")
+
+    if name == "emergency_numbers":
+        parts = [f"{n['label']}: {n['number']}" for n in result.get("numbers", [])]
+        return _t(text, "Here are the numbers. " + "; ".join(parts) + ".", "ज़रूरी नंबर: " + "; ".join(parts) + "।")
+
     return _t(text, "Done.", "हो गया।")
 
 
@@ -537,7 +656,7 @@ def build_system_prompt(user, now=None):
         "Rules:",
         "- Reply in the same language the user speaks (Hindi, English, Hinglish, or another Indian language).",
         "- Your replies are read aloud: keep them short (1-3 sentences), simple and kind. No markdown, lists or emojis.",
-        "- Use the tools to create reminders, check reminders or medicines, and alert family. Never pretend you did something without calling the tool.",
+        "- Use the tools to create reminders, check reminders or medicines, find nearby hospitals/doctors/pharmacies, give emergency numbers, and alert family. Never pretend you did something without calling the tool.",
         "- For reminders you need a time. If the user didn't give one, ask for it.",
         "- If the user seems unwell, hurt, in danger, or very distressed, call alert_family and tell them to call 112.",
         "- You can give general wellness tips but never diagnose or change medicine doses; suggest asking their doctor.",

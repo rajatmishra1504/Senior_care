@@ -254,6 +254,7 @@ const routes = [
   { path: "/know-more", component: KnowMore },
   { path: "/terms", component: Terms },
   { path: "/delete-account", component: { template: "<delete-account-page></delete-account-page>" } },
+  { path: "/nearby-help", component: { template: "<nearby-help-page></nearby-help-page>" }, meta: { requiresAuth: true } },
   { path: "/family/dashboard", component: FamilyDashboard, meta: { requiresAuth: true } },
   { path: "/family/explore", component: FamilyExplore, meta: { requiresAuth: true } },
   { path: "/family/settings", component: { template: "<family-settings></family-settings>" }, meta: { requiresAuth: true } },

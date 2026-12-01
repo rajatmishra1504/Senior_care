@@ -26,12 +26,14 @@ from backend.routes.alerts import caregiver_alerts
 from backend.routes.call import call_bp
 from backend.routes.account import account_bp
 from backend.routes.health_risk import health_risk_bp
+from backend.routes.nearby import nearby_bp
 
 def register_all_blueprints(app):
     '''Function to register all blueprints'''
     app.register_blueprint(auth_bp)
     app.register_blueprint(account_bp)
     app.register_blueprint(health_risk_bp)
+    app.register_blueprint(nearby_bp)
     app.register_blueprint(voiceassistant)
     app.register_blueprint(main_bp)
     app.register_blueprint(events)

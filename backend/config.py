@@ -41,6 +41,15 @@ class Config:
     # Any OpenRouter model that supports tool calling
     AI_MODEL = _env("AI_MODEL", "openai/gpt-4o-mini")
 
+    # Maps (OpenStreetMap, no key needed). Set MAPS_USER_AGENT to your app name
+    # and a contact URL/email, as the OpenStreetMap usage policies ask.
+    OVERPASS_URLS = _env(
+        "OVERPASS_URLS",
+        "https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter",
+    )
+    NOMINATIM_URL = _env("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
+    MAPS_USER_AGENT = _env("MAPS_USER_AGENT", "Saathi-senior-care-app/1.0")
+
     # Outgoing email for emergency alerts
     SMTP_SERVER = _env("SMTP_SERVER", "smtp.gmail.com")
     SMTP_PORT = int(_env("SMTP_PORT", "587"))
