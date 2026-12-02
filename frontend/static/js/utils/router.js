@@ -64,6 +64,7 @@ const routes = [
   { path: "/caregiver/messages", component: CaregiverMessages, meta: { requiresAuth: true } },
   { path: "/caregiver/message-alerts", component: MessageAlerts, meta: { requiresAuth: true } },
   { path: "/senior/dashboard", component: SeniorDashboard, meta: { requiresAuth: true } },
+  { path: "/senior/health-journal", component: { template: "<health-journal-page></health-journal-page>" }, meta: { requiresAuth: true } },
   { path: "/senior/explore", component: ExplorePage, meta: { requiresAuth: true } },
   { path: "/senior/tutorial", component: TutorialPage, meta: { requiresAuth: true } },
   { path: "/senior/settings", component: SettingsPage, meta: { requiresAuth: true } },
