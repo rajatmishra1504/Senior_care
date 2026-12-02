@@ -341,3 +341,16 @@ class PushDevice(db.Model):
     last_message_id = db.Column(db.Integer, nullable=False, default=0)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     checked_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
+class EmergencyReceipt(db.Model):
+    """Explicit acknowledgement of an alert; not confirmation of assistance."""
+    __tablename__ = "emergency_receipt"
+    id = db.Column(db.Integer, primary_key=True)
+    incident_id = db.Column(db.String(100), nullable=False, index=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    recipient_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    acknowledged_at = db.Column(db.DateTime, nullable=True)
+    __table_args__ = (db.UniqueConstraint("incident_id", "recipient_id", name="uq_emergency_receipt_recipient"),)
