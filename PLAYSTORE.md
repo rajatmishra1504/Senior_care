@@ -26,6 +26,11 @@ The repo includes a `Dockerfile`, so any host that runs Docker works
    - `MAPS_USER_AGENT`: your app name and a contact, e.g. `Saathi/1.0 (you@example.com)`.
      Nearby hospitals use the free OpenStreetMap services, which ask for this.
      For heavy traffic, run your own Overpass server or switch to a paid places API.
+   - `GOOGLE_PLACES_API_KEY` (optional): turns on rated "Best in your city" lists.
+     Create it in Google Cloud Console, enable **Places API (New)**, and restrict
+     the key to that API and your server's IP. Rating fields are billed per
+     request after the monthly free allowance; results are cached for a day per
+     city and category to keep costs down.
 3. Deploy, then open the HTTPS address it gives you (for example
    `https://saathi.onrender.com`) and check that you can log in.
 

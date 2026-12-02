@@ -3,6 +3,9 @@
 - GET /api/v1/nearby/places?type=hospital|doctor|pharmacy&lat=..&lon=..[&radius=5000]
       Without lat/lon, uses ?q=<place> or the user's saved city/state/country.
 - GET /api/v1/nearby/emergency-numbers
+- GET /api/v1/nearby/recommendations?kind=cardiologist[&city=Dhanbad]
+      Best places in a city (rated when a Google Places key is configured).
+- GET /api/v1/nearby/recommendation-kinds
 """
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
@@ -75,3 +78,36 @@ def numbers():
     user = _current_user()
     country = request.args.get("country") or (user.country if user else None)
     return jsonify({"country": country or "India", "numbers": emergency_numbers(country)})
+
+
+@nearby_bp.route("/recommendation-kinds", methods=["GET"])
+@jwt_required()
+def recommendation_kinds():
+    from backend.services.recommendations import KINDS, google_enabled
+
+    return jsonify({
+        "kinds": [{"key": k, "label": v["label"]} for k, v in KINDS.items()],
+        "rated": google_enabled(),
+    })
+
+
+@nearby_bp.route("/recommendations", methods=["GET"])
+@jwt_required()
+def recommendations():
+    from backend.services.recommendations import KINDS, recommend
+
+    kind = request.args.get("kind", "hospital")
+    if kind not in KINDS:
+        return jsonify({"error": "unknown kind"}), 400
+    city = (request.args.get("city") or "").strip() or _user_place(_current_user())
+    if not city:
+        return jsonify({"error": "city_needed", "message": "Type a city, or add your city in your profile."}), 400
+    try:
+        result = recommend(city, kind)
+    except PlacesError as exc:
+        print(f"[nearby] {exc}")
+        return jsonify({"error": "service_unavailable",
+                        "message": "The map service is busy right now. Please try again in a minute."}), 503
+    if result is None:
+        return jsonify({"error": "city_not_found", "message": f"Couldn't find '{city}'. Check the spelling."}), 404
+    return jsonify(result)

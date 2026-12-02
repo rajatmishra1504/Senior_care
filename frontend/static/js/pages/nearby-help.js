@@ -20,6 +20,7 @@ Vue.component("nearby-help-page", {
       locationStatus: "Finding your location...",
       sos: { busy: false, message: "", ok: false },
       role: sessionStorage.getItem("role"),
+      rec: { kinds: [], kind: "hospital", city: "", data: null, loading: false, error: "" },
     };
   },
   computed: {
@@ -30,6 +31,7 @@ Vue.component("nearby-help-page", {
   },
   async created() {
     this.loadNumbers();
+    this.loadRecommendationKinds();
     if (this.role === "senior") this.loadContacts();
     this.location = await window.saathiGetLocation(8000);
     this.locationStatus = this.location
@@ -84,6 +86,36 @@ Vue.component("nearby-help-page", {
       } finally {
         this.loading = false;
       }
+    },
+    async loadRecommendationKinds() {
+      try {
+        const res = await fetch("/api/v1/nearby/recommendation-kinds", { headers: this.auth() });
+        if (res.ok) this.rec.kinds = (await res.json()).kinds;
+      } catch (e) {}
+    },
+    async loadRecommendations() {
+      this.rec.loading = true;
+      this.rec.error = "";
+      this.rec.data = null;
+      const params = new URLSearchParams({ kind: this.rec.kind });
+      if (this.rec.city.trim()) params.set("city", this.rec.city.trim());
+      try {
+        const res = await fetch("/api/v1/nearby/recommendations?" + params.toString(), { headers: this.auth() });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.rec.error = data.message || "Couldn't load recommendations. Please try again.";
+          return;
+        }
+        this.rec.data = data;
+      } catch (e) {
+        this.rec.error = "Couldn't reach the server. Check your internet connection.";
+      } finally {
+        this.rec.loading = false;
+      }
+    },
+    stars(rating) {
+      const full = Math.round(rating || 0);
+      return "★★★★★".slice(0, full) + "☆☆☆☆☆".slice(0, 5 - full);
     },
     distance(m) {
       return m < 1000 ? m + " m" : (m / 1000).toFixed(1) + " km";
@@ -193,8 +225,73 @@ Vue.component("nearby-help-page", {
         </div>
       </div>
 
+      <!-- Best in your city -->
+      <div class="card mt-4">
+        <div class="card-body">
+          <h4 class="mb-1"><i class="fas fa-award text-warning mr-2"></i>Best in your city</h4>
+          <p class="text-muted small mb-3">Find well-reviewed hospitals and specialists, with their contact details.</p>
+          <div class="form-group mb-2">
+            <label for="rec-kind" class="mb-1"><strong>Looking for</strong></label>
+            <select id="rec-kind" v-model="rec.kind" class="form-control form-control-lg">
+              <option v-for="k in rec.kinds" :key="k.key" :value="k.key">{{ k.label }}</option>
+            </select>
+          </div>
+          <div class="form-group mb-3">
+            <label for="rec-city" class="mb-1"><strong>City</strong></label>
+            <input id="rec-city" v-model="rec.city" class="form-control form-control-lg"
+                   placeholder="Your city, or type another" @keyup.enter="loadRecommendations">
+          </div>
+          <button class="btn btn-primary btn-lg btn-block" :disabled="rec.loading" @click="loadRecommendations">
+            <i class="fas fa-search mr-2"></i>{{ rec.loading ? "Searching..." : "Show recommendations" }}
+          </button>
+          <div v-if="rec.error" class="alert alert-warning mt-3 mb-0">{{ rec.error }}</div>
+        </div>
+      </div>
+
+      <div v-if="rec.data" class="mt-3">
+        <div class="small text-muted mb-2">
+          <span v-if="rec.data.rated">Ranked by Google rating and number of reviews, in {{ rec.data.city }}.</span>
+          <span v-else>In {{ rec.data.city }}. Ratings aren't available, so these are listed with 24x7 emergency and reachable-by-phone places first.</span>
+        </div>
+        <div v-if="!rec.data.results.length" class="alert alert-light border">Nothing found. Try a nearby bigger city.</div>
+        <div v-for="(p, i) in rec.data.results" :key="p.id || p.name" class="card mb-3">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+              <h5 class="card-title mb-1"><span class="text-muted mr-1">{{ i + 1 }}.</span>{{ p.name }}</h5>
+              <span v-if="p.open_now === true" class="badge badge-success ml-2">Open now</span>
+              <span v-else-if="p.open_now === false" class="badge badge-secondary ml-2">Closed now</span>
+            </div>
+            <div v-if="p.rating" class="mb-1">
+              <span class="text-warning" style="font-size: 1.1rem;" :aria-label="p.rating + ' stars'">{{ stars(p.rating) }}</span>
+              <strong class="ml-1">{{ p.rating.toFixed(1) }}</strong>
+              <span class="text-muted small">({{ p.reviews.toLocaleString() }} reviews)</span>
+            </div>
+            <div v-else-if="p.why" class="text-muted small mb-1">{{ p.why }}</div>
+            <div v-if="p.address" class="text-muted small">{{ p.address }}</div>
+            <div v-if="p.phone" class="small"><i class="fas fa-phone mr-1"></i>{{ p.phone }}</div>
+            <details v-if="p.hours && p.hours.length" class="small text-muted mt-1">
+              <summary>Opening hours</summary>
+              <div v-for="h in p.hours" :key="h">{{ h }}</div>
+            </details>
+            <div class="mt-2 d-flex flex-wrap" style="gap: 8px;">
+              <a v-if="p.phone" :href="tel(p.phone)" class="btn btn-success"><i class="fas fa-phone mr-1"></i>Call</a>
+              <a v-if="p.website" :href="p.website" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+                <i class="fas fa-globe mr-1"></i>Website
+              </a>
+              <a v-if="p.directions_url" :href="p.directions_url" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                <i class="fas fa-directions mr-1"></i>Directions
+              </a>
+              <a v-if="p.maps_url && p.rating" :href="p.maps_url" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                <i class="fas fa-star mr-1"></i>Reviews
+              </a>
+            </div>
+          </div>
+        </div>
+        <p class="small text-muted">Ratings come from the public and aren't medical advice. Check with your own doctor.</p>
+      </div>
+
       <p class="small text-muted mt-4">
-        Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.
+        Places from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors<span v-if="rec.data && rec.data.rated"> and Google</span>.
         Phone numbers and hours may be out of date. In an emergency always call 112 or 108.
       </p>
     </div>

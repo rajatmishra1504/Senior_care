@@ -49,6 +49,8 @@ class Config:
     )
     NOMINATIM_URL = _env("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
     MAPS_USER_AGENT = _env("MAPS_USER_AGENT", "Saathi-senior-care-app/1.0")
+    # Optional: Google Places API (New) key for rated "best in your city" lists
+    GOOGLE_PLACES_API_KEY = _env("GOOGLE_PLACES_API_KEY", "")
 
     # Outgoing email for emergency alerts
     SMTP_SERVER = _env("SMTP_SERVER", "smtp.gmail.com")

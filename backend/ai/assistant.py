@@ -238,6 +238,48 @@ _AMBULANCE_NUMBER_RE = re.compile(
 )
 
 
+_BEST_RE = re.compile(
+    r"\b(best|top|good|recommend(ed)?|famous|trusted|achh?a|acchi|achhi|badhiya)\b|सबसे अच्छ|अच्छा|अच्छे|बढ़िया",
+    re.IGNORECASE,
+)
+_KIND_WORDS = [
+    ("cardiologist", r"\b(cardiolog\w*|heart|dil)\b|दिल|हृदय"),
+    ("orthopedic", r"\b(ortho\w*|bones?|joints?|knee|haddi)\b|हड्डी|घुटन"),
+    ("neurologist", r"\b(neuro\w*|brain|nerves?|stroke)\b"),
+    ("diabetes", r"\b(diabet\w*|sugar|endocrin\w*)\b|शुगर|मधुमेह"),
+    ("eye", r"\b(eyes?|ophthalm\w*|aankh|ankh)\b|आँख|आंख"),
+    ("ent", r"\b(ent|ears?|nose|throat|kaan)\b|कान"),
+    ("dentist", r"\b(dent\w*|teeth|tooth|daant)\b|दाँत|दांत"),
+    ("physiotherapy", r"\b(physio\w*)\b"),
+    ("diagnostic_lab", r"\b(lab|labs|diagnostic\w*|pathology|blood test|x-?ray|scan)\b"),
+    ("geriatrician", r"\b(geriatric\w*|elderly care|old age)\b"),
+    ("pharmacy", r"\b(pharmac\w*|chemist|medical store)\b|दवा की दुकान"),
+    ("hospital", r"\b(hospitals?|aspatal|haspatal)\b|अस्पताल|हॉस्पिटल"),
+    ("general_physician", r"\b(doctors?|physician|clinic)\b|डॉक्टर"),
+]
+_CITY_RE = re.compile(r"\b(?:in|at)\s+([A-Za-z][A-Za-z .'-]{1,40}?)\s*(?:[?.!,]|$)", re.IGNORECASE)
+
+
+def _recommendation_request(text):
+    """('best cardiologist in Dhanbad') -> {'kind': 'cardiologist', 'city': 'Dhanbad'} or None."""
+    if not _BEST_RE.search(text or ""):
+        return None
+    kind = None
+    for key, pattern in _KIND_WORDS:
+        if re.search(pattern, text, re.IGNORECASE):
+            kind = key
+            break
+    if not kind:
+        return None
+    city = None
+    match = _CITY_RE.search(text)
+    if match:
+        candidate = match.group(1).strip()
+        if not re.match(r"^(my|our|this|the)\b|^(city|area|town|here)$", candidate, re.IGNORECASE):
+            city = candidate
+    return {"kind": kind, "city": city}
+
+
 def _nearby_type(text):
     if not _NEARBY_WORDS.search(text or ""):
         return None
@@ -267,6 +309,10 @@ def parse_command(text, now=None):
 
     if _AMBULANCE_NUMBER_RE.search(text):
         return {"name": "emergency_numbers", "arguments": {}}
+
+    recommendation = _recommendation_request(text)
+    if recommendation:
+        return {"name": "recommend_places", "arguments": recommendation}
 
     place_type = _nearby_type(text)
     if place_type:
@@ -332,6 +378,23 @@ TOOL_SCHEMAS = [
                 "type": "object",
                 "properties": {"type": {"type": "string", "enum": ["hospital", "doctor", "pharmacy"]}},
                 "required": ["type"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "recommend_places",
+            "description": "Recommend the best-rated hospitals, specialist doctors, labs or pharmacies in a city, with phone numbers.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": [
+                        "hospital", "general_physician", "geriatrician", "cardiologist", "orthopedic", "neurologist",
+                        "diabetes", "eye", "ent", "dentist", "physiotherapy", "diagnostic_lab", "pharmacy"]},
+                    "city": {"type": "string", "description": "City name if the user said one; omit to use the senior's own city"},
+                },
+                "required": ["kind"],
             },
         },
     },
@@ -515,6 +578,33 @@ def tool_find_nearby(user, place_type, location=None):
     }
 
 
+def tool_recommend_places(user, kind, city=None):
+    from backend.services.places import PlacesError
+    from backend.services.recommendations import KINDS, recommend
+
+    kind = kind if kind in KINDS else "hospital"
+    city = (city or "").strip() or ", ".join(p for p in [user.city, user.state, user.country] if p) or (user.location or "")
+    if not city:
+        return {"ok": False, "error": "no_city", "kind": kind}
+    try:
+        result = recommend(city, kind, limit=3)
+    except PlacesError:
+        return {"ok": False, "error": "service_unavailable", "kind": kind}
+    if result is None:
+        return {"ok": False, "error": "city_not_found", "kind": kind, "city": city}
+    return {
+        "ok": True,
+        "kind": kind,
+        "label": KINDS[kind]["label"],
+        "city": city,
+        "rated": result["rated"],
+        "places": [
+            {"name": p["name"], "rating": p["rating"], "reviews": p["reviews"], "phone": p["phone"]}
+            for p in result["results"]
+        ],
+    }
+
+
 def tool_emergency_numbers(user):
     from backend.services.places import emergency_numbers
 
@@ -525,6 +615,8 @@ def run_tool(name, arguments, user, now=None, socketio=None):
     arguments = arguments or {}
     if name == "find_nearby":
         return tool_find_nearby(user, arguments.get("type", "hospital"))
+    if name == "recommend_places":
+        return tool_recommend_places(user, arguments.get("kind", "hospital"), arguments.get("city"))
     if name == "emergency_numbers":
         return tool_emergency_numbers(user)
     if name == "create_reminder":
@@ -609,6 +701,35 @@ def describe_result(name, result, text):
         return _t(text, f"The nearest {kind[0]}: " + "; ".join(parts) + ". Open Nearby Help for directions.",
                   f"सबसे पास के {kind[1]}: " + "; ".join(f"{p['name']} ({p['distance_km']} किमी)" for p in places) + "।")
 
+    if name == "recommend_places":
+        if not result.get("ok"):
+            error = result.get("error")
+            if error == "no_city":
+                return _t(text, "Which city should I look in? You can also add your city in your profile.",
+                          "किस शहर में ढूँढूँ? आप प्रोफ़ाइल में अपना शहर भी जोड़ सकते हैं।")
+            if error == "city_not_found":
+                return _t(text, f"I couldn't find {result.get('city')}. Could you say the city name again?",
+                          f"मुझे {result.get('city')} नहीं मिला। शहर का नाम फिर से बताइए?")
+            return _t(text, "I couldn't reach the map service just now. Please try again in a minute.",
+                      "अभी मैप सेवा से जुड़ नहीं पाया। थोड़ी देर बाद कोशिश करें।")
+        places = result.get("places", [])
+        label = result["label"].lower()
+        if not places:
+            return _t(text, f"I couldn't find any {label} listed in {result['city']}. Open Nearby Help to search near you.",
+                      f"{result['city']} में कोई जानकारी नहीं मिली। पास में ढूँढने के लिए 'Nearby Help' खोलें।")
+        def describe(p):
+            bits = [p["name"]]
+            if p["rating"]:
+                bits.append(f"rated {p['rating']:.1f} by {p['reviews']:,} people")
+            if p["phone"]:
+                bits.append(f"phone {p['phone']}")
+            return ", ".join(bits)
+        intro = (f"Top rated for {label} in {result['city']}: " if result["rated"]
+                 else f"Some options for {label} in {result['city']} (no ratings available): ")
+        intro_hi = f"{result['city']} में अच्छे विकल्प: "
+        return _t(text, intro + "; ".join(describe(p) for p in places) + ". Open Nearby Help to call or get directions.",
+                  intro_hi + "; ".join(describe(p) for p in places) + "।")
+
     if name == "emergency_numbers":
         parts = [f"{n['label']}: {n['number']}" for n in result.get("numbers", [])]
         return _t(text, "Here are the numbers. " + "; ".join(parts) + ".", "ज़रूरी नंबर: " + "; ".join(parts) + "।")
@@ -656,7 +777,7 @@ def build_system_prompt(user, now=None):
         "Rules:",
         "- Reply in the same language the user speaks (Hindi, English, Hinglish, or another Indian language).",
         "- Your replies are read aloud: keep them short (1-3 sentences), simple and kind. No markdown, lists or emojis.",
-        "- Use the tools to create reminders, check reminders or medicines, find nearby hospitals/doctors/pharmacies, give emergency numbers, and alert family. Never pretend you did something without calling the tool.",
+        "- Use the tools to create reminders, check reminders or medicines, find nearby hospitals/doctors/pharmacies, recommend the best-rated ones in a city, give emergency numbers, and alert family. Never pretend you did something without calling the tool.",
         "- For reminders you need a time. If the user didn't give one, ask for it.",
         "- If the user seems unwell, hurt, in danger, or very distressed, call alert_family and tell them to call 112.",
         "- You can give general wellness tips but never diagnose or change medicine doses; suggest asking their doctor.",

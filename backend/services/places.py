@@ -96,11 +96,11 @@ def directions_link(lat, lon):
     return f"https://www.google.com/maps/dir/?api=1&destination={lat:.6f},{lon:.6f}"
 
 
-def _cached(key, loader):
+def _cached(key, loader, ttl=CACHE_SECONDS):
     now = time.time()
     with _cache_lock:
         hit = _cache.get(key)
-        if hit and now - hit[0] < CACHE_SECONDS:
+        if hit and now - hit[0] < ttl:
             return hit[1]
     value = loader()
     with _cache_lock:
