@@ -423,3 +423,33 @@ once on the real server.
 | `c794974` | Nearby Help: places, emergency numbers, SOS with location |
 | `bf96c4f` | Best in your city recommendations |
 | `683cf9f` | Saved doctors, hospitals, ambulances and pharmacies |
+
+
+## Release engineering update — 2 December 2026
+
+Status: **development candidate; not approved for production or Play submission**.
+
+### Implemented on the release-hardening branch (runtime tests pending)
+- Removed fabricated contact fallbacks and online status indicators.
+- Emergency email now uses the configured SMTP sender; submission is not delivery confirmation.
+- Randomized emergency room identifiers, validated invitation inputs and restricted personal alert-room joins.
+- Reject deleted/flagged users in JWT checks, reject refresh/revoked tokens at new socket connections, validate login input and restrict public registration roles.
+- Added source-level contact regression checks.
+
+### Release gates (all require evidence before launch)
+| Priority | Work | Acceptance evidence |
+| --- | --- | --- |
+| P0 | Emergency delivery, consent, recipient authorization and acknowledgement | Real device tests, offline/failure tests, no claim of dispatch or guaranteed delivery |
+| P0 | REST and socket authorization, token lifecycle, secrets and upload privacy | Cross-account tests, revoked sessions, security review |
+| P0 | Database isolation, migrations, backup and restore | CI against disposable database; restore drill |
+| P0 | Medical safety | Clinician review of content and AI; no diagnosis or medication changes; escalation guidance |
+| P0 | Android and Play | Signed AAB, current target API and policy verification, device tests, privacy and health declarations |
+| P0 | Production operations | HTTPS, monitoring, incident response, configured support, tested SMTP and notifications |
+| P1 | Health journal | User-entered measurements, units, history, consent-based sharing; no automatic diagnosis |
+| P1 | Medication management | Confirmed schedules, timezone handling, missed-dose escalation without dosing advice |
+| P1 | Care coordination | Shared tasks, check-ins, appointments, permission revocation and audit history |
+| P1 | Accessibility | TalkBack, large fonts, contrast, keyboard, localization, low bandwidth |
+| P1 | Notifications | Native push, permission handling, delivery status, retry and acknowledgement |
+| P2 | Prescription OCR, fall detection, AI summaries | Explicit opt-in, human confirmation, clinical and device validation before enabling |
+
+Owner inputs: verified operator and grievance contacts, domain/hosting, production credentials via secret storage, Play developer account and signing setup, clinical/legal review. Do not commit secrets. Existing historical claims above are not fresh verification. No new medical feature is claimed implemented by this update.
