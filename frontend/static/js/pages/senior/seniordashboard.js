@@ -693,9 +693,11 @@ Vue.component("senior-dashboard", {
     },
 
     async triggerEmergency() {
+      if (!window.confirm("Send an in-app emergency alert? If you need urgent help, call local emergency services directly.")) return;
       try {
         // Share location with family if the phone allows it (waits at most ~5s)
-        const location = window.saathiGetLocation ? await window.saathiGetLocation(5000) : null;
+        const shareLocation = window.confirm("Include your current location with this alert?");
+        const location = shareLocation && window.saathiGetLocation ? await window.saathiGetLocation(5000) : null;
         const response = await fetch("/api/v1/emergency/", {
           method: "POST",
           headers: {
@@ -706,15 +708,16 @@ Vue.component("senior-dashboard", {
         });
         const data = await response.json();
         
-        if (data.jitsi_url) {
+        if (response.ok && data.jitsi_url) {
           window.open(data.jitsi_url, "_blank");
-          this.showAlert("Emergency call initiated!", "success");
+          const count = data.related_users_notified || 0;
+          this.showAlert(count ? count + " in-app alerts saved. Receipt is not confirmed. Call local emergency services if urgent." : "No care team recipients. Call local emergency services if urgent.", count ? "info" : "error");
         } else {
-          this.showAlert("Error initiating emergency call", "error");
+          this.showAlert("Could not send emergency alert. Call local emergency services if urgent.", "error");
         }
       } catch (error) {
         console.error("Error triggering emergency:", error);
-        this.showAlert("Error initiating emergency call", "error");
+        this.showAlert("Could not send emergency alert. Call local emergency services if urgent.", "error");
       }
     },
 
@@ -915,7 +918,7 @@ Vue.component("senior-dashboard", {
             <span class="s-sos-icon"><i class="fas fa-phone-volume"></i></span>
             <div class="flex-grow-1">
               <strong>Emergency</strong>
-              <span>Alerts your family and caregivers with your location</span>
+              <span>Requests help from your care team; optional location sharing</span>
             </div>
             <i class="fas fa-chevron-right"></i>
           </button>
