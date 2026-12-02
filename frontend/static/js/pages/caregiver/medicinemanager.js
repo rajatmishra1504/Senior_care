@@ -159,8 +159,8 @@ Vue.component("medicine-manager", {
 
       const token = sessionStorage.getItem('token');
       const form = new FormData();
-      form.append("senior_id", String(this.seniorId));
-      form.append("name", this.newMedicine.name || this.newMedicine.medicineName || "");
+      form.append("senior_id", String(this.senior.id));
+      form.append("name", this.newMedicine.medName || "");
       form.append("description", this.newMedicine.dosageDescription || "");
       form.append("no_of_days", String(this.newMedicine.numberOfDays));
       form.append("purpose", this.newMedicine.medPurpose || "");
