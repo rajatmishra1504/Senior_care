@@ -9,13 +9,15 @@ from backend.routes import register_all_blueprints
 from backend.celery import make_celery
 from flask_socketio import SocketIO
 from backend.socket_io import socketio
-def create_app():
+def create_app(config_overrides=None):
     app = Flask(
         __name__,
         static_folder="../frontend/static",
         template_folder="../frontend/templates",
     )
     app.config.from_object(Config)
+    if config_overrides:
+        app.config.update(config_overrides)
     from backend.security import init_security
     init_security(app)
     make_celery(app)
