@@ -1,0 +1,72 @@
+"""Regression tests for care relationship boundaries and emergency delivery."""
+import pytest
+from unittest.mock import patch
+from flask_jwt_extended import create_access_token
+from flask_security.utils import hash_password
+
+from backend import create_app
+from backend.models import db, Message, Role, User, senior_association
+
+
+@pytest.fixture
+def clients():
+    app = create_app({"TESTING": True})
+    with app.app_context():
+        users = []
+        for name, role in [("s_one", "senior"), ("c_one", "caregiver"), ("s_other", "senior"), ("f_one", "family")]:
+            u = User(username=name, email=name + "@example.com", password=hash_password("testpass"),
+                     role_id=Role.query.filter_by(name=role).one().id)
+            db.session.add(u)
+            users.append(u)
+        db.session.flush()
+        senior, caregiver, other, family = users
+        for person, relation in [(caregiver, "caregiver"), (family, "family")]:
+            db.session.execute(senior_association.insert().values(
+                senior_id=senior.id, related_id=person.id, relation_type=relation))
+        db.session.commit()
+        ids = [u.id for u in users]
+        headers = [{"Authorization": "Bearer " + create_access_token(identity=str(u.id))} for u in users]
+    return app, app.test_client(), ids, headers
+
+
+def test_selected_senior_contact_permissions(clients):
+    _, c, ids, h = clients
+    path = "/api/v1/emergency/contacts?senior_id=" + str(ids[0])
+    assert c.get(path, headers=h[2]).status_code == 404
+    result = c.get(path, headers=h[1]).get_json()
+    assert result["senior"]["id"] == ids[0]
+    assert {x["id"] for x in result["contacts"]} == {ids[1], ids[3]}
+    assert all(x["online"] is None for x in result["contacts"])
+
+
+def test_emergency_email_scope_and_socket_failure(clients):
+    app, c, ids, h = clients
+    url = "/api/v1/emergency/invite"
+    assert c.post(url, headers=h[2], json={"senior_id": ids[0]}).status_code == 404
+    assert c.post(url, headers=h[1], json={"senior_id": ids[0], "emails": ["stranger@example.com"]}).status_code == 400
+    with patch("backend.routes.emergency.socketio.emit", side_effect=RuntimeError("offline")), patch("backend.routes.emergency.send_emergency_email", return_value=False):
+        res = c.post(url, headers=h[1], json={"senior_id": ids[0], "emails": ["f_one@example.com"]})
+    assert res.status_code == 200
+    assert res.get_json()["email_results"][0]["sent"] is False
+    with app.app_context():
+        assert Message.query.filter_by(receiver_id=ids[0]).count() == 1
+        assert Message.query.filter_by(receiver_id=ids[3]).count() == 1
+
+
+def test_chat_cannot_contact_stranger_or_spoof_system_message(clients):
+    app, c, ids, h = clients
+    url = "/api/v1/messages/chat/send"
+    assert c.post(url, headers=h[0], json={"receiver_id": ids[2], "content": "hello"}).status_code == 404
+    assert c.post(url, headers=h[0], json={"receiver_id": ids[1], "content": "hello", "message_type": "system"}).status_code == 201
+    with app.app_context():
+        assert Message.query.filter_by(sender_id=ids[0]).one().message_type == "user"
+
+
+def test_unrelated_user_cannot_find_or_join_call(clients):
+    _, c, ids, h = clients
+    created = c.post("/api/call/create", headers=h[0])
+    assert created.status_code == 201
+    room = created.get_json()["room_id"]
+    assert c.get("/api/call/active", headers=h[2]).get_json() == []
+    assert c.post("/api/call/join/" + room, headers=h[2]).status_code == 404
+    assert c.post("/api/call/join/" + room, headers=h[1]).status_code == 200
