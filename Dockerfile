@@ -3,7 +3,8 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     TZ=Asia/Kolkata \
-    PORT=8000
+    PORT=8000 \
+    SAATHI_PRODUCTION=1
 
 # Build tools and MySQL client headers for mysqlclient
 RUN apt-get update \
