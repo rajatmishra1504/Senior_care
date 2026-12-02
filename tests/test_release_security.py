@@ -70,3 +70,31 @@ def test_unrelated_user_cannot_find_or_join_call(clients):
     assert c.get("/api/call/active", headers=h[2]).get_json() == []
     assert c.post("/api/call/join/" + room, headers=h[2]).status_code == 404
     assert c.post("/api/call/join/" + room, headers=h[1]).status_code == 200
+
+
+def test_wellness_checkin_requires_consent_and_connection(clients):
+    app, c, ids, h = clients
+    url = "/api/v1/wellness/check-in"
+    assert c.post(url, headers=h[0], json={"status": "well"}).status_code == 400
+    assert c.post(url, headers=h[1], json={"status": "well", "share": True}).status_code == 403
+    assert c.post(url, headers=h[2], json={"status": "well", "share": True}).status_code == 409
+    res = c.post(url, headers=h[0], json={"status": "call", "share": True})
+    assert res.status_code == 201
+    assert res.get_json() == {"alerts_saved": 2, "delivery_confirmed": False}
+    with app.app_context():
+        assert {m.receiver_id for m in Message.query.filter_by(sender_id=ids[0])} == {ids[1], ids[3]}
+
+
+def test_production_configuration_rejects_development_defaults():
+    from backend.config import validate_production_config
+    with pytest.raises(RuntimeError, match="Production configuration incomplete"):
+        validate_production_config({"SECRET_KEY": "dev-only-change-me", "SQLALCHEMY_DATABASE_URI": "sqlite:///data.db"})
+    validate_production_config({
+        "SECRET_KEY": "a" * 40, "JWT_SECRET_KEY": "b" * 40,
+        "SECURITY_PASSWORD_SALT": "c" * 40,
+        "SQLALCHEMY_DATABASE_URI": "mysql://example.invalid/saathi",
+        "APP_BASE_URL": "https://saathi.example.invalid",
+        "CORS_ORIGINS": "https://saathi.example.invalid",
+        "OPERATOR_NAME": "Test operator", "SUPPORT_EMAIL": "help@example.invalid",
+        "DEBUG": False,
+    })
