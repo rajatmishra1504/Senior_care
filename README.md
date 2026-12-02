@@ -1,252 +1,342 @@
-# Saathi - Senior Care Management System
+# Saathi – Senior Care App
 
-## Overview
+Saathi ("companion" in Hindi) helps older adults live independently while
+staying connected to the family members and caregivers who look after them.
+It runs as a web app and as an Android app.
 
-**Saathi** is a comprehensive web application that helps families, caregivers, and seniors stay connected. It provides tools for medication management, emergency alerts, care scheduling, and enhanced communication features.
+It started as the SAATHI web project and has since been upgraded with an
+AI voice assistant, health-risk alerts, nearby hospitals and doctors,
+saved emergency contacts, an Android app and a production setup.
+The full write-up is in [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md).
+
+---
+
+## Contents
+
+- [Who it is for](#who-it-is-for)
+- [Features](#features)
+- [AI, ML and NLP](#ai-ml-and-nlp)
+- [Technology](#technology)
+- [Run it locally](#run-it-locally)
+- [Configuration](#configuration)
+- [Deploy and publish to Google Play](#deploy-and-publish-to-google-play)
+- [Project structure](#project-structure)
+- [API overview](#api-overview)
+- [Tests](#tests)
+- [Privacy and data](#privacy-and-data)
+- [Known limitations](#known-limitations)
+
+---
+
+## Who it is for
+
+| Role | What they do in Saathi |
+| --- | --- |
+| **Senior** | Gets reminders, talks to the voice assistant, presses Emergency, finds help nearby, video-calls family |
+| **Family member** | Sees how their senior is doing, gets alerts, manages the senior's doctors and contacts |
+| **Caregiver** | Manages medicines, reminders and appointments, gets missed-reminder and emergency alerts |
+
+People connect through email invitations with a named relationship (son,
+daughter, caregiver and so on).
+
+---
 
 ## Features
 
-### User Roles
-- **Family**: Monitor senior members and receive alerts
-- **Caregiver**: Manage medications, schedules, and emergencies
-- **Senior**: Access tutorials, settings, and health resources
+### Daily care
+- **Reminders** for medicines, activities, events and appointments, with a
+  grace period and alerts to the caregiver when one is missed.
+- **Medicine manager** for caregivers (name, purpose, duration, photo).
+- **Appointments and events** that can become reminders.
+- **Messages and real-time alerts** between seniors, family and caregivers
+  (Socket.IO).
+- **Video calls** through Jitsi Meet, including scheduled calls.
+- **Explore page** with news, weather, health tips and tutorials.
+- **Display settings** for seniors: font size, colours, brightness, button size.
 
-### Key Features
-- Medicine scheduling and reminders
-- Emergency alert system
-- Call scheduling
-- **Enhanced Invitation System** - Send invites by email with custom messages and specific relationships
-- **Bidirectional Family Connections** - Both seniors and family members can invite each other
-- **Detailed Relationship Types** - Support for specific relationships (son, daughter, father, mother, etc.)
-- User-friendly interface with consistent design
-- Voice processing capabilities
+### Safety and emergencies
+- **Emergency button**: starts a video call room and alerts every connected
+  family member and caregiver, **with a map link to the senior's location**
+  and the senior's **saved doctor, hospital and ambulance numbers**.
+- **Nearby Help page**
+  - Big tap-to-call buttons: **108 ambulance**, **112 emergency**, plus
+    Elderline 14567, police 100, fire 101, women's helpline 1091 and health
+    helpline 104 (US, UK and other countries get their own numbers).
+  - **My doctors & contacts**: the senior's own family doctor, preferred
+    hospital, private ambulance and pharmacy, with Call buttons. Family and
+    caregivers can add these for the senior.
+  - **Nearest hospitals, doctors and pharmacies** using the phone's GPS (or
+    the city in the profile), with distance, phone, hours, Call and
+    Directions.
+  - **Best in your city**: top-rated hospitals and specialists
+    (cardiologist, orthopaedic, eye, diabetes, geriatrician and more) with
+    rating, reviews, phone, website and directions.
+  - **Send SOS with my location** to all connected family and caregivers.
 
-### Latest Feature Updates
+### Health monitoring
+- **Health check** card on family and caregiver dashboards: each senior's
+  risk level (Doing well / Keep an eye on / Needs attention), plain-language
+  reasons and a 14-day chart of completed reminders.
+- **Automatic alerts**: when a senior becomes high risk, family and
+  caregivers get an urgent message (at most once a day).
 
-#### 🎥 **Video Calling System**
-- **Jitsi Meet Integration**: High-quality video calls for family-senior communication
-- **Emergency Video Calls**: Instant video calling during emergencies with email invitations
-- **Call Scheduling**: Schedule video calls with automatic reminders
-- **Contact Management**: Real-time contact loading with profile pictures and details
-- **Multi-platform Support**: Works on desktop and mobile browsers
+### Accounts
+- Stay logged in for up to 30 days (tokens refresh automatically).
+- **Delete account** from Settings or from the public `/delete-account`
+  page, as Google Play requires.
 
-#### 🏠 **Enhanced Family Dashboard**
-- **Family Care Hub**: Centralized access to explore and educational features
-- **Real-time Alerts**: Emergency and message alerts with badge notifications
-- **Connected Seniors View**: Visual cards showing all connected senior family members
-- **Quick Actions**: Direct calling, messaging, and profile viewing capabilities
+### Android app
+- Capacitor app in `mobile/` that opens your hosted Saathi server, with
+  microphone, camera and location permissions, an offline page and app icons.
+- GitHub Actions builds a test APK on every push, and a signed release
+  bundle (`.aab`) for Google Play once signing secrets are added.
 
-#### 📚 **Educational Resources for Family Caregivers**
-- **Caregiver Care Blogs**: 8+ comprehensive articles on caregiving best practices
-- **Topics Covered**:
-  - Understanding and preventing caregiver burnout
-  - Creating safe home environments for seniors
-  - Nutrition planning for elderly family members
-  - Communication strategies with memory loss
-  - Medication management and safety
-  - Building support networks
-  - Legal and financial planning
-  - Technology tools for remote monitoring
+---
 
-#### 🔍 **Family Explore Features**
-- **Latest News**: Stay updated with current events
-- **Weather Updates**: Real-time weather information
-- **Health Tips**: Wellness and health information
-- **Family Activities**: Ideas for family bonding
-- **Tech Help**: Technology tutorials and tips
-- **Financial Tips**: Budgeting and financial planning advice
+## AI, ML and NLP
 
-#### 🔔 **Advanced Alert System**
-- **Real-time Notifications**: Instant emergency and message alerts
-- **Socket.IO Integration**: Live updates without page refresh
-- **Alert History**: Track and manage all notifications
-- **Priority Levels**: Different alert types with visual indicators
+### Voice assistant (NLP) – `backend/ai/assistant.py`
+Speech is turned into text by AssemblyAI (10 Indian languages), then:
 
-#### 📱 **Enhanced User Experience**
-- **Responsive Design**: Optimized for all screen sizes
-- **Modern UI Components**: Card-based layouts with hover effects
-- **Gradient Styling**: Professional visual design
-- **Accessibility Features**: Senior-friendly interface design
+1. **Emergency detection first.** Phrases such as "I fell", "chest pain",
+   "can't breathe", "bachao" or "मैं गिर गया" alert family and caregivers at
+   once and tell the senior to call 112. Questions like "what is a heart
+   attack?" do not trigger it. This works even if the AI service is down.
+2. **AI model with tool calling** (any OpenRouter model, default
+   `openai/gpt-4o-mini`). It is given the senior's medicines and today's
+   reminders and can call tools to:
+   create a reminder · list today's reminders · list medicines ·
+   find nearby hospitals/doctors/pharmacies · recommend the best in a city ·
+   read out the senior's saved doctor/hospital/ambulance · give emergency
+   numbers · alert family.
+   It replies in the user's language (Hindi, English, Hinglish…), briefly,
+   for speech.
+3. **Built-in rules** handle the same commands without an AI key, including
+   times like "8 pm", "20:15", "in 30 minutes", "raat 9 baje", "रात 9 बजे".
 
-### Enhanced Family Connections & Invitation System
+Examples: *"Remind me to take my BP tablet at 8 pm every day"*,
+*"What's on today?"*, *"Best cardiologist in Ranchi"*,
+*"Mere doctor ka number batao"*, *"Where is the nearest hospital?"*
 
-#### Key Features:
-1. **Email-Based Invitations**: Send invites using email addresses instead of requiring existing user IDs
-2. **Specific Relationship Types**: Support for detailed relationships such as:
-   - Son, Daughter, Father, Mother
-   - Grandfather, Grandmother
-   - Brother, Sister, Uncle, Aunt
-   - Nephew, Niece, Cousin
-   - Other family member
+### Health-risk detection (ML) – `backend/ai/health_risk.py`
+Each senior is compared with **their own** normal routine (last 3 days
+against the previous 4 weeks) using per-person anomaly detection:
 
-3. **Custom Messages**: Add personal messages to invitations for a more meaningful connection
-4. **Bidirectional Invites**: Both seniors and family members can initiate connections
-5. **Improved UI**: Modern, user-friendly interface for managing invitations
+| Signal | Method |
+| --- | --- |
+| Fewer reminders done than usual | Bayesian beta-binomial comparison (flag only if the drop is ≥15 points and statistically significant) |
+| Low medicine adherence | share of medicine doses taken |
+| Missed doses in a row | streak of missed medicine reminders |
+| Slower to respond | median delay vs. baseline median + 3×MAD |
+| Inactivity | nothing marked done for 24 h while reminders were missed |
+| Distress | emergency phrases said to the voice assistant this week |
 
-#### How to Use:
-1. **For Seniors**: Click "Manage Settings" → Use invite buttons to send invites by email
-2. **For Family Members**: Click "Manage Invites" → Send family connection requests
-3. **Accepting Invites**: View pending invitations and accept/decline with one click
+Points add up to a 0–100 score and a level. Every flag has a readable reason.
+There is no labelled outcome data yet, so this is anomaly detection rather
+than a trained classifier; the app now records a daily reminder history
+(`reminder_log`) that can train one later.
 
-## Technology Stack
+### Recommendations – `backend/services/recommendations.py`
+"Best" is ranked by a **Bayesian average rating**, so 4.5★ from 6,000
+reviews beats 4.9★ from 48. Closed places and places with fewer than 5
+reviews are left out.
 
-### Backend Technologies
-- **Flask 3.0.0**: Python web framework
-- **SQLAlchemy 2.0.22**: Database ORM
-- **Flask-SocketIO 5.5.1**: Real-time communication
-- **Flask-JWT-Extended 4.7.1**: Authentication
-- **Flask-Mail 0.10.0**: Email functionality
-- **SQLite**: Database storage
+---
 
-### Frontend Technologies
-- **Vue.js 2**: JavaScript framework for reactive UI
-- **Bootstrap 5**: CSS framework for responsive design
-- **Font Awesome**: Icon library
-- **Socket.IO Client**: Real-time communication
+## Technology
 
-### External Integrations
-- **Jitsi Meet**: Video calling platform
-- **AssemblyAI**: Voice processing
-- **Google Text-to-Speech**: Voice synthesis
-- **SMTP**: Email delivery system
+| Part | Technology |
+| --- | --- |
+| Backend | Python 3.11, Flask 3, SQLAlchemy 2, Flask-Security, Flask-JWT-Extended, Flask-SocketIO (eventlet) |
+| Database | SQLite for development; MySQL (or PostgreSQL) in production |
+| Frontend | Vue 2 and Vue Router (CDN), Bootstrap 4.6, Font Awesome, Socket.IO client, Chart.js |
+| Mobile | Capacitor 9 (Android) |
+| AI and speech | OpenRouter (LLM with tool calling), AssemblyAI (speech to text), browser speech synthesis |
+| Maps | OpenStreetMap Overpass and Nominatim (free); Google Places API (New), optional |
+| Video | Jitsi Meet |
+| Background jobs | Built-in reminder thread; Celery + Redis optional |
+| Deployment | Docker, GitHub Actions |
 
-### Development Tools
-- **Flask-Migrate**: Database migrations
-- **Werkzeug 3.1.3**: WSGI utility library
-- **Python 3.8+**: Programming language
+---
 
-## Installation & Setup
+## Run it locally
 
-### Prerequisites
-- Python 3.8 or higher
-- Git
-- A modern web browser (Chrome, Firefox, Safari, Edge)
+Requirements: Python 3.11 (3.10–3.12 work), Git. Node.js 24 only for the
+Android app.
 
-### Quick Start
-
-1. **Clone the Repository**
-   ```bash
-   git clone https://github.com/Prashasti-Sarraf/soft-engg-project-may-2025-se-May-37.git
-   cd soft-engg-project-may-2025-se-May-37
-   ```
-
-2. **Set Up Virtual Environment**
-   ```bash
-   # Windows
-   python -m venv venv
-   venv\Scripts\activate
-   
-   # Linux/Mac
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
-
-3. **Install Dependencies**
-   ```bash
-   pip install -r requirements_updated.txt
-   ```
-
-4. **Initialize Database**
-   ```bash
-   python migrate_database.py
-   ```
-
-5. **Run the Application**
-   ```bash
-   python app.py
-   ```
-
-6. **Access the Application**
-   - Open your browser and go to `http://127.0.0.1:5000`
-   - Register as Family, Caregiver, or Senior user
-   - Start exploring the features!
-
-### Configuration Options
-
-The application can be configured through environment variables or by modifying `backend/config.py`:
-
-- **Database URL**: SQLite database location
-- **JWT Secret**: Security key for authentication
-- **Mail Settings**: SMTP configuration for email features
-- **Socket.IO Settings**: Real-time communication configuration
-
-5. **Open in browser**
-   - Go to `http://127.0.0.1:5000`
-
-## User Guide
-
-### For Family Members
-1. **Dashboard Overview**: View connected seniors, alerts, and quick actions
-2. **Video Calling**: 
-   - Click "Call" button on senior cards for instant video calls
-   - Use emergency calling for urgent situations
-   - Schedule calls through the appointment system
-3. **Educational Resources**: Access caregiver care tips and best practices
-4. **Explore Features**: Stay informed with news, weather, and health tips
-5. **Messaging**: Send and receive real-time messages with seniors and caregivers
-
-### For Seniors
-1. **Dashboard Features**: Access reminders, explore content, and communication tools
-2. **Explore Page**: Discover news, weather, entertainment, and health information
-3. **Video Calling**: Receive and make video calls with family members
-4. **Voice Assistant**: Use voice commands for hands-free interaction
-5. **Settings Management**: Update profile and manage family connections
-
-### For Caregivers
-1. **Medication Management**: Create and monitor medicine schedules
-2. **Emergency Alerts**: Receive and respond to senior emergencies
-3. **Call Scheduling**: Manage appointment and call schedules
-4. **Patient Monitoring**: Track senior health and activity status
-5. **Family Communication**: Coordinate care with family members
-
-## API Documentation
-
-### Authentication
-- `POST /api/v1/auth/login` - User login
-- `POST /api/v1/auth/register` - User registration
-- `POST /api/v1/auth/logout` - User logout
-
-### User Management
-- `GET /api/v1/user/me` - Get current user profile
-- `PUT /api/v1/user/me` - Update user profile
-- `GET /api/v1/user/family-dashboard` - Family dashboard data
-
-### Communication
-- `GET /api/v1/emergency/contacts` - Get emergency contacts
-- `POST /api/v1/emergency/invite` - Send emergency call invitation
-- `GET /api/v1/relationship/connected` - Get connected users
-
-### Real-time Features
-- **Socket.IO Events**:
-  - `emergency_alert` - Emergency notifications
-  - `reminder_notification` - Reminder alerts
-  - `message_notification` - Chat messages
-
-## Usage
-
-1. **Register** - Create account (Family, Caregiver, or Senior)
-2. **Login** - Access your dashboard
-3. **Explore** - Use the features based on your role
-
-## Project Structure
-
-```
-saathi/
-├── app.py                 # Main application
-├── requirements.txt       # Dependencies
-├── backend/               # Python backend code
-│   ├── models.py         # Database models
-│   ├── config.py         # Settings
-│   └── routes/           # API endpoints
-└── frontend/             # Web interface
-    ├── static/           # CSS, JS, images
-    └── templates/        # HTML templates
+```bash
+git clone https://github.com/rajatmishra1504/Senior_care.git
+cd Senior_care
 ```
 
-## Contributing
+```bash
+python -m venv venv
+```
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature-name`
-3. Commit changes: `git commit -m "Add feature"`
-4. Push to branch: `git push origin feature-name`
-5. Open a Pull Request
+Windows: `venv\Scripts\activate` · Linux/Mac: `source venv/bin/activate`
+
+```bash
+pip install -r requirements_updated.txt
+```
+
+`mysqlclient` needs MySQL build tools. If it fails to install and you only
+use SQLite, remove that line from the requirements file locally.
+
+```bash
+cp .env.example .env
+```
+
+Fill in at least `SECRET_KEY`, `JWT_SECRET_KEY` and `SECURITY_PASSWORD_SALT`
+(see [Configuration](#configuration)). Then:
+
+```bash
+python app.py
+```
+
+Open http://127.0.0.1:5000 and register as a Senior, Family member or
+Caregiver. The database tables are created automatically on first start.
+
+Production-style server (port 8000):
+
+```bash
+python wsgi.py
+```
+
+---
+
+## Configuration
+
+All settings come from environment variables (or a `.env` file). See
+[.env.example](.env.example).
+
+| Variable | Needed | Purpose |
+| --- | --- | --- |
+| `SECRET_KEY`, `JWT_SECRET_KEY`, `SECURITY_PASSWORD_SALT` | **Yes** in production | Long random values: `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `DATABASE_URL` | Production | e.g. `mysql://user:pass@host:3306/saathi`. Default is a local SQLite file |
+| `TZ` | Recommended | Users' time zone, e.g. `Asia/Kolkata` (reminders use server local time) |
+| `OPENROUTER_API_KEY` | For the AI model | Without it the assistant uses built-in commands only |
+| `AI_MODEL` | No | OpenRouter model with tool calling, default `openai/gpt-4o-mini` |
+| `ASSEMBLYAI_API_KEY` | For voice input | Speech to text |
+| `GOOGLE_PLACES_API_KEY` | No | Adds ratings and reviews to "Best in your city" |
+| `MAPS_USER_AGENT` | Recommended | App name and contact for OpenStreetMap, e.g. `Saathi/1.0 (you@example.com)` |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | No | Emergency invitation emails (Gmail: use an App Password) |
+| `CORS_ORIGINS` | No | Allowed API origins, default `*` |
+| `REDIS_URL` | No | Only for the optional Celery worker |
+| `FLASK_DEBUG` | No | `1` for debug mode (never in production) |
+
+**Never commit `.env` or any key.** Keys that were once in the code have
+been removed from the history of this repository and must be replaced with
+new ones.
+
+---
+
+## Deploy and publish to Google Play
+
+Step-by-step guide: **[PLAYSTORE.md](PLAYSTORE.md)**. In short:
+
+1. Host the backend with the `Dockerfile` (Render, Railway, a VPS…) and a
+   real database. Run **one** instance.
+2. Set the GitHub Actions variable `SAATHI_SERVER_URL` to your HTTPS address.
+3. Run **Actions → Android build** and install the test APK.
+4. Create an upload key, add the signing secrets, and download the `.aab`.
+5. In Play Console: privacy policy, Data safety form (health data, precise
+   location), account-deletion link (`https://your-server/delete-account`),
+   health apps declaration, store listing, then closed testing.
+
+---
+
+## Project structure
+
+```
+Senior_care/
+├── app.py                    # Flask app and page routes (development server)
+├── wsgi.py                   # Production server (eventlet) + reminder thread
+├── Dockerfile, .env.example, requirements_updated.txt
+├── PLAYSTORE.md              # Hosting, Android build and publishing guide
+├── docs/PROJECT_REPORT.md    # Full project report
+├── backend/
+│   ├── __init__.py           # App factory
+│   ├── config.py             # Settings from environment variables
+│   ├── models.py             # Database tables
+│   ├── socket_io.py          # Real-time events + background reminder/risk thread
+│   ├── ai/
+│   │   ├── assistant.py      # Voice assistant: NLP, tools, emergency detection
+│   │   └── health_risk.py    # Health-risk scoring and alerts
+│   ├── services/
+│   │   ├── places.py         # OpenStreetMap search, emergency numbers
+│   │   └── recommendations.py# Best-in-city (Google Places / OpenStreetMap)
+│   └── routes/               # API endpoints (auth, account, reminders, emergency,
+│                             #   nearby, saved_contacts, health_risk, voice assistant…)
+├── frontend/
+│   ├── templates/            # index.html (single-page app), voice-assistant.html
+│   └── static/js/            # Vue components and pages
+├── mobile/                   # Android app (Capacitor)
+├── tests/                    # pytest tests
+└── .github/workflows/android.yml
+```
+
+---
+
+## API overview
+
+All endpoints are under `/api/v1` and, except login/register/refresh and the
+public account-deletion endpoint, need `Authorization: Bearer <token>`.
+
+| Area | Endpoints |
+| --- | --- |
+| Auth | `POST /auth/login`, `/auth/register`, `/auth/logout`, `/auth/refresh` |
+| Account | `DELETE /account` (password), `POST /account/delete` (email + password) |
+| Voice assistant | `POST /voice_assistant/` (audio or text), `GET /voice_assistant/response/<id>`, history and conversations |
+| Emergency | `POST /emergency/` (optional `{"location": {"lat", "lon"}}`), `POST /emergency/invite`, `GET /emergency/contacts` |
+| Nearby | `GET /nearby/places?type=hospital|doctor|pharmacy&lat&lon`, `/nearby/emergency-numbers`, `/nearby/recommendations?kind&city`, `/nearby/recommendation-kinds` |
+| Saved contacts | `GET/POST /saved-contacts`, `PUT/DELETE /saved-contacts/<id>`, `GET /saved-contacts/seniors` |
+| Health risk | `GET /health-risk/my-seniors`, `GET /health-risk/senior/<id>` |
+| Reminders, medicines, appointments, events, messages, relationships, settings | see `backend/routes/` |
+
+Socket.IO namespace `/alerts`: `emergency_alert` (with location),
+`health_risk_alert`, `reminder_notification`, `alarm_notification`.
+
+---
+
+## Tests
+
+```bash
+pip install pytest
+python -m pytest -q tests
+```
+
+Current result: **130 passed, 12 failed**. The 12 failures come from the
+original project's tests (`test_api.py`, `test_appointments.py`,
+`test_auth.py`) and were failing before the upgrade; all new tests pass.
+
+**Warning:** the tests use the same local database file as the app
+(`instance/saathi.db`) and some of them clear it. Don't run them against data
+you want to keep.
+
+---
+
+## Privacy and data
+
+- Location is read **only when used** (Nearby Help, Emergency/SOS, weather);
+  there is no background tracking and no location history. Locations sent in
+  emergencies are stored in the alert message to family.
+- Health information (reminders, medicines, risk scores, voice chats) is
+  visible only to the senior and their connected family and caregivers.
+- Deleting an account removes the user's profile, messages, voice chats,
+  reminders, medicines, reminder history, risk records and saved contacts.
+- Outside services that receive data: OpenRouter and AssemblyAI (voice
+  assistant), OpenStreetMap and optionally Google (place search), Open-Meteo
+  and BigDataCloud (weather), Jitsi (video calls).
+
+---
+
+## Known limitations
+
+- The health-risk check is anomaly detection, not a trained model, and is
+  not a medical diagnosis.
+- OpenStreetMap often lacks phone numbers and specialities for Indian
+  clinics; add a Google Places key for better coverage.
+- Live searches against Overpass and Google, and the real AI model, were
+  tested with simulated responses only; check them once on your server.
+- One server instance only (chat rooms and the reminder thread are in memory).
+- The voice assistant reads out phone numbers but doesn't dial them.
