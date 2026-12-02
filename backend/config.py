@@ -76,3 +76,34 @@ class Config:
     RATELIMIT_ENABLED = _env("RATELIMIT_ENABLED", "1") == "1"
 
     DEBUG = _env("FLASK_DEBUG", "0") == "1"
+    SAATHI_PRODUCTION = _env("SAATHI_PRODUCTION", "0") == "1"
+
+
+def validate_production_config(config):
+    """Fail closed in production when required deployment configuration is missing."""
+    from urllib.parse import urlparse
+
+    missing = []
+    keys = ("SECRET_KEY", "JWT_SECRET_KEY", "SECURITY_PASSWORD_SALT")
+    for key in keys:
+        value = config.get(key) or ""
+        if len(value) < 32 or value.startswith("dev-only"):
+            missing.append(key)
+    if len({config.get(k) for k in keys}) != 3:
+        missing.append("separate signing secrets")
+    uri = config.get("SQLALCHEMY_DATABASE_URI") or ""
+    if not uri or uri.startswith("sqlite:"):
+        missing.append("persistent production DATABASE_URL")
+    url = urlparse(config.get("APP_BASE_URL") or "")
+    if url.scheme != "https" or not url.hostname or url.hostname in ("localhost", "your-saathi-address"):
+        missing.append("HTTPS APP_BASE_URL")
+    origins = config.get("CORS_ORIGINS") or ""
+    if not origins.strip() or "*" in origins:
+        missing.append("restricted CORS_ORIGINS")
+    for key in ("OPERATOR_NAME", "SUPPORT_EMAIL"):
+        if not (config.get(key) or "").strip():
+            missing.append(key)
+    if config.get("DEBUG"):
+        missing.append("FLASK_DEBUG must be off")
+    if missing:
+        raise RuntimeError("Production configuration incomplete: " + ", ".join(missing))
