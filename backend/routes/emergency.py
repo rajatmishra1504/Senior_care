@@ -1,10 +1,12 @@
 from flask import Blueprint, jsonify, request
 from flask_socketio import join_room
+from backend.socket_io import user_sessions
+from backend.services.email import send_email
+import re
+import secrets
+import math
 from flask_jwt_extended import jwt_required, get_jwt_identity
 import time
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 from backend.socket_io import socketio
 from backend.models import db,User,Message
 from datetime import datetime, timezone
@@ -13,7 +15,9 @@ emergency_bp = Blueprint("emergency", __name__,url_prefix=  "/api/v1/emergency")
 
 def _location_from(data):
     """Optional {"location": {"lat": .., "lon": .., "accuracy": ..}} sent by the app."""
-    loc = (data or {}).get("location") or {}
+    loc = data.get("location") if isinstance(data, dict) else None
+    if not isinstance(loc, dict):
+        return None
     try:
         lat, lon = float(loc.get("lat")), float(loc.get("lon"))
     except (TypeError, ValueError):
@@ -24,7 +28,7 @@ def _location_from(data):
     return {
         "lat": lat,
         "lon": lon,
-        "accuracy": round(float(accuracy)) if isinstance(accuracy, (int, float)) else None,
+        "accuracy": round(float(accuracy)) if isinstance(accuracy, (int, float)) and math.isfinite(accuracy) and accuracy >= 0 else None,
         "maps_url": f"https://www.google.com/maps/search/?api=1&query={lat:.6f},{lon:.6f}",
     }
 
@@ -56,9 +60,13 @@ def emergency_call():
     user_id = get_jwt_identity()
     senior = db.session.get(User, int(user_id))
     data = request.get_json(silent=True) or {}
+    if not senior:
+        return jsonify({"error": "Account unavailable"}), 404
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request"}), 400
     location = _location_from(data)
 
-    room_name = f"senior-{user_id}-emergency-{int(time.time())}"
+    room_name = f"senior-{user_id}-emergency-{secrets.token_urlsafe(24)}"
     jitsi_url = f"https://meet.jit.si/{room_name}"
     related_users = list(senior.related_users or [])
     contacts = saved_contacts_text(senior.id)
@@ -105,12 +113,24 @@ def emergency_call_with_email():
     senior = User.query.get(user_id)
     data = request.get_json(silent=True) or {}
     
+    if not senior:
+        return jsonify({"error": "Account unavailable"}), 404
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request"}), 400
     # Get email addresses from request
     additional_emails = data.get('emails', [])
     custom_message = data.get('message', '')
+    if not isinstance(additional_emails, list) or len(additional_emails) > 5 or any(
+        not isinstance(email, str) or len(email) > 120 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+        for email in additional_emails
+    ):
+        return jsonify({"error": "Provide up to five valid email addresses"}), 400
+    if not isinstance(custom_message, str) or len(custom_message) > 1000:
+        return jsonify({"error": "Message must be text of at most 1000 characters"}), 400
+    additional_emails = list(dict.fromkeys(email.lower() for email in additional_emails))
     location = _location_from(data)
     
-    timestamp = int(time.time())
+    timestamp = secrets.token_urlsafe(24)
     room_name = f"senior-{user_id}-emergency-{timestamp}"
     jitsi_url = f"https://meet.jit.si/{room_name}"
     
@@ -163,81 +183,11 @@ def emergency_call_with_email():
     }), 200
 
 def send_emergency_email(to_email, senior_name, jitsi_url, custom_message):
-    '''Send emergency email invitation'''
-    try:
-        # Email configuration comes from environment variables (see .env.example)
-        from backend.config import Config
-        smtp_server = Config.SMTP_SERVER
-        smtp_port = Config.SMTP_PORT
-        sender_email = Config.SMTP_USERNAME
-        sender_password = Config.SMTP_PASSWORD
-        if not sender_email or not sender_password:
-            print("Emergency email skipped: SMTP_USERNAME/SMTP_PASSWORD not set")
-            return False
-        
-        subject = f"🚨 Emergency Call from {senior_name}"
-        
-        body = f"""
-        <html>
-        <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <div style="background: linear-gradient(135deg, #ff6b6b, #ee5a52); color: white; padding: 20px; text-align: center;">
-                <h1 style="margin: 0;">🚨 Emergency Call Alert</h1>
-            </div>
-            
-            <div style="padding: 30px; background: #f8f9fa;">
-                <h2 style="color: #dc3545;">Emergency Call from {senior_name}</h2>
-                
-                <p style="font-size: 16px; line-height: 1.6;">
-                    You have been invited to join an emergency call. Please join immediately using the link below:
-                </p>
-                
-                {f'<div style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; margin: 20px 0; border-radius: 5px;"><strong>Message:</strong> {custom_message}</div>' if custom_message else ''}
-                
-                <div style="text-align: center; margin: 30px 0;">
-                    <a href="{jitsi_url}" 
-                       style="background: #28a745; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
-                        🎥 Join Emergency Call Now
-                    </a>
-                </div>
-                
-                <div style="background: #e9ecef; padding: 15px; border-radius: 5px; margin-top: 20px;">
-                    <p style="margin: 0; font-size: 14px; color: #6c757d;">
-                        <strong>Call Link:</strong> <a href="{jitsi_url}">{jitsi_url}</a><br>
-                        <strong>Time:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} UTC
-                    </p>
-                </div>
-                
-                <p style="font-size: 12px; color: #6c757d; margin-top: 20px;">
-                    This is an automated emergency notification from Senior Care Network. 
-                    If you cannot join via the link, please contact {senior_name} directly.
-                </p>
-            </div>
-        </body>
-        </html>
-        """
-        
-        # Create message
-        message = MIMEMultipart("alternative")
-        message["Subject"] = subject
-        message["From"] = sender_email
-        message["To"] = to_email
-        
-        html_part = MIMEText(body, "html")
-        message.attach(html_part)
-        
-        # Send email (Note: This is disabled for demo - enable with real SMTP config)
-        # with smtplib.SMTP(smtp_server, smtp_port) as server:
-        #     server.starttls()
-        #     server.login(sender_email, sender_password)
-        #     server.sendmail(sender_email, to_email, message.as_string())
-        
-        # For demo purposes, we'll just log that email would be sent
-        print(f"Emergency email would be sent to {to_email}")
-        return True
-        
-    except Exception as e:
-        print(f"Error sending emergency email to {to_email}: {e}")
-        return False
+    """Return actual SMTP submission status, never simulated success."""
+    subject = "Saathi emergency call invitation"
+    body = f"{senior_name} requested an emergency call.\n{custom_message}\nJoin: {jitsi_url}\nIf urgent, contact local emergency services directly."
+    return send_email(to_email, subject, body)
+
 
 @emergency_bp.route("/contacts", methods=["GET"])
 @jwt_required()
@@ -246,6 +196,8 @@ def get_emergency_contacts():
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
     
+    if not user:
+        return jsonify({"error": "Account unavailable"}), 404
     contacts = []
     
     # Get caregivers
@@ -259,8 +211,8 @@ def get_emergency_contacts():
             "role": "Caregiver",
             "relation_type": "caregiver",
             "profile_pic": caregiver.profile_pic or "/static/profile-placeholder.svg",
-            "online": True,  # You can implement real online status later
-            "last_seen": "Just now"  # You can implement real last seen later
+            "online": None,
+            "last_seen": None
         })
     
     # Get family members
@@ -274,8 +226,8 @@ def get_emergency_contacts():
             "role": "Family Member",
             "relation_type": "family",
             "profile_pic": family.profile_pic or "/static/profile-placeholder.svg",
-            "online": True,  # You can implement real online status later
-            "last_seen": "Just now"  # You can implement real last seen later
+            "online": None,
+            "last_seen": None
         })
     
     return jsonify({
@@ -285,6 +237,10 @@ def get_emergency_contacts():
 
 @socketio.on("join", namespace="/alerts")
 def on_join(data):
+    from flask import request as socket_request
+    session = user_sessions.get(socket_request.sid)
+    if not session or not isinstance(data, dict):
+        return
     room = data.get("room")
-    if room:
+    if room == f"user_{session['user_id']}":
         join_room(room)
