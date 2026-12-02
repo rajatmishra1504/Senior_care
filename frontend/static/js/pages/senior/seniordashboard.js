@@ -53,6 +53,10 @@ Vue.component("senior-dashboard", {
     };
   },
   computed: {
+    greeting() {
+      const h = new Date().getHours();
+      return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+    },
     // Filter system messages that contain missed activity alerts
     missedActivityAlerts() {
       return this.systemMessages.filter(msg => 
@@ -93,6 +97,11 @@ Vue.component("senior-dashboard", {
     }
   },
   methods: {
+    formatTime12(hhmm) {
+      if (!hhmm) return "";
+      const [h, m] = String(hhmm).split(":").map(Number);
+      return ((h % 12) || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM");
+    },
     async initializeDashboard() {
       try {
         await Promise.all([
@@ -909,209 +918,137 @@ Vue.component("senior-dashboard", {
   
   template: `
     <div>
-      <div class="app-bg" style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, var(--app-primary-color, #a1c4fd) 0%, var(--app-secondary-color, #c2e9fb) 100%); padding: 40px 0; font-size: var(--app-font-size, 16px); opacity: var(--app-brightness, 1.0);">
-        <div class="container text-center" style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.15); padding: 30px;">
+      <div class="app-bg s-page">
+        <div>
           
-          <!-- Profile Header -->
-          <div class="bg-light p-4 rounded shadow-sm border">
-            <div class="d-flex">
-              <div class="me-4">
-                <img :src="user.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle border border-3 border-white shadow" width="100" height="100" alt="Profile">
-              </div>
-              <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center text-center">
-                <h3 class="font-weight-bold text-dark mb-3">Welcome, {{ user.username }}</h3>
-                <div class="small text-muted mb-2">
-                  <span v-if="caregivers.length">{{ caregivers.length }} Caregiver(s)</span>
-                  <span v-if="caregivers.length && familyMembers.length"> • </span>
-                  <span v-if="familyMembers.length">{{ familyMembers.length }} Family Member(s)</span>
-                </div>
-              </div>
-            </div>
-            
-            <!-- Action Buttons + Alerts -->
-            <div class="d-flex justify-content-center align-items-center mb-3" style="gap: 18px;">
-              <button class="btn btn-sm" :disabled="loadingStates.profile"
-                      style="background: linear-gradient(45deg, #6c757d, #495057); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
-                      @click="showEditProfile = true">
-                <span v-if="loadingStates.profile" class="spinner-border spinner-border-sm me-1"></span>
-                <i v-else class="fa fa-edit me-1"></i> 
-                {{ loadingStates.profile ? 'Loading...' : 'Edit Profile' }}
-              </button>
-              <button class="btn btn-sm"
-                      style="background: linear-gradient(45deg, #17a2b8, #138496); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
-                      @click="openSettings">
-                <i class="fa fa-cog me-1"></i> Settings
-                <span v-if="pendingInvitations.length > 0" class="badge bg-danger ms-1">{{ pendingInvitations.length }}</span>
-              </button>
-              <button class="btn btn-sm position-relative" @click="$router.push('/senior/alerts')"
-                      style="background: linear-gradient(45deg, #ffc107, #ff9800); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;">
-                <i class="fa fa-bell me-1"></i> Alerts
-              </button>
-            </div>
-            
-            <!-- Search Bar -->
-            <div class="mt-3 d-flex justify-content-center align-items-center">
-              <input type="text" class="form-control w-25 me-2" placeholder="Search medications, events, appointments..." v-model="searchQuery" @keyup.enter="performSearch">
-              <button class="btn rounded-pill" @click="performSearch"
-                      style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; padding: 10px 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <i class="fa fa-search me-1"></i> Search
-              </button>
-            </div>
-          </div>
-
-          <!-- High Priority Caregiver Alert Banner (only for urgent caregiver alerts with sound alarms) -->
-          <div v-if="hasUrgentAlerts" class="mt-4 mb-4">
-            <div class="alert alert-danger border-0 shadow" 
-                 style="background: linear-gradient(135deg, #dc3545, #c82333); border-radius: 15px; animation: pulse 2s infinite;">
-              <div class="d-flex align-items-center">
-                <div class="me-3">
-                  <i class="fas fa-exclamation-triangle fa-2x text-white"></i>
-                </div>
-                <div class="flex-grow-1 text-white">
-                  <h5 class="mb-1 fw-bold">
-                    <i class="fas fa-bell me-2"></i>🚨 Urgent Caregiver Alert!
-                  </h5>
-                  <p class="mb-2">You have {{ highPriorityCaregiverAlerts.length }} urgent alert(s) from your caregiver that need immediate attention.</p>
-                  <div class="d-flex flex-wrap gap-2">
-                    <button class="btn btn-light btn-sm" @click="$router.push('/alerts')">
-                      <i class="fas fa-eye me-1"></i>View Alerts
-                    </button>
-                    <button class="btn btn-outline-light btn-sm" @click="playAlarmSound()">
-                      <i class="fas fa-volume-up me-1"></i>Play Sound
-                    </button>
-                  </div>
-                </div>
-                <div class="ms-2">
-                  <button class="btn btn-sm btn-outline-light" @click="$router.push('/alerts')">
-                    <i class="fas fa-arrow-right"></i>
-                  </button>
-                </div>
+          <!-- Greeting -->
+          <section class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 12px;">
+            <div class="s-hello">
+              <img :src="user.profile_pic || '/static/profile-placeholder.png'" class="s-avatar" alt="">
+              <div>
+                <div class="small text-muted">{{ greeting }}</div>
+                <h1>{{ user.username || '...' }}</h1>
+                <p class="small text-muted" v-if="caregivers.length || familyMembers.length">
+                  <i class="fas fa-user-group mr-1"></i>
+                  <span v-if="familyMembers.length">{{ familyMembers.length }} family</span>
+                  <span v-if="caregivers.length && familyMembers.length"> · </span>
+                  <span v-if="caregivers.length">{{ caregivers.length }} caregiver{{ caregivers.length > 1 ? 's' : '' }}</span>
+                </p>
               </div>
             </div>
+            <div class="d-flex" style="gap: 8px;">
+              <button class="s-icon-btn position-relative" @click="$router.push('/senior/alerts')" aria-label="Alerts" title="Alerts">
+                <i class="fas fa-bell"></i>
+                <span v-if="hasUrgentAlerts" class="position-absolute" style="top:8px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--s-danger);"></span>
+              </button>
+              <button class="s-icon-btn" @click="showEditProfile = true" :disabled="loadingStates.profile" aria-label="Edit profile" title="Edit profile">
+                <i class="fas fa-user-pen"></i>
+              </button>
+              <button class="s-icon-btn position-relative" @click="openSettings" aria-label="Settings" title="Settings">
+                <i class="fas fa-gear"></i>
+                <span v-if="pendingInvitations.length > 0" class="badge badge-danger position-absolute" style="top:-6px;right:-6px;">{{ pendingInvitations.length }}</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Urgent caregiver alert -->
+          <div v-if="hasUrgentAlerts" class="alert alert-danger d-flex align-items-center mt-4 mb-0" role="alert" style="gap: 12px;">
+            <i class="fas fa-triangle-exclamation fa-lg"></i>
+            <div class="flex-grow-1">
+              <strong>Your caregiver needs your attention</strong>
+              <div class="small">{{ highPriorityCaregiverAlerts.length }} urgent alert{{ highPriorityCaregiverAlerts.length > 1 ? 's' : '' }}</div>
+            </div>
+            <button class="btn btn-danger btn-sm" @click="$router.push('/alerts')">View</button>
           </div>
 
-          <!-- Main Action Buttons -->
-          <div class="row mt-4 gx-3 gy-3 justify-content-center mb-4">
-            <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="goToTutorial"
-                      style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <i class="fa fa-graduation-cap d-block mb-2" style="font-size: 1.5em;"></i>
-                App Tutorial
+          <!-- Emergency -->
+          <button class="s-sos mt-4" @click="triggerEmergency" aria-label="Emergency: alert my family now">
+            <span class="s-sos-icon"><i class="fas fa-phone-volume"></i></span>
+            <div class="flex-grow-1">
+              <strong>Emergency</strong>
+              <span>Alerts your family and caregivers with your location</span>
+            </div>
+            <i class="fas fa-chevron-right"></i>
+          </button>
+
+          <!-- Today -->
+          <h2 class="s-section-title"><i class="fas fa-sun text-muted"></i>Coming up today</h2>
+          <div class="s-card" style="padding: 8px;">
+            <div v-if="!reminders.length" class="d-flex align-items-center p-3" style="gap: 12px;">
+              <span class="s-tile-icon s-tone-green"><i class="fas fa-check"></i></span>
+              <div><strong>All done for now</strong><div class="small text-muted">No more reminders today.</div></div>
+            </div>
+            <div v-for="r in reminders.slice(0, 4)" :key="r.id" class="d-flex align-items-center p-2" style="gap: 12px; border-bottom: 1px solid var(--s-border);">
+              <span class="s-tile-icon s-tone-teal"><i class="fas fa-clock"></i></span>
+              <div class="flex-grow-1" style="min-width: 0;">
+                <strong class="d-block text-truncate">{{ r.title }}</strong>
+                <div class="small text-muted">{{ formatTime12(r.time) }}</div>
+              </div>
+              <button class="btn btn-outline-primary btn-sm" @click="markReminderDone(r.id)">
+                <i class="fas fa-check"></i>Done
               </button>
             </div>
-            
-            <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="startVoiceAssist" :disabled="loadingStates.voice"
-                      style="background: linear-gradient(45deg, #6f42c1, #563d7c); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <span v-if="loadingStates.voice" class="spinner-border spinner-border-sm d-block mb-2"></span>
-                <i v-else class="fa fa-microphone d-block mb-2" style="font-size: 1.5em;"></i>
-                AI Assistant
-              </button>
-            </div>
-            
-            <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4 position-relative overflow-hidden" @click="goToMedications"
-                      style="background: linear-gradient(45deg, #667eea, #764ba2); 
-                             color: white; 
-                             border: none; 
-                             box-shadow: 0 3px 6px rgba(0,0,0,0.2); 
-                             transition: all 0.3s ease;
-                             border-radius: 15px;"
-                      onmouseover="this.style.transform='translateY(-3px) scale(1.05)'; this.style.boxShadow='0 8px 20px rgba(102,126,234,0.4)'"
-                      onmouseout="this.style.transform='translateY(0) scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'">
-                <!-- Animated background effect -->
-                <div class="position-absolute top-0 start-0 w-100 h-100" 
-                     style="background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, transparent 50%, rgba(255,255,255,0.1) 100%); 
-                            transform: translateX(-100%); 
-                            transition: transform 0.6s ease;"
-                     onmouseover="this.style.transform='translateX(100%)'"
-                     onmouseout="this.style.transform='translateX(-100%)'"></div>
-                
-                <div class="position-relative">
-                  <div class="d-flex align-items-center justify-content-center mb-2">
-                    <i class="fa fa-pills me-2" style="font-size: 1.5em; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);"></i>
-                    <div v-if="medications.length" class="position-absolute top-0 end-0 translate-middle">
-                      <span class="badge rounded-pill bg-danger" 
-                            style="font-size: 0.7rem; 
-                                   box-shadow: 0 2px 8px rgba(220,53,69,0.4);
-                                   animation: pulse 2s infinite;">
-                        {{ medications.length }}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="fw-bold" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.3);">Medications</div>
-                  <small v-if="medications.length" class="text-white-50 mt-1 d-block">
-                    {{ medications.filter(m => getMedicationStatus(m).status === 'active').length }} active
-                  </small>
-                  <small v-else class="text-white-50 mt-1 d-block">
-                    No medications
-                  </small>
-                </div>
-              </button>
-            </div>
-            
-            <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="goToDailyActivities"
-                      style="background: linear-gradient(45deg, #20c997, #17a085); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <i class="fa fa-running d-block mb-2" style="font-size: 1.5em;"></i>
-                Daily Activities
-                <span v-if="reminders.length" class="badge bg-light text-dark ms-1">{{ reminders.length }}</span>
-              </button>
-            </div>
+            <button v-if="reminders.length > 4" class="btn btn-link btn-block" @click="goToDailyActivities">See all {{ reminders.length }}</button>
           </div>
 
-          <!-- Second Row Buttons -->
-          <div class="row gx-3 gy-3 justify-content-center">
-            <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="makeCall"
-                      style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <i class="fa fa-phone d-block mb-2" style="font-size: 1.5em;"></i>
-                Call
-              </button>
-            </div>
-            
-            <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="viewEvents"
-                      style="background: linear-gradient(45deg, #e83e8c, #d21d72); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <i class="fa fa-calendar d-block mb-2" style="font-size: 1.5em;"></i>
-                Events
-                <span v-if="events.length || acceptedEvents.length" class="badge bg-light text-dark ms-1">{{ events.length + acceptedEvents.length }}</span>
-              </button>
-            </div>
-            
-            <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="$router.push('/messages')"
-                      style="background: linear-gradient(45deg, #17a2b8, #138496); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <i class="fa fa-envelope d-block mb-2" style="font-size: 1.5em;"></i>
-                Messages
-                <span v-if="otherSystemMessages.length" class="badge bg-light text-dark ms-1">
-                  {{ otherSystemMessages.length }}
-                </span>
-              </button>
-            </div>
-            
-            <div class="col-6 col-md-3">
-              <button class="btn w-100 py-4" @click="goToExplore"
-                      style="background: linear-gradient(45deg, #6610f2, #520dc2); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); transition: all 0.3s ease;">
-                <i class="fa fa-compass d-block mb-2" style="font-size: 1.5em;"></i>
-                Explore
-              </button>
-            </div>
-          </div>
-
-          <!-- Emergency Button -->
-          <div class="mt-4">
-            <button class="btn btn-lg rounded-pill px-5 py-3" @click="triggerEmergency"
-                    style="background: linear-gradient(45deg, #dc3545, #c82333); color: white; border: none; box-shadow: 0 4px 8px rgba(0,0,0,0.3); font-weight: bold; transition: all 0.3s ease; animation: pulse 2s infinite;">
-              <i class="fa fa-exclamation-triangle me-2" style="font-size: 1.2em;"></i>
-              Emergency Button
+          <!-- Actions -->
+          <h2 class="s-section-title">Everything else</h2>
+          <div class="s-grid s-grid-4">
+            <button class="s-tile" @click="startVoiceAssist" :disabled="loadingStates.voice">
+              <span class="s-tile-icon s-tone-teal"><i class="fas fa-microphone"></i></span>
+              Talk to Saathi
+              <span class="s-tile-sub">Ask or set a reminder</span>
             </button>
-            <div class="mt-3">
-              <router-link to="/nearby-help" class="btn btn-lg btn-light rounded-pill px-4 shadow-sm">
-                <i class="fas fa-hospital mr-2 text-danger"></i>Nearby hospitals &amp; help
-              </router-link>
-            </div>
+            <button class="s-tile" @click="goToMedications">
+              <span class="s-tile-icon s-tone-blue"><i class="fas fa-pills"></i></span>
+              Medicines
+              <span class="s-tile-sub" v-if="medications.length">{{ medications.filter(m => getMedicationStatus(m).status === 'active').length }} active</span>
+              <span class="s-tile-sub" v-else>None yet</span>
+            </button>
+            <button class="s-tile" @click="goToDailyActivities">
+              <span class="s-tile-icon s-tone-green"><i class="fas fa-person-walking"></i></span>
+              Daily activities
+              <span class="s-tile-sub">{{ reminders.length }} left today</span>
+            </button>
+            <button class="s-tile" @click="makeCall">
+              <span class="s-tile-icon s-tone-blue"><i class="fas fa-video"></i></span>
+              Call family
+              <span class="s-tile-sub">Video call</span>
+            </button>
+            <button class="s-tile" @click="$router.push('/messages')">
+              <span class="s-tile-icon s-tone-amber"><i class="fas fa-comment-dots"></i></span>
+              Messages
+              <span class="s-tile-sub" v-if="otherSystemMessages.length">{{ otherSystemMessages.length }} new</span>
+              <span class="s-tile-sub" v-else>Family &amp; caregivers</span>
+            </button>
+            <button class="s-tile" @click="viewEvents">
+              <span class="s-tile-icon s-tone-red"><i class="fas fa-calendar-days"></i></span>
+              Events
+              <span class="s-tile-sub" v-if="events.length || acceptedEvents.length">{{ events.length + acceptedEvents.length }} upcoming</span>
+              <span class="s-tile-sub" v-else>Nearby events</span>
+            </button>
+            <router-link to="/nearby-help" class="s-tile">
+              <span class="s-tile-icon s-tone-red"><i class="fas fa-hospital"></i></span>
+              Nearby help
+              <span class="s-tile-sub">Hospitals, doctors</span>
+            </router-link>
+            <button class="s-tile" @click="goToExplore">
+              <span class="s-tile-icon s-tone-gray"><i class="fas fa-compass"></i></span>
+              Explore
+              <span class="s-tile-sub">News, weather, tips</span>
+            </button>
           </div>
+
+          <!-- Search -->
+          <form class="d-flex mt-4" style="gap: 8px;" @submit.prevent="performSearch">
+            <label for="dash-search" class="sr-only">Search</label>
+            <div class="s-input-icon flex-grow-1">
+              <i class="fas fa-magnifying-glass"></i>
+              <input id="dash-search" type="search" class="form-control" placeholder="Search medicines, events, appointments" v-model="searchQuery">
+            </div>
+            <button class="btn btn-outline-secondary" type="submit">Search</button>
+          </form>
+          <button class="btn btn-link mt-2" @click="goToTutorial"><i class="fas fa-graduation-cap"></i>How to use Saathi</button>
 
           <!-- Edit Profile Modal -->
           <div v-if="showEditProfile" class="modal fade show d-block" tabindex="-1" 

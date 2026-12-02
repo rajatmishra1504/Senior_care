@@ -3,15 +3,19 @@ Vue.component("homepage-component", {
     return {
       subheadline: "",
       fullText: "A one-stop solution for all the daily needs of Senior Citizens.",
-      testimonials: [
-        { text: "SAATHI has transformed how I manage my daily routine. The medication reminders and family connection features give me confidence and peace of mind.", author: "Dr. Meera Patel, 74" },
-        { text: "As a caregiver, SAATHI helps me coordinate with families seamlessly. The platform makes professional caregiving more efficient and compassionate.", author: "Nurse Anjali Singh, 45" },
-        { text: "My grandmother loves the AI assistant! It keeps her company and helps her remember important tasks. We feel more connected as a family now.", author: "Rohan Kumar, 28" },
-        { text: "The emergency support and health monitoring features saved my life during a medical episode. SAATHI is truly a lifeline for seniors.", author: "Mr. Suresh Gupta, 78" },
-        { text: "I was skeptical about technology, but SAATHI's simple interface and helpful reminders have made my golden years more independent and joyful.", author: "Mrs. Lakshmi Rao, 71" }
+      features: [
+        { icon: "fa-microphone", tone: "s-tone-teal", title: "Talk to Saathi", text: "Set reminders, ask about your medicines or find a doctor just by speaking, in Hindi or English." },
+        { icon: "fa-pills", tone: "s-tone-blue", title: "Never miss a medicine", text: "Reminders for medicines, walks and appointments. Caregivers are told if one is missed." },
+        { icon: "fa-phone", tone: "s-tone-red", title: "Help in one tap", text: "The emergency button alerts every family member with your location and your doctor's number." },
+        { icon: "fa-hospital", tone: "s-tone-amber", title: "Hospitals near you", text: "Nearest hospitals, doctors and pharmacies with distance, phone and directions." },
+        { icon: "fa-heart-pulse", tone: "s-tone-green", title: "An early heads-up", text: "Family see a daily health check and are alerted when a routine suddenly changes." },
+        { icon: "fa-video", tone: "s-tone-gray", title: "Stay close", text: "Messages and video calls with family and caregivers, all in one place." },
       ],
-      currentTestimonialIndex: 0,
-      isAnimating: false,
+      steps: [
+        { title: "Create accounts", text: "The senior and their family or caregiver each sign up, free." },
+        { title: "Connect", text: "Invite each other by email and set up reminders, medicines and the family doctor." },
+        { title: "Live with confidence", text: "Saathi reminds, listens and alerts family when help is needed." },
+      ],
       
       // AI Chatbot data
       showChatbot: false,
@@ -94,45 +98,8 @@ Vue.component("homepage-component", {
       ]
     };
   },
-  mounted() {
-    this.startTypewriter();
-    this.startTestimonialAnimation();
-  },
+  mounted() {},
   methods: {
-    startTypewriter() {
-      let i = 0;
-      const interval = setInterval(() => {
-        if (i < this.fullText.length) {
-          this.subheadline += this.fullText.charAt(i);
-          i++;
-        } else {
-          clearInterval(interval);
-        }
-      }, 50);
-    },
-    startTestimonialAnimation() {
-      setInterval(() => {
-        if (this.isAnimating) return;
-        this.isAnimating = true;
-
-        gsap.to(".testimonial-card", {
-          opacity: 0,
-          x: -50,
-          duration: 0.5,
-          ease: "power2.in",
-          onComplete: () => {
-            this.currentTestimonialIndex = (this.currentTestimonialIndex + 1) % this.testimonials.length;
-            gsap.fromTo(
-              ".testimonial-card",
-              { opacity: 0, x: 50 },
-              { opacity: 1, x: 0, duration: 0.5, ease: "power2.out", onComplete: () => (this.isAnimating = false) }
-            );
-          }
-        });
-      }, 4000);
-    },
-    
-    // AI Chatbot Methods
     toggleChatbot() {
       this.showChatbot = !this.showChatbot;
       if (this.showChatbot) {
@@ -233,269 +200,118 @@ Vue.component("homepage-component", {
     }
   },
   template: `
-    <div class="homepage-container" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #a8edea 50%, #fed6e3 75%, #c2e9fb 100%); background-size: 400% 400%; animation: gradientShift 15s ease infinite; min-height: 100vh; position: relative; overflow-x: hidden;">
-      
-      <!-- Animated Background Elements -->
-      <div class="floating-elements">
-        <div class="floating-circle circle1"></div>
-        <div class="floating-circle circle2"></div>
-        <div class="floating-circle circle3"></div>
-        <div class="floating-triangle triangle1"></div>
-        <div class="floating-triangle triangle2"></div>
-      </div>
-      
-      <!-- Overlay for better content readability -->
-      <div class="gradient-overlay"></div>
-      
-      <!-- Top Section: Single Unified Container -->
-      <div class="container-fluid py-4" style="position: relative; z-index: 10;">
-        <div class="row justify-content-center">
-          <div class="col-lg-10 col-xl-9">
-            <!-- Single Main Container with Enhanced Glass Effect -->
-            <div class="main-content-container p-5 shadow-lg fade-in" 
-                 style="background: rgba(255, 255, 255, 0.25); border-radius: 25px; backdrop-filter: blur(20px); border: 2px solid rgba(255, 255, 255, 0.3); box-shadow: 0 20px 40px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.4); position: relative;">
-              
-              <!-- Glass Morphism Border Effect -->
-              <div class="glass-border-effect"></div>
-              
-              <div class="row g-4">
-                <!-- Left Side - Welcome Message + Testimonials -->
-                <div class="col-lg-8">
-                  <!-- Welcome Section -->
-                  <div class="welcome-section text-center mb-4">
-                    <h1 class="display-4 fw-bold mb-3" style="background: linear-gradient(45deg, #667eea, #764ba2); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-shadow: 0 4px 8px rgba(0,0,0,0.1);">
-                      Welcome to <span style="background: linear-gradient(45deg, #f0932b, #eb4d4b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">SAATHI</span>
-                    </h1>
-                    <p class="lead mb-4 typewriter" style="font-size: 1.25rem; color: #2c3e50; text-shadow: 0 2px 4px rgba(255,255,255,0.8);">{{ subheadline }}</p>
-                    
-                    <div class="d-flex justify-content-center gap-8 flex-wrap mb-4">
-                      <router-link to="/know-more" class="btn btn-lg fw-semibold px-4 enhanced-btn me-4"
-                        style="background: linear-gradient(45deg, #667eea, #764ba2); color: white; border: none; border-radius: 15px; box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4); transition: all 0.3s ease; position: relative; overflow: hidden;">
-                        <span style="position: relative; z-index: 2;">Know More</span>
-                      </router-link>
-                      <router-link to="/terms" class="btn btn-lg fw-semibold px-4 enhanced-btn"
-                        style="background: linear-gradient(45deg, #a8edea, #fed6e3); color: #2c3e50; border: none; border-radius: 15px; box-shadow: 0 10px 25px rgba(168, 237, 234, 0.4); transition: all 0.3s ease; position: relative; overflow: hidden;">
-                        <span style="position: relative; z-index: 2;">Terms & Conditions</span>
-                      </router-link>
-                    </div>
-                  </div>
-
-                  <!-- Testimonials Section -->
-                  <div class="testimonials-section">
-                    <h4 class="mb-3 fw-semibold text-center" style="color: #2c3e50; text-shadow: 0 2px 4px rgba(255,255,255,0.8);">What Our Users Say</h4>
-                    <div class="testimonial-card text-center p-4" 
-                      style="background: rgba(255, 255, 255, 0.35); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.4); transition: all 0.3s ease; box-shadow: 0 8px 25px rgba(0,0,0,0.1);">
-                      <p class="fs-6 mb-3 fw-normal" style="color: #2c3e50;">"{{ testimonials[currentTestimonialIndex].text }}"</p>
-                      <h6 class="fw-semibold mb-0" style="color: #667eea;">- {{ testimonials[currentTestimonialIndex].author }}</h6>
-                    </div>
-                  </div>
+    <main>
+      <div class="s-page">
+        <!-- Hero -->
+        <section class="s-hero row align-items-center">
+          <div class="col-lg-6 mb-4 mb-lg-0">
+            <div class="s-eyebrow mb-2">Senior care, together</div>
+            <h1>Everyday help for seniors, <em>peace of mind</em> for family.</h1>
+            <p class="s-lead mt-3">Reminders for medicines, a voice assistant that speaks Hindi and English,
+              one-tap emergency help, and an early heads-up for family when something seems off.</p>
+            <div class="d-flex flex-wrap mt-4" style="gap: 10px;">
+              <router-link to="/register" class="btn btn-primary btn-lg">Get started, it's free</router-link>
+              <router-link to="/login" class="btn btn-outline-secondary btn-lg">Log in</router-link>
+            </div>
+            <div class="d-flex flex-wrap mt-4" style="gap: 8px;">
+              <span class="s-chip"><i class="fas fa-language"></i>Hindi &amp; English</span>
+              <span class="s-chip"><i class="fas fa-mobile-screen-button"></i>Android &amp; web</span>
+              <span class="s-chip"><i class="fas fa-text-height"></i>Large, clear text</span>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="s-hero-art" aria-hidden="true">
+              <div class="s-card" style="max-width: 380px; margin: 0 auto;">
+                <div class="s-hello mb-3">
+                  <img src="/static/senior1.jpeg" alt="" class="s-avatar" style="width:52px;height:52px;">
+                  <div><div class="small text-muted">Good morning</div><strong style="font-size:1.15rem;">Your day at a glance</strong></div>
                 </div>
-                
-                <!-- Right Side - AI Chatbot -->
-                <div class="col-lg-4">
-                  <div class="chatbot-section h-100">
-                    <!-- Chatbot Header -->
-                    <div class="chatbot-header text-center mb-3">
-                      <div class="saathi-avatar mb-3" style="position: relative;">
-                        <div class="avatar-glow"></div>
-                        <img src="/static/CH4G1APCHW.gif" 
-                             alt="Saathi AI" 
-                             class="avatar-gif"
-                             style="width: 100px; height: 100px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.8); box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3); position: relative; z-index: 2;">
-                      </div>
-                      <h4 class="fw-bold mb-2" style="background: linear-gradient(45deg, #667eea, #764ba2); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">Saathi AI</h4>
-                      <p class="text-muted mb-3" style="font-size: 0.9rem; color: #2c3e50 !important;">Your Personal Assistant</p>
-                      <button @click="toggleChatbot" 
-                              class="btn btn-primary fw-semibold px-3 enhanced-chat-btn"
-                              style="background: linear-gradient(45deg, #667eea, #764ba2); border: none; border-radius: 15px; box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4); font-size: 0.9rem; transition: all 0.3s ease; position: relative; overflow: hidden;">
-                        <span style="position: relative; z-index: 2;">
-                          <i class="fas fa-comments me-2"></i>
-                          {{ showChatbot ? 'Hide Chat' : 'Let me help you!' }}
-                        </span>
-                      </button>
-                    </div>
-                    
-                    <!-- Chatbot Interface -->
-                    <div v-if="showChatbot" class="chatbot-interface" 
-                         style="background: rgba(255, 255, 255, 0.9); border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.15); backdrop-filter: blur(20px); border: 2px solid rgba(255, 255, 255, 0.3);">
-                      
-                      <!-- Chat Header -->
-                      <div class="chat-header p-3 border-bottom" 
-                           style="background: linear-gradient(45deg, #667eea, #764ba2); color: white; border-radius: 18px 18px 0 0; position: relative; overflow: hidden;">
-                        <div class="chat-header-glow"></div>
-                        <div class="d-flex align-items-center" style="position: relative; z-index: 2;">
-                          <div class="status-dot me-2" style="width: 6px; height: 6px; background: #4CAF50; border-radius: 50%; animation: pulse 2s infinite;"></div>
-                          <span class="fw-semibold" style="font-size: 0.9rem;">Saathi AI - Online</span>
-                        </div>
-                      </div>
-                      
-                      <!-- Suggestion Questions (shown when chat is empty) -->
-                      <div v-if="chatMessages.length <= 1" class="suggestion-questions p-3" 
-                           style="background: linear-gradient(45deg, rgba(168, 237, 234, 0.1), rgba(254, 214, 227, 0.1)); border-bottom: 1px solid rgba(0,0,0,0.05);">
-                        <p class="text-muted mb-3" style="font-size: 0.85rem; color: #2c3e50 !important;">Quick questions to get started:</p>
-                        <div class="d-grid gap-2">
-                          <button v-for="question in suggestionQuestions" 
-                                  :key="question.id"
-                                  @click="sendSuggestion(question.text)"
-                                  class="btn btn-outline-primary btn-sm text-start suggestion-btn"
-                                  style="border-radius: 20px; font-size: 0.8rem; padding: 8px 15px; border-color: #667eea; color: #667eea; transition: all 0.3s ease; position: relative; overflow: hidden;">
-                            <span style="position: relative; z-index: 2;">
-                              <i :class="question.icon" class="me-2"></i>
-                              {{ question.text }}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                      
-                      <!-- Chat Messages -->
-                      <div ref="chatMessages" class="chat-messages p-3" 
-                           :style="chatMessages.length <= 1 ? 'height: 200px; overflow-y: auto;' : 'height: 250px; overflow-y: auto;'">
-                        <div v-for="(message, index) in chatMessages" :key="index" 
-                             class="message mb-3" 
-                             :class="{ 'user-message': !message.isBot, 'bot-message': message.isBot }">
-                          <div class="d-flex" :class="{ 'justify-content-end': !message.isBot }">
-                            <div class="message-bubble p-2" 
-                                 :style="message.isBot ? 
-                                   'background: linear-gradient(45deg, #e3f2fd, #bbdefb); border-radius: 16px 16px 16px 4px; max-width: 85%; font-size: 0.85rem; white-space: pre-line;' : 
-                                   'background: linear-gradient(45deg, #6a11cb, #2575fc); color: white; border-radius: 16px 16px 4px 16px; max-width: 85%; font-size: 0.85rem;'">
-                              <p class="mb-1">{{ message.text }}</p>
-                              <small class="opacity-75" style="font-size: 0.7rem;">{{ message.time }}</small>
-                            </div>
-                          </div>
-                        </div>
-                        
-                        <!-- Typing Indicator -->
-                        <div v-if="isTyping" class="typing-indicator mb-3">
-                          <div class="d-flex">
-                            <div class="message-bubble p-2" 
-                                 style="background: linear-gradient(45deg, #e3f2fd, #bbdefb); border-radius: 16px 16px 16px 4px; max-width: 85%;">
-                              <div class="typing-dots">
-                                <span></span><span></span><span></span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <!-- Chat Input -->
-                      <div class="chat-input p-3 border-top">
-                        <div class="input-group">
-                          <input v-model="userMessage" 
-                                 @keypress.enter="sendMessage"
-                                 type="text" 
-                                 class="form-control form-control-sm" 
-                                 placeholder="Type your message..."
-                                 style="border-radius: 20px 0 0 20px; border: 1px solid #ddd; font-size: 0.85rem;">
-                          <button @click="sendMessage" 
-                                  class="btn btn-primary btn-sm" 
-                                  style="background: linear-gradient(45deg, #6a11cb, #2575fc); border: none; border-radius: 0 20px 20px 0;">
-                            <i class="fas fa-paper-plane"></i>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <div class="d-flex align-items-center p-2 mb-2" style="gap:12px;background:var(--s-surface-2);border-radius:12px;">
+                  <span class="s-tile-icon s-tone-teal" style="width:38px;height:38px;"><i class="fas fa-pills"></i></span>
+                  <div class="flex-grow-1"><strong>BP tablet</strong><div class="small text-muted">8:00 AM</div></div>
+                  <span class="badge badge-success">Done</span>
+                </div>
+                <div class="d-flex align-items-center p-2 mb-2" style="gap:12px;background:var(--s-surface-2);border-radius:12px;">
+                  <span class="s-tile-icon s-tone-blue" style="width:38px;height:38px;"><i class="fas fa-person-walking"></i></span>
+                  <div class="flex-grow-1"><strong>Evening walk</strong><div class="small text-muted">6:00 PM</div></div>
+                  <span class="badge badge-secondary">Later</span>
+                </div>
+                <div class="d-flex align-items-center p-2 mb-3" style="gap:12px;background:var(--s-surface-2);border-radius:12px;">
+                  <span class="s-tile-icon s-tone-amber" style="width:38px;height:38px;"><i class="fas fa-microphone"></i></span>
+                  <div class="flex-grow-1 small">"Remind me to call my son at 7"</div>
+                </div>
+                <div class="s-sos" style="padding:12px 16px;">
+                  <span class="s-sos-icon" style="width:40px;height:40px;font-size:1.1rem;"><i class="fas fa-phone"></i></span>
+                  <div><strong style="font-size:1.05rem;">Emergency</strong><span>Alerts family with your location</span></div>
                 </div>
               </div>
             </div>
+          </div>
+        </section>
+
+        <!-- Features -->
+        <h2 class="s-section-title" style="margin-top: 40px;">What Saathi does</h2>
+        <div class="s-grid s-grid-3">
+          <div class="s-card s-feature" v-for="f in features" :key="f.title">
+            <span class="s-tile-icon" :class="f.tone"><i class="fas" :class="f.icon"></i></span>
+            <h3>{{ f.title }}</h3>
+            <p>{{ f.text }}</p>
           </div>
         </div>
-      </div>
 
-      <!-- Bottom Section: Explore Features -->
-      <div class="container-fluid py-4 mt-4" style="position: relative; z-index: 10;">
-        <div class="explore-section">
-          <!-- Explore Header -->
-          <div class="text-center mb-5">
-            <h2 class="fw-bold mb-3" style="background: linear-gradient(45deg, #667eea, #764ba2); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-shadow: 0 4px 8px rgba(0,0,0,0.1);">Explore & Discover</h2>
-            <p class="fs-5" style="color: #2c3e50; text-shadow: 0 2px 4px rgba(255,255,255,0.8);">Stay informed, healthy, and connected</p>
-          </div>
-          
-          <div class="row g-4">
-            <!-- Weather Widget -->
-            <div class="col-lg-3 col-md-6">
-              <div class="content-card h-100 explore-card" 
-                   style="background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(168, 237, 234, 0.3) 100%); border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.15); backdrop-filter: blur(20px); border: 2px solid rgba(255, 255, 255, 0.3); transition: all 0.3s ease;">
-                <div class="card-body text-center p-4">
-                  <div class="weather-icon mb-3" style="font-size: 3.5rem; text-shadow: 0 4px 8px rgba(0,0,0,0.1);">{{ weatherData.icon }}</div>
-                  <h4 class="fw-bold" style="background: linear-gradient(45deg, #667eea, #764ba2); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">{{ weatherData.temperature }}</h4>
-                  <p class="mb-1" style="color: #2c3e50;">{{ weatherData.condition }}</p>
-                  <small style="color: #667eea;">{{ weatherData.location }}</small>
-                </div>
-              </div>
-            </div>
-            
-            <!-- Daily Quote -->
-            <div class="col-lg-3 col-md-6">
-              <div class="content-card h-100 explore-card" 
-                   style="background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(254, 214, 227, 0.3) 100%); border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.15); backdrop-filter: blur(20px); border: 2px solid rgba(255, 255, 255, 0.3); transition: all 0.3s ease;">
-                <div class="card-body p-4">
-                  <div class="text-center mb-3">
-                    <i class="fas fa-quote-right" style="font-size: 2.5rem; background: linear-gradient(45deg, #667eea, #764ba2); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; opacity: 0.8;"></i>
-                  </div>
-                  <p class="mb-3 font-italic text-center" style="color: #2c3e50;">"{{ dailyQuote.text }}"</p>
-                  <p class="text-center mb-0"><small style="color: #667eea;">- {{ dailyQuote.author }}</small></p>
-                </div>
-              </div>
-            </div>
-            
-            <!-- Health Tips -->
-            <div class="col-lg-3 col-md-6">
-              <div class="content-card h-100 explore-card" 
-                   style="background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(102, 126, 234, 0.2) 100%); border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.15); backdrop-filter: blur(20px); border: 2px solid rgba(255, 255, 255, 0.3); transition: all 0.3s ease;">
-                <div class="card-body p-4">
-                  <div class="d-flex align-items-center mb-3">
-                    <i class="fas fa-heartbeat me-2" style="color: #e74c3c; font-size: 2rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));"></i>
-                    <h5 class="fw-bold mb-0" style="background: linear-gradient(45deg, #667eea, #764ba2); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">Health Tip</h5>
-                  </div>
-                  <p class="mb-3" style="color: #2c3e50;">{{ getRandomTip() }}</p>
-                  <div class="text-center">
-                    <button class="btn btn-sm enhanced-small-btn" @click="$forceUpdate()"
-                            style="background: linear-gradient(45deg, #a8edea, #fed6e3); color: #2c3e50; border: none; border-radius: 15px; padding: 6px 15px; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(168, 237, 234, 0.3);">
-                      <i class="fas fa-sync-alt me-1"></i> New Tip
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <!-- News Articles Preview -->
-            <div class="col-lg-3 col-md-6">
-              <div class="content-card h-100 explore-card" 
-                   style="background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(118, 75, 162, 0.2) 100%); border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.15); backdrop-filter: blur(20px); border: 2px solid rgba(255, 255, 255, 0.3); transition: all 0.3s ease;">
-                <div class="card-body p-4">
-                  <div class="d-flex align-items-center mb-3">
-                    <i class="fas fa-newspaper me-2" style="color: #3498db; font-size: 1.8rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));"></i>
-                    <h5 class="fw-bold mb-0" style="background: linear-gradient(45deg, #667eea, #764ba2); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">Health News</h5>
-                  </div>
-                  
-                  <div class="article-preview" v-for="article in newsArticles.slice(0, 1)" :key="article.id" 
-                       @click="openArticle(article)"
-                       class="mb-3 p-3 rounded cursor-pointer"
-                       style="background: rgba(102, 126, 234, 0.08); border: 1px solid rgba(102, 126, 234, 0.15); transition: all 0.3s ease; border-radius: 15px;"
-                       onmouseover="this.style.background='rgba(102, 126, 234, 0.15)'; this.style.transform='translateY(-2px)'"
-                       onmouseout="this.style.background='rgba(102, 126, 234, 0.08)'; this.style.transform='translateY(0)'">
-                    <div class="d-flex">
-                      <img :src="article.image" 
-                           :alt="article.title"
-                           class="me-3 rounded" 
-                           style="width: 50px; height: 50px; object-fit: cover; border-radius: 10px !important;">
-                      <div class="flex-grow-1">
-                        <h6 class="fw-semibold mb-1" style="font-size: 0.85rem; color: #2c3e50;">{{ article.title }}</h6>
-                        <small style="color: #667eea;">{{ article.category }}</small>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div class="text-center">
-                    <small style="color: #2c3e50; opacity: 0.7;">No login required • Free access</small>
-                  </div>
-                </div>
-              </div>
-            </div>
+        <!-- How it works -->
+        <h2 class="s-section-title" style="margin-top: 40px;">How it works</h2>
+        <div class="s-grid s-grid-3">
+          <div class="s-card" v-for="(step, i) in steps" :key="step.title">
+            <div class="s-eyebrow">Step {{ i + 1 }}</div>
+            <h3 class="h5 mt-2 mb-1">{{ step.title }}</h3>
+            <p class="mb-0">{{ step.text }}</p>
           </div>
         </div>
+
+        <!-- Ask Saathi AI -->
+        <section class="s-card mt-5">
+          <div class="d-flex align-items-center flex-wrap" style="gap: 14px;">
+            <span class="s-tile-icon s-tone-teal"><i class="fas fa-robot"></i></span>
+            <div class="flex-grow-1">
+              <h2 class="h4 mb-1">Questions? Ask Saathi AI</h2>
+              <p class="mb-0">Learn what Saathi can do before you sign up.</p>
+            </div>
+            <button class="btn btn-outline-primary" @click="toggleChatbot">
+              {{ showChatbot ? 'Close chat' : 'Start a chat' }}
+            </button>
+          </div>
+          <div v-if="showChatbot" class="mt-3">
+            <div v-if="chatMessages.length <= 1" class="d-flex flex-wrap mb-3" style="gap: 8px;">
+              <button v-for="q in suggestionQuestions" :key="q.id" class="btn btn-sm btn-outline-secondary" @click="sendSuggestion(q.text)">
+                <i :class="q.icon"></i>{{ q.text }}
+              </button>
+            </div>
+            <div ref="chatMessages" style="max-height: 320px; overflow-y: auto; background: var(--s-surface-2); border-radius: 12px; padding: 12px;">
+              <div v-for="(m, i) in chatMessages" :key="i" class="d-flex mb-2" :class="m.isBot ? '' : 'justify-content-end'">
+                <div :style="{ maxWidth: '85%', whiteSpace: 'pre-line', padding: '10px 14px', borderRadius: '14px',
+                               background: m.isBot ? 'var(--s-surface)' : 'var(--s-primary)', color: m.isBot ? 'var(--s-text)' : '#fff',
+                               border: m.isBot ? '1px solid var(--s-border)' : 'none' }">{{ m.text }}</div>
+              </div>
+              <div v-if="isTyping" class="small text-muted">Saathi is typing...</div>
+            </div>
+            <form class="d-flex mt-2" style="gap: 8px;" @submit.prevent="sendMessage">
+              <label for="landing-chat" class="sr-only">Your question</label>
+              <input id="landing-chat" v-model="userMessage" class="form-control" placeholder="Type your question">
+              <button class="btn btn-primary" type="submit" aria-label="Send"><i class="fas fa-paper-plane"></i></button>
+            </form>
+          </div>
+        </section>
       </div>
-    </div>
+
+      <footer class="s-footer">
+        <div class="mb-2">
+          <router-link to="/know-more">About</router-link>
+          <router-link to="/terms">Terms</router-link>
+          <router-link to="/delete-account">Delete account</router-link>
+        </div>
+        Saathi is not a medical service. In an emergency call 112 or 108.
+      </footer>
+    </main>
   `,
 });

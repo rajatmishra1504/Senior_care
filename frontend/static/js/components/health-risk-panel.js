@@ -37,13 +37,16 @@ Vue.component("health-risk-panel", {
         insufficient_data: { label: "Learning routine", cls: "secondary", icon: "fa-hourglass-half" },
       }[level] || { label: level, cls: "secondary", icon: "fa-question" };
     },
+    levelColor(level) {
+      return { high: "var(--s-danger)", medium: "var(--s-warning)", low: "var(--s-success)" }[level] || "var(--s-border)";
+    },
     barHeight(day) {
       return day.total ? Math.max(8, Math.round((day.done / day.total) * 40)) : 4;
     },
     barColor(day) {
-      if (!day.total) return "#dee2e6";
+      if (!day.total) return "var(--s-border)";
       const rate = day.done / day.total;
-      return rate >= 0.8 ? "#28a745" : rate >= 0.5 ? "#ffc107" : "#dc3545";
+      return rate >= 0.8 ? "var(--s-success)" : rate >= 0.5 ? "#d97706" : "var(--s-danger)";
     },
     barTitle(day) {
       return day.date + ": " + (day.total ? day.done + " of " + day.total + " done" : "no reminders");
@@ -53,8 +56,8 @@ Vue.component("health-risk-panel", {
     },
   },
   template: `
-    <div class="container mt-4">
-      <div class="bg-white p-4 rounded shadow-sm border">
+    <div class="s-page" style="padding-top: 8px; padding-bottom: 0;">
+      <div class="s-card">
         <div class="mb-3">
           <h4 class="mb-1"><i class="fas fa-heartbeat text-danger mr-2"></i>Health check</h4>
           <small class="text-muted">Based on each senior's own daily routine</small>
@@ -65,7 +68,7 @@ Vue.component("health-risk-panel", {
           Connect with a senior to see how their routine is going.
         </div>
         <div v-for="s in seniors" :key="s.senior_id"
-             class="border rounded p-3 mb-3" :class="'border-' + levelInfo(s.level).cls">
+             class="rounded p-3 mb-3" :style="{ border: '1.5px solid var(--s-border)', borderLeft: '6px solid ' + levelColor(s.level) }">
           <div class="d-flex justify-content-between align-items-center flex-wrap">
             <h5 class="mb-1">{{ s.senior_name }}</h5>
             <span class="badge p-2" :class="'badge-' + levelInfo(s.level).cls" style="font-size: 0.95rem;">

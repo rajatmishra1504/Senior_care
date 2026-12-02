@@ -85,6 +85,16 @@ daughter, caregiver and so on).
 - **Delete account** from Settings or from the public `/delete-account`
   page, as Google Play requires.
 
+### Design
+- One design system for the whole app (`frontend/static/css/saathi.css`):
+  calm teal palette, Inter + Noto Sans Devanagari fonts, large text and
+  44px+ touch targets, consistent cards, buttons and forms.
+- App bar on every screen and a bottom tab bar on phones (Home, Assistant or
+  Explore/Alerts, **Help** in red, Messages, Settings), different per role.
+- Light and dark mode (follows the phone, or the switch in the app bar).
+- Senior display settings scale the whole app: text size (small to extra
+  large), accent colour, and a high-contrast mode.
+
 ### Android app
 - Capacitor app in `mobile/` that opens your hosted Saathi server, with
   microphone, camera and location permissions, an offline page and app icons.

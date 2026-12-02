@@ -439,102 +439,56 @@ this.emergencyNotification = {
   },
   template: `
     <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%);">
-      <!-- Welcome Message -->
-      <div v-if="emergencyNotification" class="alert alert-danger">
-  Emergency from {{ emergencyNotification.seniorName }}!
-  <button @click="joinEmergencyCall">Join Emergency Call</button>
-  <a v-if="emergencyNotification.mapsUrl" :href="emergencyNotification.mapsUrl" target="_blank" rel="noopener" class="btn btn-sm btn-light ml-2">See location on map</a>
-  <button @click="emergencyNotification=null">Dismiss</button>
-</div>
-      <div class="container mt-4">
-        <div class="bg-light p-4 rounded shadow-sm border" style="min-height: 120px; background: linear-gradient(120deg,rgb(237, 180, 240) 0%,rgb(115, 155, 211) 100%);">
-          <div class="d-flex">
-            <!-- Profile Image on the Left (Enlarged) -->
-            <div class="me-4">
-              <img :src="user.profile_pic || '/static/profile-placeholder.png'" class="rounded-circle border border-3 border-white shadow" width="100" height="100" alt="Profile">
-            </div>
-            <!-- Welcome Message and Buttons Centered -->
-            <div class="flex-grow-1 d-flex flex-column justify-content-center align-items-center text-center">
-              <h3 class="font-weight-bold text-dark mb-3">Welcome, {{ user.username ? user.username : '...' }}!</h3>
-              <div class="d-flex justify-content-center align-items-center">
-                <button class="btn btn-sm" 
-                        style="background: linear-gradient(45deg, #6c757d, #495057); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
-                        onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
-                        onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
-                        @click="showEditProfile = true">
-                  <i class="fa fa-edit me-1"></i> Edit Profile
-                </button>
-                <!-- Proper spacer between buttons -->
-                <div class="mx-3"></div>
-                <button class="btn btn-sm" 
-                        style="background: linear-gradient(45deg, #17a2b8, #138496); color: white; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); padding: 10px 20px; min-width: 130px; transition: all 0.3s ease;"
-                        onmouseover="this.style.transform='scale(1.1)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
-                        onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'"
-                        @click="openSettings">
-                  <i class="fa fa-cog me-1"></i> Settings
-                </button>
-              </div>
+      <div class="s-page" style="padding-bottom: 0;">
+        <!-- Emergency from a senior -->
+        <div v-if="emergencyNotification" class="alert alert-danger d-flex align-items-center flex-wrap" role="alert" style="gap: 10px;">
+          <i class="fas fa-triangle-exclamation fa-lg"></i>
+          <strong class="flex-grow-1">Emergency from {{ emergencyNotification.seniorName }}</strong>
+          <button class="btn btn-danger btn-sm" @click="joinEmergencyCall"><i class="fas fa-video"></i>Join call</button>
+          <a v-if="emergencyNotification.mapsUrl" :href="emergencyNotification.mapsUrl" target="_blank" rel="noopener" class="btn btn-outline-danger btn-sm"><i class="fas fa-location-dot"></i>Location</a>
+          <button class="btn btn-link btn-sm text-danger" @click="emergencyNotification=null">Dismiss</button>
+        </div>
+
+        <section class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 12px;">
+          <div class="s-hello">
+            <img :src="user.profile_pic || '/static/profile-placeholder.png'" class="s-avatar" alt="">
+            <div>
+              <div class="small text-muted">Caregiver dashboard</div>
+              <h1>{{ user.username || '...' }}</h1>
             </div>
           </div>
+          <div class="d-flex" style="gap: 8px;">
+            <button class="s-icon-btn" @click="showEditProfile = true" aria-label="Edit profile" title="Edit profile"><i class="fas fa-user-pen"></i></button>
+            <button class="s-icon-btn" @click="openSettings" aria-label="Settings" title="Settings"><i class="fas fa-gear"></i></button>
+          </div>
+        </section>
+
+        <div class="s-grid s-grid-4 mt-4">
+          <button class="s-tile" @click="handleEmergencyAlerts">
+            <span class="s-tile-icon s-tone-red"><i class="fas fa-triangle-exclamation"></i></span>
+            Emergencies
+            <span class="s-tile-sub">{{ emergencyCount > 0 ? emergencyCount + ' new' : 'None right now' }}</span>
+          </button>
+          <button class="s-tile" @click="goToChatMessages">
+            <span class="s-tile-icon s-tone-blue"><i class="fas fa-comment-dots"></i></span>
+            Messages
+            <span class="s-tile-sub">Chat with your seniors</span>
+          </button>
+          <button class="s-tile" @click="toggleMessageAlerts">
+            <span class="s-tile-icon s-tone-amber"><i class="fas fa-bell"></i></span>
+            Alerts
+            <span class="s-tile-sub">{{ messageCount > 0 ? messageCount + ' unread' : 'All caught up' }}</span>
+          </button>
+          <button class="s-tile" @click="openInvitationsModal">
+            <span class="s-tile-icon s-tone-green"><i class="fas fa-user-plus"></i></span>
+            Invitations
+            <span class="s-tile-sub">{{ pendingInvitationsCount > 0 ? pendingInvitationsCount + ' waiting' : 'Connect with seniors' }}</span>
+          </button>
         </div>
       </div>
 
       <!-- Health-risk overview of connected seniors -->
       <health-risk-panel></health-risk-panel>
-
-      <!-- Alert Buttons -->
-      
-      <div class="container mt-4">
-        <div class="d-flex justify-content-center gap-5 flex-wrap" style="padding: 0 20px;">
-          <button class="btn position-relative mx-2" 
-                  style="background: linear-gradient(45deg, red, red); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 8px;"
-                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
-                  @click="handleEmergencyAlerts">
-            <i class="fa fa-exclamation-triangle me-2"></i> Emergency Alerts
-            <span v-if="emergencyCount > 0"
-                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning">
-              {{ emergencyCount }}
-            </span>
-          </button>
-          
-          <button class="btn position-relative mx-2" 
-                  style="background: linear-gradient(45deg, #007bff, #0056b3); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 8px;"
-                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
-                  @click="goToChatMessages">
-            <i class="fa fa-comments me-2"></i> Chat Messages
-            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success">
-              <i class="fas fa-bolt" style="font-size: 8px;"></i>
-            </span>
-          </button>
-          
-          <button class="btn position-relative mx-2" 
-                  style="background: linear-gradient(45deg, #e0a800, #e0a800); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 8px;"
-                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
-                  @click="toggleMessageAlerts">
-            <i class="fa fa-envelope me-2"></i> Message Alerts
-            <span v-if="messageCount > 0"
-                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-              {{ messageCount }}
-            </span>
-          </button>
-          
-          <button class="btn position-relative mx-2" 
-                  style="background: linear-gradient(45deg, #28a745, #20c997); color: white; border: none; box-shadow: 0 3px 6px rgba(0,0,0,0.2); padding: 12px 24px; transition: all 0.3s ease; margin: 8px;"
-                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 3px 6px rgba(0,0,0,0.2)'"
-                  @click="openInvitationsModal">
-            <i class="fa fa-user-plus me-2"></i> Invitations
-            <span v-if="pendingInvitationsCount > 0"
-                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger pulse-animation"
-                  style="font-size: 0.75rem; min-width: 20px; animation: pulse 2s infinite;">
-              {{ pendingInvitationsCount }}
-            </span>
-          </button>
-        </div>
-      </div>
 
       <!-- Message Alerts Panel -->
       <div v-if="showMessageAlerts" class="container mt-4">

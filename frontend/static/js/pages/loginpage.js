@@ -4,11 +4,19 @@ Vue.component("loginpage-component", {
       email: "",
       password: "",
       errorMessage: "",
+      showPassword: false,
+      busy: false,
     };
   },
   methods: {
     login: function () {
       var self = this;
+      if (!this.email || !this.password) {
+        this.errorMessage = "Please enter your email and password.";
+        return;
+      }
+      this.errorMessage = "";
+      this.busy = true;
       fetch("/api/v1/auth/login", {
         method: "POST",
         headers: {
@@ -46,36 +54,53 @@ Vue.component("loginpage-component", {
                 window.location.href = "/senior/dashboard";
               }
             } else {
-              self.errorMessage = data.error || "Invalid credentials!";
+              self.busy = false;
+              self.errorMessage = data.error === "Invalid credentials" ? "That email and password don't match. Please try again." : (data.error || "Couldn't log in.");
             }
           });
         })
         .catch(function () {
-          self.errorMessage = "An error occurred. Please try again.";
+          self.busy = false;
+          self.errorMessage = "Couldn't reach Saathi. Check your internet connection and try again.";
         });
     },
   },
   template: `
-    <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); display: flex; align-items: center; justify-content: center;">
-      <div class="p-5 shadow-lg text-center"
-           style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.15); max-width: 400px; width: 90%;">
-        <h2 class="fw-bold text-dark mb-4">Login</h2>
-        <form @submit.prevent="login">
-          <div class="form-group text-left">
-            <label for="email" class="fw-semibold">Email Address</label>
-            <input v-model="email" type="email" class="form-control" id="email" required>
+    <main class="s-auth">
+      <div class="s-auth-card">
+        <img src="/static/logo.png" alt="" class="s-auth-logo">
+        <h1>Welcome back</h1>
+        <p class="s-sub">Log in to Saathi to see your day, your family and your reminders.</p>
+        <form @submit.prevent="login" novalidate>
+          <div class="form-group">
+            <label for="email">Email</label>
+            <div class="s-input-icon">
+              <i class="fas fa-envelope"></i>
+              <input v-model="email" type="email" class="form-control form-control-lg" id="email" autocomplete="email" required>
+            </div>
           </div>
-          <div class="form-group text-left mt-3">
-            <label for="password" class="fw-semibold">Password</label>
-            <input v-model="password" type="password" class="form-control" id="password" required>
+          <div class="form-group">
+            <label for="password">Password</label>
+            <div class="s-input-icon">
+              <i class="fas fa-lock"></i>
+              <input v-model="password" :type="showPassword ? 'text' : 'password'" class="form-control form-control-lg"
+                     id="password" autocomplete="current-password" required style="padding-right: 3rem;">
+              <button type="button" class="btn btn-link" @click="showPassword = !showPassword"
+                      :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                      style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%);">
+                <i class="fas" :class="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+              </button>
+            </div>
           </div>
-          <p class="text-danger text-center mt-3">{{ errorMessage }}</p>
-          <button type="submit" class="btn btn-lg fw-semibold w-100 mt-3"
-                  style="background: linear-gradient(45deg, #6a11cb, #2575fc); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
-            Login
+          <div v-if="errorMessage" class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="busy">
+            {{ busy ? "Logging in..." : "Log in" }}
           </button>
         </form>
+        <p class="text-center mt-4 mb-0">
+          New to Saathi? <router-link to="/register">Create an account</router-link>
+        </p>
       </div>
-    </div>
+    </main>
   `,
 });

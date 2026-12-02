@@ -21,7 +21,8 @@ def get_reminders():
     # Reset daily reminders for this senior
     reset_daily_reminders(user_id)
     
-    now = datetime.utcnow()
+    # Reminder times are stored in local time (like the rest of the app)
+    now = datetime.now()
     reminders_q = Reminder.query.filter(
         Reminder.senior_id == user_id,
         Reminder.is_active == True,

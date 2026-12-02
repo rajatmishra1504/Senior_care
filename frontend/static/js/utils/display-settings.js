@@ -9,24 +9,26 @@ window.DisplaySettings = {
   },
 
   // Available options
+  // Sets the root text size, so the whole app (which uses rem) scales
   fontSizes: [
-    { value: 'small', label: 'Small', size: '14px' },
-    { value: 'medium', label: 'Medium', size: '16px' },
-    { value: 'large', label: 'Large', size: '18px' },
+    { value: 'small', label: 'Small', size: '15px' },
+    { value: 'medium', label: 'Medium', size: '17px' },
+    { value: 'large', label: 'Large', size: '19px' },
     { value: 'xlarge', label: 'Extra Large', size: '22px' }
   ],
 
   brightnessLevels: [
     { value: 'low', label: 'Low', opacity: '0.8' },
     { value: 'normal', label: 'Normal', opacity: '1.0' },
-    { value: 'high', label: 'High', opacity: '1.2' }
+    { value: 'high', label: 'High contrast', opacity: '1.0' }
   ],
 
+  // Accent colour of the app. `accent` values meet WCAG AA on white.
   colorSchemes: [
-    { value: 'blue', label: 'Blue', primary: '#a1c4fd', secondary: '#c2e9fb' },
-    { value: 'green', label: 'Green', primary: '#84fab0', secondary: '#8fd3f4' },
-    { value: 'purple', label: 'Purple', primary: '#d299c2', secondary: '#fef9d7' },
-    { value: 'orange', label: 'Orange', primary: '#ffeaa7', secondary: '#fab1a0' }
+    { value: 'blue', label: 'Teal (default)', primary: '#a1c4fd', secondary: '#c2e9fb', accent: '#0f766e', hover: '#115e59', soft: '#ccfbf1', ink: '#134e4a' },
+    { value: 'green', label: 'Green', primary: '#84fab0', secondary: '#8fd3f4', accent: '#15803d', hover: '#166534', soft: '#dcfce7', ink: '#14532d' },
+    { value: 'purple', label: 'Purple', primary: '#d299c2', secondary: '#fef9d7', accent: '#7e22ce', hover: '#6b21a8', soft: '#f3e8ff', ink: '#581c87' },
+    { value: 'orange', label: 'Orange', primary: '#ffeaa7', secondary: '#fab1a0', accent: '#c2410c', hover: '#9a3412', soft: '#ffedd5', ink: '#7c2d12' }
   ],
 
   // Get current settings
@@ -42,27 +44,28 @@ window.DisplaySettings = {
   applySettings(settings = null) {
     const currentSettings = settings || this.getCurrentSettings();
     const root = document.documentElement;
-    
-    // Apply font size
-    const fontSizeObj = this.fontSizes.find(f => f.value === currentSettings.fontSize);
-    if (fontSizeObj) {
-      root.style.setProperty('--app-font-size', fontSizeObj.size);
-    }
-    
-    // Apply brightness
-    const brightnessObj = this.brightnessLevels.find(b => b.value === currentSettings.brightness);
-    if (brightnessObj) {
-      root.style.setProperty('--app-brightness', brightnessObj.opacity);
-    }
-    
-    // Apply color scheme
-    const colorObj = this.colorSchemes.find(c => c.value === currentSettings.colorScheme);
-    if (colorObj) {
-      root.style.setProperty('--app-primary-color', colorObj.primary);
-      root.style.setProperty('--app-secondary-color', colorObj.secondary);
-    }
 
-    console.log('Display settings applied:', currentSettings);
+    // Text size: scales the whole app
+    const fontSizeObj = this.fontSizes.find(f => f.value === currentSettings.fontSize) || this.fontSizes[1];
+    root.style.setProperty('--app-font-size', fontSizeObj.size);
+    root.style.setProperty('--s-text-base', fontSizeObj.size);
+
+    // "High" brightness = high-contrast text
+    root.toggleAttribute('data-contrast', currentSettings.brightness === 'high');
+
+    // Accent colour (light mode only; dark mode keeps its readable palette)
+    const colorObj = this.colorSchemes.find(c => c.value === currentSettings.colorScheme) || this.colorSchemes[0];
+    root.style.setProperty('--app-primary-color', colorObj.primary);
+    root.style.setProperty('--app-secondary-color', colorObj.secondary);
+    const dark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    ['--s-primary', '--s-primary-hover', '--s-primary-soft', '--s-primary-ink'].forEach(v => root.style.removeProperty(v));
+    if (!dark && colorObj.value !== 'blue') {
+      root.style.setProperty('--s-primary', colorObj.accent);
+      root.style.setProperty('--s-primary-hover', colorObj.hover);
+      root.style.setProperty('--s-primary-soft', colorObj.soft);
+      root.style.setProperty('--s-primary-ink', colorObj.ink);
+    }
   },
 
   // Save a specific setting
@@ -81,23 +84,9 @@ window.DisplaySettings = {
       const style = document.createElement('style');
       style.id = 'display-settings-css';
       style.textContent = `
-        :root {
-          --app-font-size: 16px;
-          --app-brightness: 1.0;
-          --app-primary-color: #a1c4fd;
-          --app-secondary-color: #c2e9fb;
-        }
-        
-        /* Apply settings to all pages */
-        body, .container, .main-content {
-          font-size: var(--app-font-size) !important;
-        }
-        
-        /* Background gradient applications */
-        .app-bg, .dashboard-bg, .settings-bg {
-          background: linear-gradient(120deg, var(--app-primary-color) 0%, var(--app-secondary-color) 100%) !important;
-          opacity: var(--app-brightness);
-        }
+        /* The Saathi design system (saathi.css) draws backgrounds;
+           display settings only change text size, contrast and accent. */
+        :root[data-contrast] { --s-text: #000; --s-text-2: #1f2925; --s-text-3: #34403a; --s-border: #9aa5a0; }
       `;
       document.head.appendChild(style);
     }
@@ -105,26 +94,9 @@ window.DisplaySettings = {
 
   // Get background style for use in templates
   getBackgroundStyle() {
-    const settings = this.getCurrentSettings();
-    const colorObj = this.colorSchemes.find(c => c.value === settings.colorScheme);
-    const brightnessObj = this.brightnessLevels.find(b => b.value === settings.brightness);
-    
-    return `background: linear-gradient(120deg, ${colorObj.primary} 0%, ${colorObj.secondary} 100%); opacity: ${brightnessObj.opacity}; font-size: var(--app-font-size, 16px);`;
+    return 'background: var(--s-bg);';
   }
 };
 
-// Auto-initialize when DOM is loaded
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    window.DisplaySettings.init();
-  });
-} else {
-  window.DisplaySettings.init();
-}
-
-// Listen for localStorage changes from other tabs/windows
-window.addEventListener('storage', (e) => {
-  if (e.key && e.key.endsWith('Setting')) {
-    window.DisplaySettings.applySettings();
-  }
-});
+// Apply the saved text size, contrast and colour on every page, at start-up
+try { window.DisplaySettings.init(); } catch (e) { console.warn("Display settings not applied", e); }

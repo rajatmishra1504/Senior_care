@@ -15,6 +15,11 @@ Vue.component("registerpage-component", {
       country: "",
       errorMessage: "",
       successMessage: "",
+      roles: [
+        { value: "senior", label: "Senior", icon: "fa-person-walking-with-cane" },
+        { value: "family", label: "Family", icon: "fa-house-user" },
+        { value: "caregiver", label: "Caregiver", icon: "fa-user-nurse" },
+      ],
     };
   },
   methods: {
@@ -32,8 +37,21 @@ Vue.component("registerpage-component", {
     register: function () {
       var self = this;
 
+      this.errorMessage = "";
+      if (!this.role) {
+        this.errorMessage = "Please choose whether you are a senior, family member or caregiver.";
+        return;
+      }
+      if (!this.username || !this.email || !this.password || !this.contactNumber) {
+        this.errorMessage = "Please fill in your name, phone, email and password.";
+        return;
+      }
+      if (this.password.length < 6) {
+        this.errorMessage = "Please use a password of at least 6 characters.";
+        return;
+      }
       if (this.password !== this.confirmPassword) {
-        this.errorMessage = "Passwords do not match!";
+        this.errorMessage = "The two passwords don't match.";
         return;
       }
 
@@ -76,7 +94,7 @@ Vue.component("registerpage-component", {
             if (self.$router) {
               self.$router.push("/login");
             } else {
-              window.location.href = "/static/js/pages/loginpage.js";
+              window.location.href = "/login";
             }
           }, 2000);
         } else {
@@ -94,89 +112,81 @@ Vue.component("registerpage-component", {
     },
   },
   template: `
-    <div style="min-height: 100vh; width: 100%; background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); display: flex; align-items: center; justify-content: center;">
-      <div class="p-5 shadow-lg text-center"
-          style="background: rgba(255, 255, 255, 0.2); border-radius: 20px; backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.15); max-width: 900px; width: 95%;">
-        <h2 class="fw-bold text-dark mb-4">Register</h2>
-        <form @submit.prevent="register" enctype="multipart/form-data">
+    <main class="s-auth">
+      <div class="s-auth-card s-wide">
+        <img src="/static/logo.png" alt="" class="s-auth-logo">
+        <h1>Create your account</h1>
+        <p class="s-sub">It takes a minute. You can change these details later.</p>
+        <form @submit.prevent="register" enctype="multipart/form-data" novalidate>
+          <label class="d-block">I am a</label>
+          <div class="s-role-picker mb-4" role="radiogroup" aria-label="Account type">
+            <button v-for="r in roles" :key="r.value" type="button" class="s-role" role="radio"
+                    :aria-checked="role === r.value" :class="{ 's-selected': role === r.value }" @click="role = r.value">
+              <i class="fas" :class="r.icon"></i>{{ r.label }}
+            </button>
+          </div>
+
           <div class="row">
-            <div class="col-md-6 text-left">
-              <label class="fw-semibold">Username</label>
-              <input v-model="username" type="text" class="form-control" required>
+            <div class="col-md-6 form-group">
+              <label for="reg-name">Your name</label>
+              <input id="reg-name" v-model="username" type="text" class="form-control" autocomplete="name" required>
             </div>
-            <div class="col-md-6 text-left mt-3 mt-md-0">
-              <label class="fw-semibold">Email Address</label>
-              <input v-model="email" type="email" class="form-control" required>
+            <div class="col-md-6 form-group">
+              <label for="reg-phone">Phone number</label>
+              <input id="reg-phone" v-model="contactNumber" type="tel" class="form-control" autocomplete="tel" required>
             </div>
-
-            <div class="col-md-6 text-left mt-3">
-              <label class="fw-semibold">Password</label>
-              <input v-model="password" type="password" class="form-control" required>
+            <div class="col-md-6 form-group">
+              <label for="reg-email">Email</label>
+              <input id="reg-email" v-model="email" type="email" class="form-control" autocomplete="email" required>
             </div>
-            <div class="col-md-6 text-left mt-3">
-              <label class="fw-semibold">Confirm Password</label>
-              <input v-model="confirmPassword" type="password" class="form-control" required>
+            <div class="col-md-6 form-group">
+              <label for="reg-dob">Date of birth <span class="text-muted font-weight-normal">(optional)</span></label>
+              <input id="reg-dob" v-model="dateOfBirth" type="date" class="form-control">
             </div>
-
-            <div class="col-md-6 text-left mt-3">
-              <label class="fw-semibold">Select Role</label>
-              <select v-model="role" class="form-control" required>
-                <option value="">Choose...</option>
-                <option value="caregiver">Caregiver</option>
-                <option value="senior">Senior</option>
-                <option value="family">Family Member</option>
-              </select>
+            <div class="col-md-6 form-group">
+              <label for="reg-pass">Password</label>
+              <input id="reg-pass" v-model="password" type="password" class="form-control" autocomplete="new-password" required>
             </div>
-            <div class="col-md-6 text-left mt-3">
-              <label class="fw-semibold">Contact Number</label>
-              <input v-model="contactNumber" type="text" class="form-control" required>
-            </div>
-            <div class="col-md-6 text-left mt-3">
-              <label class="fw-semibold">Date of Birth</label>
-              <input v-model="dateOfBirth" type="date" class="form-control">
-              <small class="text-muted">Optional</small>
+            <div class="col-md-6 form-group">
+              <label for="reg-pass2">Confirm password</label>
+              <input id="reg-pass2" v-model="confirmPassword" type="password" class="form-control" autocomplete="new-password" required>
             </div>
           </div>
 
-          <!-- Address Information Section -->
-          <div class="row mt-3">
-            <div class="col-12">
-              <h5 class="fw-bold text-dark mb-3">Address Information (Optional)</h5>
+          <h2 class="s-section-title" style="margin-top: 8px;"><i class="fas fa-location-dot text-muted"></i>Where you live</h2>
+          <p class="small text-muted" style="margin-top: -6px;">Used to find hospitals and doctors near you.</p>
+          <div class="row">
+            <div class="col-md-4 form-group">
+              <label for="reg-city">City</label>
+              <input id="reg-city" v-model="city" type="text" class="form-control" autocomplete="address-level2">
             </div>
-            <div class="col-md-4 text-left">
-              <label class="fw-semibold">City</label>
-              <input v-model="city" type="text" class="form-control" placeholder="Enter your city">
+            <div class="col-md-4 form-group">
+              <label for="reg-state">State</label>
+              <input id="reg-state" v-model="state" type="text" class="form-control" autocomplete="address-level1">
             </div>
-            <div class="col-md-4 text-left">
-              <label class="fw-semibold">State/Province</label>
-              <input v-model="state" type="text" class="form-control" placeholder="Enter your state">
-            </div>
-            <div class="col-md-4 text-left">
-              <label class="fw-semibold">Country</label>
-              <input v-model="country" type="text" class="form-control" placeholder="Enter your country">
+            <div class="col-md-4 form-group">
+              <label for="reg-country">Country</label>
+              <input id="reg-country" v-model="country" type="text" class="form-control" autocomplete="country-name">
             </div>
           </div>
 
-          <div class="form-group text-left mt-4">
-            <label class="fw-semibold">Profile Picture</label>
-            <input @change="handleProfilePictureUpload" type="file" class="form-control" accept="image/*">
-            <small class="text-muted">Upload your profile picture (optional)</small>
-
-            <div v-if="profilePicturePreview" class="mt-3 text-center">
-              <img :src="profilePicturePreview" width="100" height="100" class="rounded-circle border" alt="Profile Preview">
-              <p class="small text-muted mt-1">Preview</p>
+          <div class="form-group">
+            <label for="reg-photo">Profile photo <span class="text-muted font-weight-normal">(optional)</span></label>
+            <div class="d-flex align-items-center" style="gap: 14px;">
+              <img :src="profilePicturePreview || '/static/profile-placeholder.png'" alt="" class="s-avatar">
+              <input id="reg-photo" type="file" class="form-control-file" accept="image/*" @change="handleProfilePictureUpload">
             </div>
           </div>
 
-          <p class="text-danger text-center mt-3">{{ errorMessage }}</p>
-          <p class="text-success text-center mt-1">{{ successMessage }}</p>
-
-          <button type="submit" class="btn btn-lg fw-semibold w-100 mt-3"
-                  style="background: linear-gradient(45deg, #ff6a00, #ee0979); color: white; border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
-            Register
-          </button>
+          <div v-if="errorMessage" class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+          <div v-if="successMessage" class="alert alert-success" role="status">{{ successMessage }}</div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block">Create account</button>
+          <p class="small text-muted text-center mt-3 mb-0">
+            By creating an account you agree to the <router-link to="/terms">terms</router-link>.
+          </p>
         </form>
+        <p class="text-center mt-4 mb-0">Already have an account? <router-link to="/login">Log in</router-link></p>
       </div>
-    </div>
+    </main>
   `,
 });

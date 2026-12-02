@@ -256,9 +256,9 @@ Vue.component("nearby-help-page", {
       <!-- Emergency numbers -->
       <div class="row">
         <div v-for="n in numbers.filter(n => n.primary)" :key="n.number" class="col-6 mb-3">
-          <a :href="tel(n.number)" class="btn btn-danger btn-lg btn-block py-3" style="font-size: 1.3rem;">
-            <i class="fas fa-phone-alt mr-2"></i>{{ n.number }}<br>
-            <small style="font-size: 0.9rem;">{{ n.label }}</small>
+          <a :href="tel(n.number)" class="btn btn-danger btn-lg btn-block py-3 flex-column h-100" style="font-size: 1.4rem;">
+            <span><i class="fas fa-phone-alt mr-2"></i>{{ n.number }}</span>
+            <small style="font-size: 0.85rem; font-weight: 600; line-height: 1.25;">{{ n.label }}</small>
           </a>
         </div>
       </div>
@@ -376,7 +376,7 @@ Vue.component("nearby-help-page", {
       </div>
 
       <!-- Places -->
-      <div class="btn-group btn-group-lg d-flex mb-2" role="group">
+      <div class="btn-group d-flex mb-2" role="group">
         <button v-for="t in tabs" :key="t.key" class="btn w-100"
                 :class="tab === t.key ? 'btn-primary' : 'btn-outline-primary'" @click="selectTab(t.key)">
           <i class="fas mr-1" :class="t.icon"></i>{{ t.label }}
