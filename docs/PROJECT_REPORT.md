@@ -539,3 +539,8 @@ Remaining external gates: final exact-revision CI, restored staging database reh
 - Connected staging debug APK build succeeded (run 46895749906). This is not a production-signed AAB.
 - Added a separate hosted synthetic smoke test with unique accounts and cleanup; latest execution pending at time of writing.
 - Railway volume backups and backup schedules are not yet configured. Do not rely on this staging environment for actual care. Paid backup features require owner approval. Firebase project configuration, SMTP, verified operator identity, device testing, clinical/privacy review, signed AAB and Play Console submission remain outstanding. No fall detection or clinical monitoring is claimed.
+
+
+### Release scope decision — 2 December 2026
+
+Owner decision: web-only deployment and development; Google Play publication and Android release signing are deferred indefinitely. The existing Android prototype and build artifacts are retained, not a release requirement. The live Railway staging website is https://saathi-web-staging.up.railway.app. Revision 023f2387b316a243182ec94e96d95b23060361a4 passed 203 regression tests (66 warnings), the isolated MySQL recovery rehearsal, and live synthetic English speech transcription and AI reply (run 46906367821, attempt 3). Browser and real-device accessibility, Hindi speech, SMTP delivery, backup recovery on the actual host, verified operator information, clinical/privacy review and cost controls remain web release gates. Native FCM and Play Console are not requirements for the website. Staging remains pinned to the verified revision; no real care deployment is claimed. No new paid services or registration purchased.
