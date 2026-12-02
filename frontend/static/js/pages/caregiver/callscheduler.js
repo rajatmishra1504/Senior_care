@@ -564,7 +564,7 @@ Examples:
   },
   created() {
     // Fetch senior info from backend or use passed prop
-    this.senior = { id: this.seniorId, name: 'Senior Name', profile_pic: '/static/profile-placeholder.svg' };
+    this.senior = { id: this.seniorId, name: 'Selected senior', profile_pic: '/static/profile-placeholder.svg' };
     // Load emergency contacts and family members
     this.loadEmergencyContacts();
     this.loadFamilyMembers();
@@ -660,7 +660,7 @@ Examples:
       this.caregivers = [];
       this.familyMembers = [];
       try {
-        const response = await fetch('/api/v1/emergency/contacts', {
+        const response = await fetch('/api/v1/emergency/contacts?senior_id=' + encodeURIComponent(this.seniorId), {
           headers: { Authorization: 'Bearer ' + sessionStorage.getItem('token') }
         });
         if (!response.ok) throw new Error('Contacts request failed (HTTP ' + response.status + ')');
@@ -668,6 +668,7 @@ Examples:
         if (!Array.isArray(data.contacts)) throw new Error('Unexpected contacts response');
 
         this.emergencyContacts = data.contacts;
+        if (data.senior) this.senior = data.senior;
         this.caregivers = data.contacts.filter(c => c.relation_type === 'caregiver');
         this.familyMembers = data.contacts.filter(c => c.relation_type === 'family');
       } catch (error) {
@@ -720,6 +721,7 @@ Examples:
       
       try {
         const payload = {
+          senior_id: this.seniorId,
           emails: this.additionalEmails,
           message: this.emergencyMessage || 'Emergency assistance needed - please join the call immediately.'
         };
