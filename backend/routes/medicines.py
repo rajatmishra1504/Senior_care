@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User, MedicineManager
+from backend.services.access import can_contact
 
 medicine_bp = Blueprint("medicines", __name__, url_prefix="/api/v1/medicines")
 
@@ -18,7 +19,9 @@ def add_medicine():
     '''Function to add a new medicine'''
     user_id = get_jwt_identity()
     caregiver = User.query.get(user_id)
-    data = request.json
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid medicine details"}), 400
     senior_id = data.get("senior_id")
     name = data.get("name")
     description = data.get("description", "")
@@ -28,6 +31,12 @@ def add_medicine():
 
     if not is_caregiver(caregiver):
         return jsonify({"error": "Only caregivers can add medicines."}), 403
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 255 or not isinstance(no_of_days, int) or isinstance(no_of_days, bool) or no_of_days < 1 or no_of_days > 36500:
+        return jsonify({"error": "Enter a medicine name and a positive number of days."}), 400
+    if any(not isinstance(value, str) or len(value) > 255 for value in (description, purpose)):
+        return jsonify({"error": "Invalid medicine description or purpose."}), 400
+    if image is not None and (not isinstance(image, str) or len(image) > 255):
+        return jsonify({"error": "Invalid medicine image."}), 400
 
     senior = User.query.get(senior_id)
     if not (senior and is_senior(senior)):
@@ -60,7 +69,8 @@ def remove_medicine(medicine_id):
     if not medicine:
         return jsonify({"error": "Medicine not found."}), 404
 
-    if medicine.senior_id != user_id and medicine.caregiver_id != user_id:
+    actor_id = int(user_id)
+    if medicine.senior_id != actor_id and (medicine.caregiver_id != actor_id or not can_contact(actor_id, medicine.senior_id)):
         return jsonify({"error": "Not authorized to remove this medicine."}), 403
 
     db.session.delete(medicine)
@@ -79,7 +89,8 @@ def get_medicines():
     if is_senior(user):
         medicines = MedicineManager.query.filter_by(senior_id=user_id).all()
     elif is_caregiver(user):
-        medicines = MedicineManager.query.filter_by(caregiver_id=user_id).all()
+        medicines = [m for m in MedicineManager.query.filter_by(caregiver_id=user_id).all()
+                     if can_contact(user.id, m.senior_id)]
     else:
         return jsonify({"error": "Unauthorized access"}), 403
 
