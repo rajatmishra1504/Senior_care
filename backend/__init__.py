@@ -18,6 +18,9 @@ def create_app(config_overrides=None):
     app.config.from_object(Config)
     if config_overrides:
         app.config.update(config_overrides)
+    if app.config.get("SAATHI_PRODUCTION"):
+        from backend.config import validate_production_config
+        validate_production_config(app.config)
     from backend.security import init_security
     init_security(app)
     make_celery(app)
