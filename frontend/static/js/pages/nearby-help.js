@@ -224,9 +224,10 @@ Vue.component("nearby-help-page", {
       return "tel:" + String(number).replace(/[^\d+]/g, "");
     },
     async sendSOS() {
-      if (!confirm("Send an emergency alert with your location to your family and caregivers?")) return;
+      if (!confirm("Send an in-app emergency alert to your care team? This does not contact emergency services.")) return;
       this.sos = { busy: true, message: "Sending...", ok: false };
-      const location = this.location || (await window.saathiGetLocation(6000));
+      const shareLocation = window.confirm("Include your current location?");
+      const location = shareLocation ? (this.location || (window.saathiGetLocation ? await window.saathiGetLocation(6000) : null)) : null;
       try {
         const res = await fetch("/api/v1/emergency/", {
           method: "POST",
@@ -238,9 +239,9 @@ Vue.component("nearby-help-page", {
         const who = data.related_users_notified;
         this.sos = {
           busy: false,
-          ok: true,
-          message: (who ? "Alert sent to " + who + (who === 1 ? " person" : " people") : "No family or caregivers are connected yet")
-            + (data.location_shared ? " with your location." : ". Your location couldn't be shared."),
+          ok: Boolean(who),
+          message: (who ? "In-app alerts saved for " + who + (who === 1 ? " person" : " people") : "No family or caregivers are connected yet")
+            + (data.location_shared ? " with your location." : ". No location shared.") + " Receipt is not confirmed. Call local emergency services if urgent.",
           jitsi: data.jitsi_url,
         };
       } catch (e) {
