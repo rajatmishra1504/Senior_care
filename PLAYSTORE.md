@@ -134,3 +134,20 @@ Full description: Saathi helps older adults organize everyday routines, record p
 - Health declaration: https://support.google.com/googleplay/android-developer/answer/14738291
 - User data: https://support.google.com/googleplay/android-developer/answer/10144311
 - Closed testing: https://support.google.com/googleplay/android-developer/answer/14151465
+
+
+## Optional Android push notification setup
+
+The Android app now contains an opt-in Firebase Cloud Messaging bridge. It only sends generic inbox-update notifications, never medicine names, health measurements, message content or location. Push is best effort and does not establish emergency receipt or guarantee reminder delivery. It is not enabled until configured and explicitly opted in.
+
+1. Create your own Firebase project and register Android package `com.rajatmishra.saathi`.
+2. Download the matching `google-services.json` to `mobile/android/app/` locally, or store its base64 form as the GitHub Actions secret `SAATHI_FIREBASE_CONFIG_BASE64` for signed builds. Never commit credentials or service-account files.
+3. Configure the deployed backend's `FCM_PROJECT_ID` and Application Default Credentials using a dedicated credential authorized for FCM send. Mount the secret securely; do not expose it to the frontend or Android app. Enable the FCM HTTP v1 API.
+4. On a real Android phone, install a configured build, log in, open Device notifications from the app bar, enable notifications and grant permission. Send a test message from an accepted care connection, lock the phone and verify delivery. Test token refresh, logout, denied permissions, offline and expired device registrations. Refresh registration if the device token changes.
+5. Record actual evidence for the Play Data safety form, including optional FCM device tokens. If live delivery is not verified, leave push disabled and do not advertise it as a release feature.
+
+Official documentation: https://firebase.google.com/docs/cloud-messaging/android/get-started and https://firebase.google.com/docs/cloud-messaging/send/v1-api.
+
+## Prescription note safety
+
+The optional scanner processes JPEG/PNG images on the Saathi server with local Tesseract (English/Hindi); Docker installs the OCR engine. It creates editable text only. No automatic prescription interpretation, medicine administration or reminder schedule is generated. The user must check the text against the original before saving a private note. Test printed and handwritten prescriptions with synthetic examples; do not upload real patient records to CI or public repositories. OCR accuracy requires independent validation. Include the actual processing and retention behavior in the privacy policy and Health apps declaration.
