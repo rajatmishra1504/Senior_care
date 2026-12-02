@@ -146,7 +146,11 @@ def on_connect_alerts(auth):
             disconnect()
             return False
         decoded_token = decode_token(token)
+        from backend.models import RevokedToken
         user_id = int(decoded_token['sub'])
+        user = db.session.get(User, user_id)
+        if decoded_token.get("type") != "access" or not user or user.flagged or RevokedToken.is_revoked(decoded_token["jti"]):
+            return False
         user_sessions[request.sid] = {
             'user_id': user_id,
             'connected_at': datetime.now()
@@ -181,7 +185,11 @@ def on_connect(auth):
         
         # Decode token to get user ID
         decoded_token = decode_token(token)
-        user_id = int(decoded_token['sub'])  # Ensure it's an integer
+        from backend.models import RevokedToken
+        user_id = int(decoded_token['sub'])
+        user = db.session.get(User, user_id)
+        if decoded_token.get("type") != "access" or not user or user.flagged or RevokedToken.is_revoked(decoded_token["jti"]):
+            return False  # Ensure it's an integer
         
         # Store user session
         user_sessions[request.sid] = {
