@@ -90,32 +90,27 @@ def emergency_call():
     related_users = [user for user in (senior.related_users or []) if not user.flagged]
     contacts = saved_contacts_text(senior.id)
 
+    # Persist before emitting; a socket outage must not lose an alert.
+    for person in related_users:
+        db.session.add(Message(
+            receiver_id=person.id,
+            content=f"Emergency Call from {senior.username}! Join at {jitsi_url}.{_location_text(location)}{contacts}",
+            priority="High",
+            timestamp=datetime.now(timezone.utc),
+            message_type="system",
+        ))
+    db.session.commit()
+
     for person in related_users:
         try:
             socketio.emit(
                 "emergency_alert",
-                {
-                    "room": room_name,
-                    "jitsi_url": jitsi_url,
-                    "senior_id": senior.id,
-                    "senior_name": senior.username,
-                    "location": location,
-                },
-                room=f"user_{person.id}",
-                namespace="/alerts",
+                {"room": room_name, "jitsi_url": jitsi_url, "senior_id": senior.id,
+                 "senior_name": senior.username, "location": location},
+                room=f"user_{person.id}", namespace="/alerts",
             )
-        except Exception as exc:  # the saved message below still reaches them
-            print(f"[emergency] socket alert failed for user {person.id}: {exc}")
-        db.session.add(
-            Message(
-                receiver_id=person.id,
-                content=f"Emergency Call from {senior.username}! Join at {jitsi_url}.{_location_text(location)}{contacts}",
-                priority="High",
-                timestamp=datetime.now(timezone.utc),
-                message_type="system",
-            )
-        )
-    db.session.commit()
+        except Exception:
+            pass
 
     return jsonify({
         "room": room_name,
@@ -164,12 +159,15 @@ def emergency_call_with_email():
     # Get related users
     related_users = [user for user in senior.related_users if not user.flagged]
     user_ids = [user.id for user in related_users if user.id != actor.id]
+    if actor.id != senior.id:
+        user_ids.append(senior.id)
+    alert_origin = senior.username if actor.id == senior.id else f"{actor.username} regarding {senior.username}"
     
     # Persist alerts before attempting external delivery.
     for uid in user_ids:
         db.session.add(Message(
             receiver_id=uid,
-            content=f"Emergency Call from {senior.username}! Join at {jitsi_url}. Message: {custom_message}{_location_text(location)}{saved_contacts_text(senior.id)}",
+            content=f"Emergency Call from {alert_origin}! Join at {jitsi_url}. Message: {custom_message}{_location_text(location)}{saved_contacts_text(senior.id)}",
             priority="High",
             timestamp=datetime.now(timezone.utc),
             message_type="system",
@@ -199,7 +197,7 @@ def emergency_call_with_email():
     email_results = []
     for email in additional_emails:
         try:
-            result = send_emergency_email(email, senior.username, jitsi_url, custom_message + _location_text(location))
+            result = send_emergency_email(email, alert_origin, jitsi_url, custom_message + _location_text(location))
             email_results.append({"email": email, "sent": result})
         except Exception as e:
             email_results.append({"email": email, "sent": False, "error": "Email submission failed"})
