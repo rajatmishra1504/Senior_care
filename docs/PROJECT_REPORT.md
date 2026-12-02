@@ -453,3 +453,17 @@ Status: **development candidate; not approved for production or Play submission*
 | P2 | Prescription OCR, fall detection, AI summaries | Explicit opt-in, human confirmation, clinical and device validation before enabling |
 
 Owner inputs: verified operator and grievance contacts, domain/hosting, production credentials via secret storage, Play developer account and signing setup, clinical/legal review. Do not commit secrets. Existing historical claims above are not fresh verification. No new medical feature is claimed implemented by this update.
+
+
+### Second development increment (2 December 2026)
+
+Implemented, committed, awaiting runtime validation:
+- Personal health journal: blood pressure, pulse, oxygen saturation, glucose, weight and temperature; explicit units, manual entry, server timestamps, paginated history and deletion. REST API is restricted to the senior's own account. No diagnosis, medical interpretation, caregiver access or AI transfer. Account deletion removes journal rows. UI linked from senior dashboard; privacy notice updated. New table is created by the existing startup schema initialization; production migration and rollback must be verified before deployment.
+- Health journal tests cover successful record/list/delete, cross-account isolation, non-senior access, malformed readings and account cleanup.
+- Test setup overrides inherited DATABASE_URL with an in-memory SQLite database before imports to reduce risk of destructive fixture cleanup on real data. Test suite still needs execution.
+- CI workflow adds dependency installation, Python and JS syntax checks and pytest on development branches and pull requests.
+- Emergency invite records are committed before socket/email attempts; failed socket delivery does not prevent retrieval of the saved records. Flagged recipients excluded. SMTP submission does not imply recipient acknowledgement.
+- Password-reset email HTML escapes user names and reset links; malformed authentication and account-deletion requests are handled more safely.
+- Explore chat button now uses the existing local logo rather than the 2.98 MB GIF (original asset retained pending provenance/history review).
+
+**Outstanding release blockers:** actual CI results; browser and Android device validation; production DB migration and backup; complete authorization audit (including caregiver-selected senior context in call scheduler and established socket sessions); durable push/notification acknowledgement; consent and privacy review; actual HTTPS deployment; signing and Play Console; clinician-reviewed content. Do not submit as production-ready yet. Health journal is a manual personal log, not a medical device or monitored care service.
