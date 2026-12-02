@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request
 from flask_socketio import join_room
-from backend.socket_io import user_sessions
+from backend.socket_io import current_socket_session
 from backend.services.email import send_email
 import re
 import secrets
@@ -272,8 +272,7 @@ def get_emergency_contacts():
 
 @socketio.on("join", namespace="/alerts")
 def on_join(data):
-    from flask import request as socket_request
-    session = user_sessions.get(socket_request.sid)
+    session = current_socket_session()
     if not session or not isinstance(data, dict):
         return
     room = data.get("room")
