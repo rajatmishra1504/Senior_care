@@ -23,6 +23,8 @@ def create_app(config_overrides=None):
         validate_production_config(app.config)
     from backend.security import init_security
     init_security(app)
+    from backend.services.media import init_media
+    init_media(app)
     make_celery(app)
     
     db.init_app(app)
