@@ -1007,6 +1007,11 @@ Vue.component("senior-dashboard", {
               <span class="s-tile-sub" v-if="events.length || acceptedEvents.length">{{ events.length + acceptedEvents.length }} upcoming</span>
               <span class="s-tile-sub" v-else>Nearby events</span>
             </button>
+            <router-link to="/senior/prescriptions" class="s-tile">
+              <span class="s-tile-icon s-tone-blue"><i class="fas fa-file-medical"></i></span>
+              Prescription notes
+              <span class="s-tile-sub">Scan and review text</span>
+            </router-link>
             <router-link to="/senior/health-journal" class="s-tile">
               <span class="s-tile-icon s-tone-teal"><i class="fas fa-heartbeat"></i></span>
               My health journal
