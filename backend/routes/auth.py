@@ -201,34 +201,6 @@ def register():
     if not role or role.name not in {"senior", "caregiver", "family"}:
         return jsonify({"error": "Invalid role selected"}), 400
 
-    # Handle profile picture upload during registration
-    profile_pic_path = '/static/profile-placeholder.png'  # Default
-    if 'profile_picture' in request.files:
-        file = request.files['profile_picture']
-        if file and file.filename != '':
-            # Validate file type
-            allowed_extensions = {'png', 'jpg', 'jpeg', 'gif'}
-            if file.filename.lower().split('.')[-1] in allowed_extensions:
-                import os
-                import uuid
-                
-                # Generate unique filename
-                file_extension = file.filename.lower().split('.')[-1]
-                unique_filename = f"{uuid.uuid4()}.{file_extension}"
-                
-                # Create upload directory if it doesn't exist
-                upload_dir = os.path.join('frontend', 'static', 'uploads')
-                os.makedirs(upload_dir, exist_ok=True)
-                
-                # Save file
-                file_path = os.path.join(upload_dir, unique_filename)
-                file.save(file_path)
-                
-                # Update profile picture path
-                profile_pic_path = f'/static/uploads/{unique_filename}'
-            else:
-                return jsonify({"error": "Invalid file type. Please upload PNG, JPG, JPEG, or GIF files."}), 400
-
     # Parse date of birth if provided
     parsed_date_of_birth = None
     if date_of_birth:
@@ -237,6 +209,15 @@ def register():
             parsed_date_of_birth = datetime.strptime(date_of_birth, '%Y-%m-%d').date()
         except ValueError:
             return jsonify({"error": "Invalid date format. Please use YYYY-MM-DD format."}), 400
+
+    from backend.services.media import save_profile_image, delete_profile_image
+    profile_pic_path = '/static/profile-placeholder.png'
+    file = request.files.get('profile_picture')
+    if file and file.filename:
+        try:
+            profile_pic_path = save_profile_image(file)
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
 
     new_user = User(
         username=username,
@@ -252,7 +233,12 @@ def register():
         country=country,
     )
     db.session.add(new_user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_profile_image(profile_pic_path)
+        return jsonify({"error": "Could not register this account."}), 409
 
     return jsonify({"message": "User registered successfully"}), 201
 
