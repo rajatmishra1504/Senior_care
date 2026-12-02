@@ -145,3 +145,29 @@ def test_demo_message_endpoint_disabled_outside_testing(clients):
     app, c, _, h = clients
     app.config["TESTING"] = False
     assert c.post("/api/v1/user/messages/create-test", headers=h[0]).status_code == 404
+
+
+def test_emergency_acknowledgement_is_explicit_and_recipient_only(clients):
+    app, c, ids, h = clients
+    assert c.post("/api/v1/emergency/", headers=h[0], json={}).status_code == 200
+    url = "/api/v1/emergency/receipts"
+    received = c.get(url, headers=h[1]).get_json()["receipts"]
+    assert len(received) == 1 and received[0]["acknowledged_at"] is None
+    ack = f"{url}/{received[0]['id']}/acknowledge"
+    assert c.post(ack, headers=h[2]).status_code == 404
+    assert c.post(ack, headers=h[0]).status_code == 404
+    assert c.post(ack, headers=h[1]).status_code == 200
+    assert c.post(ack, headers=h[1]).status_code == 200
+    sent = c.get(url, headers=h[0]).get_json()["receipts"]
+    assert len(sent) == 2 and sum(bool(row["acknowledged_at"]) for row in sent) == 1
+    assert c.delete("/api/v1/relationship/connected/" + str(ids[1]), headers=h[0]).status_code == 200
+    assert c.post(ack, headers=h[1]).status_code == 404
+
+
+def test_emergency_acknowledgements_removed_with_account(clients):
+    from backend.models import EmergencyReceipt
+    app, c, ids, h = clients
+    assert c.post("/api/v1/emergency/", headers=h[0], json={}).status_code == 200
+    assert c.delete("/api/v1/account", headers=h[0], json={"password": "testpass"}).status_code == 200
+    with app.app_context():
+        assert EmergencyReceipt.query.count() == 0
