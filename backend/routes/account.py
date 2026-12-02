@@ -59,6 +59,8 @@ def delete_user_and_data(user):
     """Permanently delete a user and the personal data linked to them."""
     user_id = user.id
 
+    from backend.services.media import delete_profile_image
+    old_profile = user.profile_pic
     files_to_remove = []
     if user.profile_pic and user.profile_pic.startswith("/static/uploads/"):
         files_to_remove.append((UPLOAD_DIR, user.profile_pic))
@@ -121,6 +123,7 @@ def delete_user_and_data(user):
     db.session.delete(user)
     db.session.commit()
 
+    delete_profile_image(old_profile)
     for directory, filename in files_to_remove:
         _remove_file(directory, filename)
 
