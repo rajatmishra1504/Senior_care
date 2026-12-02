@@ -27,6 +27,7 @@ Vue.component("senior-dashboard", {
       // Calling feature data
       connectedContacts: [],
       loadingContacts: false,
+      contactsLoadError: '',
       familyMembers: [],
       availableCaregivers: [],
       languages: [
@@ -643,62 +644,22 @@ Vue.component("senior-dashboard", {
 
     async loadConnectedContacts() {
       this.loadingContacts = true;
+      this.contactsLoadError = '';
+      this.connectedContacts = [];
       try {
         const response = await fetch('/api/v1/emergency/contacts', {
           headers: { Authorization: 'Bearer ' + sessionStorage.getItem('token') }
         });
-        
-        if (response.ok) {
-          const data = await response.json();
-          this.connectedContacts = data.contacts;
-        } else {
-          // Fallback to demo data if API fails
-          this.loadDemoContacts();
-        }
+        if (!response.ok) throw new Error('Contacts request failed (HTTP ' + response.status + ')');
+        const data = await response.json();
+        if (!Array.isArray(data.contacts)) throw new Error('Unexpected contacts response');
+        this.connectedContacts = data.contacts;
       } catch (error) {
         console.error('Error loading contacts:', error);
-        this.loadDemoContacts();
+        this.contactsLoadError = 'Could not load your care team. Check your connection and try again.';
       } finally {
         this.loadingContacts = false;
       }
-    },
-
-    loadDemoContacts() {
-      // Demo contacts for when backend is not available
-      this.connectedContacts = [
-        {
-          id: 1,
-          name: 'Dr. Sarah Johnson',
-          email: 'dr.johnson@clinic.com',
-          phone: '+1-555-0123',
-          role: 'Primary Care Doctor',
-          profile_pic: '/static/profile-placeholder.svg'
-        },
-        {
-          id: 2,
-          name: 'Nurse Patricia',
-          email: 'patricia@homecare.com',
-          phone: '+1-555-0124',
-          role: 'Home Care Nurse',
-          profile_pic: '/static/profile-placeholder.svg'
-        },
-        {
-          id: 3,
-          name: 'Michael (Son)',
-          email: 'michael@family.com',
-          phone: '+1-555-0125',
-          role: 'Family Member',
-          profile_pic: '/static/profile-placeholder.svg'
-        },
-        {
-          id: 4,
-          name: 'Lisa (Daughter)',
-          email: 'lisa@family.com',
-          phone: '+1-555-0126',
-          role: 'Family Member',
-          profile_pic: '/static/profile-placeholder.svg'
-        }
-      ];
     },
 
     callContact(contact, type = 'video') {
@@ -1655,6 +1616,11 @@ Vue.component("senior-dashboard", {
                         <p class="mt-2 text-muted">Loading your care team...</p>
                       </div>
                       
+                      <div v-else-if="contactsLoadError" class="alert alert-warning" role="alert">
+                        <p class="mb-2">{{ contactsLoadError }}</p>
+                        <button class="btn btn-outline-primary btn-sm" @click="loadConnectedContacts">Try again</button>
+                      </div>
+
                       <!-- Contacts Grid -->
                       <div v-else-if="connectedContacts.length" class="row">
                         <div v-for="contact in connectedContacts" :key="contact.id" class="col-md-6 col-lg-4 mb-3">
