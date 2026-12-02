@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import Events, Reminder, User, db, Message, senior_association
 from sqlalchemy import and_
+from backend.services.access import can_contact
 
 reminders = Blueprint("reminders", __name__, url_prefix="/api/v1/reminders")
 from datetime import datetime
@@ -592,7 +593,7 @@ def notify_caregivers_of_missed_activity(reminder):
     creator = User.query.get(reminder.created_by) if reminder.created_by else None
     today = datetime.now().date()
     
-    if creator and creator.role.name == 'caregiver':
+    if creator and creator.role.name == 'caregiver' and can_contact(creator.id, reminder.senior_id):
         # DUPLICATE PREVENTION: Check if caregiver already has this alert today
         existing_caregiver_alert = Message.query.filter(
             Message.receiver_id == creator.id,

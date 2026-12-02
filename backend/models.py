@@ -293,3 +293,64 @@ class SavedContact(db.Model):
             "lon": self.lon,
             "added_by": self.added_by,
         }
+
+
+class HealthReading(db.Model):
+    """Personal measurements recorded by the senior, not clinical assessments."""
+    __tablename__ = "health_reading"
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    kind = db.Column(db.String(30), nullable=False)
+    value = db.Column(db.Float, nullable=False)
+    secondary_value = db.Column(db.Float, nullable=True)
+    unit = db.Column(db.String(20), nullable=False)
+    recorded_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    def as_dict(self):
+        timestamp = self.recorded_at
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        return {"id": self.id, "kind": self.kind, "value": self.value,
+                "secondary_value": self.secondary_value, "unit": self.unit,
+                "recorded_at": timestamp.isoformat()}
+
+
+class PrescriptionNote(db.Model):
+    """Private prescription transcription explicitly reviewed by its owner."""
+    __tablename__ = "prescription_note"
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    title = db.Column(db.String(120), nullable=False)
+    text = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    def as_dict(self):
+        timestamp = self.created_at
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        return {"id": self.id, "title": self.title, "text": self.text,
+                "created_at": timestamp.isoformat()}
+
+
+class PushDevice(db.Model):
+    """Private FCM token and per-device inbox notification cursor."""
+    __tablename__ = "push_device"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    token = db.Column(db.String(512), nullable=False, unique=True)
+    last_message_id = db.Column(db.Integer, nullable=False, default=0)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    checked_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
+class EmergencyReceipt(db.Model):
+    """Explicit acknowledgement of an alert; not confirmation of assistance."""
+    __tablename__ = "emergency_receipt"
+    id = db.Column(db.Integer, primary_key=True)
+    incident_id = db.Column(db.String(100), nullable=False, index=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    recipient_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    acknowledged_at = db.Column(db.DateTime, nullable=True)
+    __table_args__ = (db.UniqueConstraint("incident_id", "recipient_id", name="uq_emergency_receipt_recipient"),)

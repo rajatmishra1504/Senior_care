@@ -362,7 +362,7 @@ def _seniors_to_check():
     seniors = []
     for senior_id in ids:
         user = db.session.get(User, senior_id)
-        if user and user.role and user.role.name == "senior":
+        if user and not user.flagged and user.role and user.role.name == "senior":
             seniors.append(user)
     return seniors
 
@@ -405,7 +405,7 @@ def save_and_alert(senior, assessment, now=None, socketio=None):
     notified = 0
     if should_alert:
         summary = " ".join(assessment["reasons"])
-        for person in senior.related_users or []:
+        for person in (u for u in (senior.related_users or []) if not u.flagged):
             db.session.add(
                 Message(
                     receiver_id=person.id,
@@ -421,7 +421,7 @@ def save_and_alert(senior, assessment, now=None, socketio=None):
     db.session.commit()
 
     if should_alert and socketio is not None:
-        for person in senior.related_users or []:
+        for person in (u for u in (senior.related_users or []) if not u.flagged):
             try:
                 socketio.emit(
                     "health_risk_alert",

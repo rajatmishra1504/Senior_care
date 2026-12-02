@@ -423,3 +423,109 @@ once on the real server.
 | `c794974` | Nearby Help: places, emergency numbers, SOS with location |
 | `bf96c4f` | Best in your city recommendations |
 | `683cf9f` | Saved doctors, hospitals, ambulances and pharmacies |
+
+
+## Release engineering update — 2 December 2026
+
+Status: **development candidate; not approved for production or Play submission**.
+
+### Implemented on the release-hardening branch (runtime tests pending)
+- Removed fabricated contact fallbacks and online status indicators.
+- Emergency email now uses the configured SMTP sender; submission is not delivery confirmation.
+- Randomized emergency room identifiers, validated invitation inputs and restricted personal alert-room joins.
+- Reject deleted/flagged users in JWT checks, reject refresh/revoked tokens at new socket connections, validate login input and restrict public registration roles.
+- Added source-level contact regression checks.
+
+### Release gates (all require evidence before launch)
+| Priority | Work | Acceptance evidence |
+| --- | --- | --- |
+| P0 | Emergency delivery, consent, recipient authorization and acknowledgement | Real device tests, offline/failure tests, no claim of dispatch or guaranteed delivery |
+| P0 | REST and socket authorization, token lifecycle, secrets and upload privacy | Cross-account tests, revoked sessions, security review |
+| P0 | Database isolation, migrations, backup and restore | CI against disposable database; restore drill |
+| P0 | Medical safety | Clinician review of content and AI; no diagnosis or medication changes; escalation guidance |
+| P0 | Android and Play | Signed AAB, current target API and policy verification, device tests, privacy and health declarations |
+| P0 | Production operations | HTTPS, monitoring, incident response, configured support, tested SMTP and notifications |
+| P1 | Health journal | User-entered measurements, units, history, consent-based sharing; no automatic diagnosis |
+| P1 | Medication management | Confirmed schedules, timezone handling, missed-dose escalation without dosing advice |
+| P1 | Care coordination | Shared tasks, check-ins, appointments, permission revocation and audit history |
+| P1 | Accessibility | TalkBack, large fonts, contrast, keyboard, localization, low bandwidth |
+| P1 | Notifications | Native push, permission handling, delivery status, retry and acknowledgement |
+| P2 | Prescription OCR, fall detection, AI summaries | Explicit opt-in, human confirmation, clinical and device validation before enabling |
+
+Owner inputs: verified operator and grievance contacts, domain/hosting, production credentials via secret storage, Play developer account and signing setup, clinical/legal review. Do not commit secrets. Existing historical claims above are not fresh verification. No new medical feature is claimed implemented by this update.
+
+
+### Second development increment (2 December 2026)
+
+Implemented, committed, awaiting runtime validation:
+- Personal health journal: blood pressure, pulse, oxygen saturation, glucose, weight and temperature; explicit units, manual entry, server timestamps, paginated history and deletion. REST API is restricted to the senior's own account. No diagnosis, medical interpretation, caregiver access or AI transfer. Account deletion removes journal rows. UI linked from senior dashboard; privacy notice updated. New table is created by the existing startup schema initialization; production migration and rollback must be verified before deployment.
+- Health journal tests cover successful record/list/delete, cross-account isolation, non-senior access, malformed readings and account cleanup.
+- Test setup overrides inherited DATABASE_URL with an in-memory SQLite database before imports to reduce risk of destructive fixture cleanup on real data. Test suite still needs execution.
+- CI workflow adds dependency installation, Python and JS syntax checks and pytest on development branches and pull requests.
+- Emergency invite records are committed before socket/email attempts; failed socket delivery does not prevent retrieval of the saved records. Flagged recipients excluded. SMTP submission does not imply recipient acknowledgement.
+- Password-reset email HTML escapes user names and reset links; malformed authentication and account-deletion requests are handled more safely.
+- Explore chat button now uses the existing local logo rather than the 2.98 MB GIF (original asset retained pending provenance/history review).
+
+**Outstanding release blockers:** actual CI results; browser and Android device validation; production DB migration and backup; complete authorization audit (including caregiver-selected senior context in call scheduler and established socket sessions); durable push/notification acknowledgement; consent and privacy review; actual HTTPS deployment; signing and Play Console; clinician-reviewed content. Do not submit as production-ready yet. Health journal is a manual personal log, not a medical device or monitored care service.
+
+
+### Third development increment — release security and wellness (2 December 2026)
+
+Implemented on release-hardening branch:
+- New voluntary daily check-in sends a message to each active accepted care-team member only after the senior confirms sharing; no clinical interpretation, automatic monitoring or confirmed delivery claim.
+- Caregiver call scheduler resolves the selected senior only through an accepted relationship; emergency recipients exclude flagged accounts, arbitrary third-party email recipients are rejected, and location can be shared only by the senior. SOS messages persist before socket delivery. UI distinguishes saved alerts from recipient receipt, asks before location sharing, and advises local emergency services when urgent.
+- New chat sends require an accepted relationship; clients cannot set a privileged system message type. Direct WebRTC signaling is relationship-authorized; room signaling requires membership in a server-created room. Call listing and joins are restricted. Established socket-session expiry/revocation, concurrent membership changes and live WebRTC behavior still need independent verification.
+- Voice input/output text is no longer printed by the authenticated assistant route, and the audio upload directory is created before writing. Threaded assistant integration test now uses disposable file-backed SQLite rather than a shared in-memory connection; production database concurrency still needs testing.
+- Docker production startup rejects insecure default/short signing secrets, SQLite, missing HTTPS base URL, wildcard CORS and missing operator/support configuration. Production configuration is explicitly separate from development. Android disables cleartext and backup, adds an offline emergency warning, and signed builds require HTTPS. PR builds now attempt an unsigned debug APK without release signing.
+- CI cancels obsolete runs. New regression tests cover relationship boundaries, invitation failure, privileged message spoofing, call room discovery, wellness consent and production preflight.
+- PLAYSTORE.md includes the updated release gates, official policy references and a draft store description with the required non-medical-device disclaimer.
+
+Validation evidence:
+- Revision 2b11f58: 162 passed, 44 warnings (run 46869611693); a parallel run failed the threaded voice-assistant test. The failure log showed a missing Reminder row during concurrent work on in-memory SQLite.
+- Revision 1a0afe5: 166 passed, 44 warnings (run 46878366740), after disposable file-backed assistant test and relationship authorization regression tests.
+- Later changes (production preflight, wellness, Android) require their own successful CI results and on-device validation. Do not interpret these earlier counts as proof of current HEAD readiness.
+
+Remaining go/no-go gates: signed AAB; production HTTPS host and persistent database credentials; migration/backup/restore drill; verified SMTP and native notification service; real-device permission, offline, accessibility and call tests; full cross-role access audit, secure upload/storage and session lifecycle; clinical review of health content and assistant; real operator/support contacts; Play Console health/data declarations and applicable closed test. Prescription OCR, validated fall detection and native push are not implemented in this increment. A public release is not approved.
+
+
+### Fourth development increment — prescription notes, optional push and session safety
+
+Verified baseline: revision d5e3de3 passed 168 tests (44 warnings) in run 46879049620, and Android debug APK build 46879049565 produced the saathi-debug-apk artifact. This is not a signed release.
+
+Implemented in this increment:
+- Private prescription note journal and optional local Tesseract OCR (English/Hindi). Image size, signature, decoded dimensions and processing time are bounded; files are re-encoded in a temporary directory and removed. OCR is draft transcription only, with mandatory human review before saving. No automatic dose, medicine or reminder decisions. Account deletion removes prescription notes. Added synthetic OCR and access-control tests.
+- Optional Android FCM transport, native Capacitor bridge, permission handling, authenticated device registration and removal, UI opt-in and logout cleanup. Server polls durable inbox cursors, retries failed sends, removes unregistered or stale devices, and sends generic lock-screen text only. Requires owner's Firebase project, server credentials and matching Android configuration. No delivery guarantee, clinical alarm or offline scheduling. Tests mock provider delivery and validate private payloads. Device token refresh requires refresh registration when changed; active-device and background behavior must be tested with Firebase configured.
+- Access/refresh JWT claims are tied to the password and account identity; password changes invalidate old tokens. Refresh-token revocation on navbar logout and per-event socket checks added. Existing logins issued before this change require reauthentication. Established sockets receiving passive events after expiry still require a full session lifecycle review.
+- Medicine API validates new medication entries and denies disconnected former caregivers on list/removal endpoints. Other medical data access paths still need audit.
+- Play Store guide updated with Firebase setup, OCR safety and live validation requirements. Dependencies and Android build configuration updated.
+
+Validation: new tests and Android build are triggered by GitHub Actions, but the fourth increment is not approved until the exact final revision passes. Physical-device testing, actual Firebase delivery, SMTP, production database migration/restore, signed release, clinical review and Google Play submission remain outstanding. Fall detection is deliberately not exposed; it is not clinically or physically validated. Do not claim it exists as a reliable feature. Existing public repository uploads need separate provenance/privacy review. No production credentials were created or disclosed.
+
+
+### Fifth development increment — care-data access control and appointment privacy
+
+Verified baseline: revision a9c26fa passed 177 tests (52 warnings) in run 46889395104; Android build 46889394992 succeeded. These checks include the previous prescription OCR, notification transport and session regression tests. They do not prove real-device push delivery or clinical OCR accuracy.
+
+New changes:
+- Senior profile endpoint requires the senior or an accepted care-team connection before returning email, medication and appointment summaries. Removed fabricated positive health assessment; UI says "Not assessed". Removed profile token/data console logging and raw response disclosure.
+- Role-compatible care invitations only (one senior and the selected caregiver/family role), with recipient/field validation, case-insensitive email matching, rate limits, and atomic acceptance and association insertion. Only the intended recipient may accept.
+- New appointment groups restricted to one senior's accepted care team, with participant/type/length validation. Random meeting identifiers no longer disclose medical appointment titles. Appointment/reminder creation now commits together. Previously created appointments, cancellation permissions and removal of former participants require a separate migration/access review.
+- Audited missed-reminder notification paths now require a current relationship with the creator-caregiver. Flagged users are excluded from health-risk recipients. Test system-message endpoint unavailable outside testing.
+- Added four regression tests covering profile authorization, disconnect revocation, role-compatible invitation/acceptance, appointment group scoping and production demo-message suppression.
+- Android workflow cancels superseded PR builds and limits permissions to read. One intermediate Android run (46889867067) failed resolving Gradle dependencies; earlier final baseline built successfully, and the new final revision must be checked again.
+
+Remaining release gates: current HEAD CI and real-device testing; private upload/storage and existing Git-history provenance review; production database schema migration/restore and deployment; verified FCM/SMTP; established socket lifecycle and historical appointment access review; validated fall detection (not implemented); clinical and privacy review; signed Android bundle and Play Console requirements. Existing account data has not been migrated, erased or deployed by this development increment.
+
+
+### Sixth development increment — emergency acknowledgements, private media and deployment checks
+
+Verified baseline: revision 591479e passed 181 tests (59 warnings), run 46890366843. Android debug build at ab20091 succeeded (run 46890172148). Latest revision must pass its own CI checks.
+
+Implemented:
+- Durable per-recipient emergency acknowledgement records, recipient-only idempotent acknowledgement, sender/recipient history, current care-relationship authorization, account deletion cleanup and an accessible status page. Acknowledgement means someone explicitly confirmed seeing an alert, not emergency response or help arriving.
+- New profile and medicine photos are size/dimension validated, re-encoded without original metadata and stored outside the public static directory. API responses disclose expiring signed bearer links (15 minutes). Direct legacy public upload paths are blocked; legacy profile images fall back to a placeholder. File replacement and account/medicine deletion remove new images. Medication photo upload uses multipart form data instead of storing an oversized data URL.
+- Removed 21 previously tracked upload files from the current branch tree and excluded uploads from Git and Docker. Historical Git objects remain; provenance and history-removal review is outstanding. No history rewrite was performed.
+- Production configuration requires an absolute private media directory outside static paths. Added non-destructive schema compatibility check and explicit additive table creation command, with production startup check and regression coverage. Existing column changes still require reviewed engine-specific migrations. Backup and restore procedure in docs/PRODUCTION_RUNBOOK.md.
+- Added regression tests for acknowledgements, privacy, image validation/tampering/deletion and schema compatibility.
+
+Remaining external gates: final exact-revision CI, restored staging database rehearsal, encrypted persistent storage and backups, verified SMTP/FCM, physical Android device and accessibility testing, qualified clinical/privacy review, signing and Play Console. Fall detection remains deliberately not implemented/advertised. Merge into main is a source-code milestone, not a deployment or launch approval.

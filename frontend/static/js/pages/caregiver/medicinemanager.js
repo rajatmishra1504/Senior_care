@@ -158,26 +158,19 @@ Vue.component("medicine-manager", {
       }
 
       const token = sessionStorage.getItem('token');
-      let imageUrl = "/static/medicine-placeholder.png";
-      if (this.newMedicine.medicineImagePreview) {
-        imageUrl = this.newMedicine.medicineImagePreview;
-      }
+      const form = new FormData();
+      form.append("senior_id", String(this.senior.id));
+      form.append("name", this.newMedicine.medName || "");
+      form.append("description", this.newMedicine.dosageDescription || "");
+      form.append("no_of_days", String(this.newMedicine.numberOfDays));
+      form.append("purpose", this.newMedicine.medPurpose || "");
+      if (this.newMedicine.medicineImage) form.append("medicine_image", this.newMedicine.medicineImage);
 
       try {
         const response = await fetch('/api/v1/medicines/add', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            senior_id: this.senior.id,
-            name: this.newMedicine.medName,
-            description: this.newMedicine.dosageDescription,
-            no_of_days: Number(this.newMedicine.numberOfDays),
-            purpose: this.newMedicine.medPurpose,
-            image: imageUrl
-          })
+          headers: { Authorization: 'Bearer ' + token },
+          body: form
         });
         let data = {};
         try {

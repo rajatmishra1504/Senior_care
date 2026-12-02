@@ -27,6 +27,9 @@ Vue.component("senior-dashboard", {
       // Calling feature data
       connectedContacts: [],
       loadingContacts: false,
+      contactsLoadError: '',
+      checkInBusy: false,
+      checkInMessage: '',
       familyMembers: [],
       availableCaregivers: [],
       languages: [
@@ -643,62 +646,22 @@ Vue.component("senior-dashboard", {
 
     async loadConnectedContacts() {
       this.loadingContacts = true;
+      this.contactsLoadError = '';
+      this.connectedContacts = [];
       try {
         const response = await fetch('/api/v1/emergency/contacts', {
           headers: { Authorization: 'Bearer ' + sessionStorage.getItem('token') }
         });
-        
-        if (response.ok) {
-          const data = await response.json();
-          this.connectedContacts = data.contacts;
-        } else {
-          // Fallback to demo data if API fails
-          this.loadDemoContacts();
-        }
+        if (!response.ok) throw new Error('Contacts request failed (HTTP ' + response.status + ')');
+        const data = await response.json();
+        if (!Array.isArray(data.contacts)) throw new Error('Unexpected contacts response');
+        this.connectedContacts = data.contacts;
       } catch (error) {
         console.error('Error loading contacts:', error);
-        this.loadDemoContacts();
+        this.contactsLoadError = 'Could not load your care team. Check your connection and try again.';
       } finally {
         this.loadingContacts = false;
       }
-    },
-
-    loadDemoContacts() {
-      // Demo contacts for when backend is not available
-      this.connectedContacts = [
-        {
-          id: 1,
-          name: 'Dr. Sarah Johnson',
-          email: 'dr.johnson@clinic.com',
-          phone: '+1-555-0123',
-          role: 'Primary Care Doctor',
-          profile_pic: '/static/profile-placeholder.svg'
-        },
-        {
-          id: 2,
-          name: 'Nurse Patricia',
-          email: 'patricia@homecare.com',
-          phone: '+1-555-0124',
-          role: 'Home Care Nurse',
-          profile_pic: '/static/profile-placeholder.svg'
-        },
-        {
-          id: 3,
-          name: 'Michael (Son)',
-          email: 'michael@family.com',
-          phone: '+1-555-0125',
-          role: 'Family Member',
-          profile_pic: '/static/profile-placeholder.svg'
-        },
-        {
-          id: 4,
-          name: 'Lisa (Daughter)',
-          email: 'lisa@family.com',
-          phone: '+1-555-0126',
-          role: 'Family Member',
-          profile_pic: '/static/profile-placeholder.svg'
-        }
-      ];
     },
 
     callContact(contact, type = 'video') {
@@ -731,10 +694,30 @@ Vue.component("senior-dashboard", {
       window.open('/calling-demo', '_blank');
     },
 
+    async sendWellnessCheckIn(status) {
+      if (this.checkInBusy || !window.confirm("Share this check-in with your connected caregivers and family?")) return;
+      this.checkInBusy = true;
+      this.checkInMessage = "";
+      try {
+        const res = await fetch("/api/v1/wellness/check-in", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + sessionStorage.getItem("token"), "Content-Type": "application/json" },
+          body: JSON.stringify({ status: status, share: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Check-in could not be saved.");
+        this.checkInMessage = "Check-in saved for " + data.alerts_saved + " care team member(s). Receipt is not confirmed.";
+      } catch (e) {
+        this.checkInMessage = e.message || "Could not send check-in. Try again.";
+      } finally { this.checkInBusy = false; }
+    },
+
     async triggerEmergency() {
+      if (!window.confirm("Send an in-app emergency alert? If you need urgent help, call local emergency services directly.")) return;
       try {
         // Share location with family if the phone allows it (waits at most ~5s)
-        const location = window.saathiGetLocation ? await window.saathiGetLocation(5000) : null;
+        const shareLocation = window.confirm("Include your current location with this alert?");
+        const location = shareLocation && window.saathiGetLocation ? await window.saathiGetLocation(5000) : null;
         const response = await fetch("/api/v1/emergency/", {
           method: "POST",
           headers: {
@@ -745,15 +728,16 @@ Vue.component("senior-dashboard", {
         });
         const data = await response.json();
         
-        if (data.jitsi_url) {
+        if (response.ok && data.jitsi_url) {
           window.open(data.jitsi_url, "_blank");
-          this.showAlert("Emergency call initiated!", "success");
+          const count = data.related_users_notified || 0;
+          this.showAlert(count ? count + " in-app alerts saved. Receipt is not confirmed. Call local emergency services if urgent." : "No care team recipients. Call local emergency services if urgent.", count ? "info" : "error");
         } else {
-          this.showAlert("Error initiating emergency call", "error");
+          this.showAlert("Could not send emergency alert. Call local emergency services if urgent.", "error");
         }
       } catch (error) {
         console.error("Error triggering emergency:", error);
-        this.showAlert("Error initiating emergency call", "error");
+        this.showAlert("Could not send emergency alert. Call local emergency services if urgent.", "error");
       }
     },
 
@@ -954,10 +938,18 @@ Vue.component("senior-dashboard", {
             <span class="s-sos-icon"><i class="fas fa-phone-volume"></i></span>
             <div class="flex-grow-1">
               <strong>Emergency</strong>
-              <span>Alerts your family and caregivers with your location</span>
+              <span>Requests help from your care team; optional location sharing</span>
             </div>
             <i class="fas fa-chevron-right"></i>
           </button>
+
+          <section class="s-card mt-4 p-3" aria-labelledby="wellness-check-in-heading">
+            <h2 id="wellness-check-in-heading" class="h4">Daily check-in</h2>
+            <p>Let your family and caregivers know how you are doing. This is not an emergency alert or monitored health service.</p>
+            <button @click="sendWellnessCheckIn('well')" :disabled="checkInBusy" class="btn btn-outline-primary btn-lg btn-block mb-2">I'm doing well</button>
+            <button @click="sendWellnessCheckIn('call')" :disabled="checkInBusy" class="btn btn-outline-secondary btn-lg btn-block">Please call me</button>
+            <p v-if="checkInMessage" role="status" class="mt-3 mb-0">{{ checkInMessage }}</p>
+          </section>
 
           <!-- Today -->
           <h2 class="s-section-title"><i class="fas fa-sun text-muted"></i>Coming up today</h2>
@@ -1015,6 +1007,16 @@ Vue.component("senior-dashboard", {
               <span class="s-tile-sub" v-if="events.length || acceptedEvents.length">{{ events.length + acceptedEvents.length }} upcoming</span>
               <span class="s-tile-sub" v-else>Nearby events</span>
             </button>
+            <router-link to="/senior/prescriptions" class="s-tile">
+              <span class="s-tile-icon s-tone-blue"><i class="fas fa-file-medical"></i></span>
+              Prescription notes
+              <span class="s-tile-sub">Scan and review text</span>
+            </router-link>
+            <router-link to="/senior/health-journal" class="s-tile">
+              <span class="s-tile-icon s-tone-teal"><i class="fas fa-heartbeat"></i></span>
+              My health journal
+              <span class="s-tile-sub">Record and review readings</span>
+            </router-link>
             <router-link to="/nearby-help" class="s-tile">
               <span class="s-tile-icon s-tone-red"><i class="fas fa-hospital"></i></span>
               Nearby help
@@ -1655,6 +1657,11 @@ Vue.component("senior-dashboard", {
                         <p class="mt-2 text-muted">Loading your care team...</p>
                       </div>
                       
+                      <div v-else-if="contactsLoadError" class="alert alert-warning" role="alert">
+                        <p class="mb-2">{{ contactsLoadError }}</p>
+                        <button class="btn btn-outline-primary btn-sm" @click="loadConnectedContacts">Try again</button>
+                      </div>
+
                       <!-- Contacts Grid -->
                       <div v-else-if="connectedContacts.length" class="row">
                         <div v-for="contact in connectedContacts" :key="contact.id" class="col-md-6 col-lg-4 mb-3">
@@ -1667,11 +1674,7 @@ Vue.component("senior-dashboard", {
                                 <img :src="contact.profile_pic || '/static/profile-placeholder.svg'" 
                                      width="60" height="60" 
                                      class="rounded-circle border border-2 border-primary shadow-sm">
-                                <div class="position-absolute bottom-0 end-0">
-                                  <span class="badge bg-success rounded-pill">
-                                    <i class="fas fa-circle" style="font-size: 0.5rem;"></i>
-                                  </span>
-                                </div>
+                                
                               </div>
                               <h6 class="card-title mb-1 text-dark">{{ contact.name }}</h6>
                               <p class="card-text text-muted small mb-2">{{ contact.role }}</p>

@@ -39,6 +39,15 @@ Vue.component("navbar-component", {
       if (window.DisplaySettings) window.DisplaySettings.applySettings(); // accent colour depends on theme
     },
     async logout() {
+      if (window.SaathiNotifications && window.SaathiNotifications.enabled()) {
+        try { await window.SaathiNotifications.disable(); } catch (e) { window.alert(e.message); }
+      }
+      const refresh = localStorage.getItem("refresh_token");
+      if (refresh) {
+        try {
+          await fetch("/api/v1/auth/logout-refresh", { method: "POST", headers: { Authorization: `Bearer ${refresh}` } });
+        } catch (e) { console.warn("Could not revoke refresh token while offline"); }
+      }
       const token = sessionStorage.getItem("token");
       if (token) {
         try {
@@ -122,6 +131,7 @@ Vue.component("navbar-component", {
           </nav>
 
           <div class="s-appbar-actions">
+            <router-link v-if="isAuthenticated" to="/notifications" class="s-icon-btn" aria-label="Device notifications" title="Device notifications"><i class="fas fa-bell"></i></router-link>
             <button class="s-icon-btn" @click="toggleTheme" aria-label="Switch light or dark mode" title="Light / dark mode">
               <i class="fas fa-circle-half-stroke"></i>
             </button>

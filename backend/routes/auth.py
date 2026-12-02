@@ -11,6 +11,22 @@ from flask_jwt_extended import (
     get_jwt_identity,
 )
 from datetime import timedelta
+import hashlib
+import hmac
+from flask import current_app
+
+
+def session_stamp(user):
+    """Opaque signature tied to the current password and account identity."""
+    return hmac.new(current_app.config["JWT_SECRET_KEY"].encode(),
+                    (user.fs_uniquifier + ":" + user.password).encode(),
+                    hashlib.sha256).hexdigest()
+
+
+def valid_session_claim(user, claims):
+    stamp = claims.get("session_stamp")
+    return bool(user and not user.flagged and isinstance(stamp, str)
+                and hmac.compare_digest(stamp, session_stamp(user)))
 
 
 # jwt management
@@ -24,10 +40,22 @@ def init_jwt(app):
 
     jwt = JWTManager(app)
 
+    @jwt.additional_claims_loader
+    def add_session_claim(identity):
+        try:
+            user = db.session.get(User, int(identity))
+        except (TypeError, ValueError):
+            user = None
+        return {"session_stamp": session_stamp(user)} if user else {}
+
     @jwt.token_in_blocklist_loader
     def check_if_token_revoked(jwt_header, jwt_payload):
         jti = jwt_payload["jti"]
-        return RevokedToken.is_revoked(jti)
+        try:
+            user = db.session.get(User, int(jwt_payload["sub"]))
+        except (KeyError, TypeError, ValueError):
+            return True
+        return not valid_session_claim(user, jwt_payload) or RevokedToken.is_revoked(jti)
 
     return jwt
 
@@ -54,8 +82,10 @@ def login():
     from sqlalchemy import func as _func
 
     data = request.get_json(silent=True) or {}
-    email = (data.get("email") or "").strip().lower()
-    password = data.get("password") or ""
+    if not isinstance(data, dict) or not isinstance(data.get("email"), str) or not isinstance(data.get("password"), str):
+        return jsonify({"error": "Invalid credentials"}), 401
+    email = data["email"].strip().lower()
+    password = data["password"]
 
     user = User.query.filter(_func.lower(User.email) == email).first() if email else None
     if user and verify_password(password, user.password):
@@ -92,8 +122,19 @@ def logout():
             db.session.commit()
         return jsonify({"message": "Logged out successfully"}), 200
 
-    except Exception as e:
-        return jsonify({"error": "Logout failed", "details": str(e)}), 500
+    except Exception:
+        db.session.rollback()
+        return jsonify({"error": "Logout failed"}), 500
+
+
+@auth_bp.route("/logout-refresh", methods=["POST"])
+@jwt_required(refresh=True)
+def logout_refresh():
+    jti = get_jwt()["jti"]
+    if not RevokedToken.is_revoked(jti):
+        db.session.add(RevokedToken(jti=jti))
+        db.session.commit()
+    return jsonify({"message": "Refresh token revoked"}), 200
 
 
 @auth_bp.route("/refresh", methods=["POST"])
@@ -157,36 +198,8 @@ def register():
         return jsonify({"error": f"Someone already uses the name '{username}'. Please add your surname or an initial, for example '{username} S.'"}), 409
 
     role = Role.query.filter_by(name=role_name).first()
-    if not role:
+    if not role or role.name not in {"senior", "caregiver", "family"}:
         return jsonify({"error": "Invalid role selected"}), 400
-
-    # Handle profile picture upload during registration
-    profile_pic_path = '/static/profile-placeholder.png'  # Default
-    if 'profile_picture' in request.files:
-        file = request.files['profile_picture']
-        if file and file.filename != '':
-            # Validate file type
-            allowed_extensions = {'png', 'jpg', 'jpeg', 'gif'}
-            if file.filename.lower().split('.')[-1] in allowed_extensions:
-                import os
-                import uuid
-                
-                # Generate unique filename
-                file_extension = file.filename.lower().split('.')[-1]
-                unique_filename = f"{uuid.uuid4()}.{file_extension}"
-                
-                # Create upload directory if it doesn't exist
-                upload_dir = os.path.join('frontend', 'static', 'uploads')
-                os.makedirs(upload_dir, exist_ok=True)
-                
-                # Save file
-                file_path = os.path.join(upload_dir, unique_filename)
-                file.save(file_path)
-                
-                # Update profile picture path
-                profile_pic_path = f'/static/uploads/{unique_filename}'
-            else:
-                return jsonify({"error": "Invalid file type. Please upload PNG, JPG, JPEG, or GIF files."}), 400
 
     # Parse date of birth if provided
     parsed_date_of_birth = None
@@ -196,6 +209,15 @@ def register():
             parsed_date_of_birth = datetime.strptime(date_of_birth, '%Y-%m-%d').date()
         except ValueError:
             return jsonify({"error": "Invalid date format. Please use YYYY-MM-DD format."}), 400
+
+    from backend.services.media import save_profile_image, delete_profile_image
+    profile_pic_path = '/static/profile-placeholder.png'
+    file = request.files.get('profile_picture')
+    if file and file.filename:
+        try:
+            profile_pic_path = save_profile_image(file)
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
 
     new_user = User(
         username=username,
@@ -211,7 +233,12 @@ def register():
         country=country,
     )
     db.session.add(new_user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_profile_image(profile_pic_path)
+        return jsonify({"error": "Could not register this account."}), 409
 
     return jsonify({"message": "User registered successfully"}), 201
 

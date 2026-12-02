@@ -2,6 +2,7 @@ from datetime import datetime, timezone, timedelta
 import threading
 import time
 from backend.models import Reminder, User, db, Message
+from backend.services.access import can_contact
 from sqlalchemy import and_
 
 def reset_all_daily_reminders(now):
@@ -76,7 +77,6 @@ def missed_reminder_background_thread(app):
                     grace_deadline = scheduled_dt + timedelta(minutes=reminder.grace_period_minutes or 30)
                     
                     # Debug logging for timing issues
-                    print(f"[MissedReminderThread] Checking {reminder.title}: now={now}, scheduled={scheduled_dt}, grace_deadline={grace_deadline}", file=sys.stderr)
                     
                     # For daily reminders, only mark as missed if it's today's reminder
                     should_check = True
@@ -84,7 +84,6 @@ def missed_reminder_background_thread(app):
                         should_check = reminder.start_date <= now.date()
                     
                     if should_check and now > grace_deadline:
-                        print(f"[MissedReminderThread] Missed detected: {reminder.title} (ID: {reminder.id}) for senior {reminder.senior_id}", file=sys.stderr)
                         # Mark as missed and notified
                         reminder.grace_period_notified = True
                         reminder.missed_count = (reminder.missed_count or 0) + 1
@@ -105,7 +104,7 @@ def missed_reminder_background_thread(app):
                         }
                         
                         # Only notify the caregiver who created the reminder
-                        if creator and creator.role.name == 'caregiver':
+                        if creator and creator.role.name == 'caregiver' and can_contact(creator.id, reminder.senior_id):
                             # Create a caregiver alert message for the missed reminder
                             missed_msg = Message(
                                 sender_id=senior.id,
@@ -135,7 +134,7 @@ from datetime import datetime, timezone, timedelta
 from flask import request
 import logging
 
-socketio = SocketIO(cors_allowed_origins="*",logger=True, engineio_logger=True)
+socketio = SocketIO(cors_allowed_origins="*", logger=False, engineio_logger=False)
 
 @socketio.on('connect', namespace='/alerts')
 def on_connect_alerts(auth):
@@ -146,10 +145,16 @@ def on_connect_alerts(auth):
             disconnect()
             return False
         decoded_token = decode_token(token)
+        from backend.models import RevokedToken
+        from backend.routes.auth import valid_session_claim
         user_id = int(decoded_token['sub'])
+        user = db.session.get(User, user_id)
+        if decoded_token.get("type") != "access" or not valid_session_claim(user, decoded_token) or RevokedToken.is_revoked(decoded_token["jti"]):
+            return False
         user_sessions[request.sid] = {
             'user_id': user_id,
-            'connected_at': datetime.now()
+            'connected_at': datetime.now(),
+            'claims': decoded_token
         }
         join_room(f"user_{user_id}")
         print(f"[ALERTS] User {user_id} connected with session {request.sid}")
@@ -168,6 +173,21 @@ def on_disconnect_alerts():
         print(f"[ALERTS] User {user_id} disconnected (/alerts)")
 user_sessions = {}
 
+
+def current_socket_session():
+    from backend.routes.auth import valid_session_claim
+    from backend.models import RevokedToken
+    session = user_sessions.get(request.sid)
+    if not session:
+        return None
+    claims = session.get('claims', {})
+    user = db.session.get(User, session['user_id'])
+    if (claims.get('exp', 0) <= time.time() or not valid_session_claim(user, claims)
+            or RevokedToken.is_revoked(claims.get('jti'))):
+        disconnect()
+        return None
+    return session
+
 @socketio.on('connect')
 def on_connect(auth):
     """Handle client connection"""
@@ -181,12 +201,18 @@ def on_connect(auth):
         
         # Decode token to get user ID
         decoded_token = decode_token(token)
-        user_id = int(decoded_token['sub'])  # Ensure it's an integer
+        from backend.models import RevokedToken
+        from backend.routes.auth import valid_session_claim
+        user_id = int(decoded_token['sub'])
+        user = db.session.get(User, user_id)
+        if decoded_token.get("type") != "access" or not valid_session_claim(user, decoded_token) or RevokedToken.is_revoked(decoded_token["jti"]):
+            return False  # Ensure it's an integer
         
         # Store user session
         user_sessions[request.sid] = {
             'user_id': user_id,
-            'connected_at': datetime.now()
+            'connected_at': datetime.now(),
+            'claims': decoded_token
         }
         
         # Join user to their personal room
@@ -213,7 +239,7 @@ def on_disconnect():
 def on_join_chat(data):
     """Join a specific chat room"""
     try:
-        if request.sid not in user_sessions:
+        if not current_socket_session():
             return
         
         user_id = user_sessions[request.sid]['user_id']
@@ -223,6 +249,8 @@ def on_join_chat(data):
             return
         
         other_user_id = int(other_user_id)
+        if not can_contact(user_id, other_user_id):
+            return
         
         room_name = f"chat_{min(user_id, other_user_id)}_{max(user_id, other_user_id)}"
         join_room(room_name)
@@ -237,7 +265,7 @@ def on_join_chat(data):
 def on_leave_chat(data):
     """Leave a specific chat room"""
     try:
-        if request.sid not in user_sessions:
+        if not current_socket_session():
             return
         
         user_id = user_sessions[request.sid]['user_id']
@@ -260,7 +288,7 @@ def on_leave_chat(data):
 def on_send_message(data):
     """Handle real-time message sending"""
     try:
-        if request.sid not in user_sessions:
+        if not current_socket_session():
             return
         
         sender_id = user_sessions[request.sid]['user_id']
@@ -273,6 +301,9 @@ def on_send_message(data):
         
         # Ensure receiver_id is integer for comparison
         receiver_id = int(receiver_id)
+        if not can_contact(sender_id, receiver_id) or not isinstance(content, str) or not content.strip() or len(content) > 4000:
+            emit('error', {'message': 'Invalid message or recipient not connected'})
+            return
         
         # Save message to database
         message = Message(
@@ -280,7 +311,7 @@ def on_send_message(data):
             receiver_id=receiver_id,
             content=content,
             priority=data.get('priority', 'Low'),
-            message_type=data.get('message_type', 'user'),
+            message_type='user',
             timestamp=datetime.now(timezone.utc)
         )
         db.session.add(message)
@@ -307,10 +338,10 @@ def on_send_message(data):
         # Send notification to receiver's personal room
         socketio.emit('message_notification', {
             'message': message_data,
-            'sender_name': f"{sender.first_name} {sender.last_name}"
+            'sender_name': sender.username
         }, room=f"user_{receiver_id}")
         
-        print(f"Message sent from {sender_id} to {receiver_id}: {content}")
+        print("Message saved")
         
     except Exception as e:
         print(f"Error sending message: {e}")
@@ -369,89 +400,70 @@ def emit_read_receipt(sender_id, receiver_id, message_id):
 # (Supports room_id AND to_user_id)
 # ---------------------------------------------------
 
-@socketio.on('join_call_room')
+def _signal_target(data):
+    """Direct calls are restricted to accepted care relationships.
+    Room calls require authorized membership in the server-created room.
+    """
+    session = current_socket_session()
+    if not session or not isinstance(data, dict):
+        return None, None
+    sender_id = session["user_id"]
+    room_id = data.get("room_id")
+    if room_id:
+        from backend.routes.call import active_calls
+        if not isinstance(room_id, str):
+            return None, None
+        room = active_calls.get(room_id)
+        if room and str(sender_id) in {str(uid) for uid in room["participants"]}:
+            return sender_id, "call_" + room_id
+        return None, None
+    target = data.get("to_user_id")
+    if can_contact(sender_id, target):
+        return sender_id, f"user_{int(target)}"
+    return None, None
+
+
+@socketio.on("join_call_room")
 def join_call_room(data):
-    # same as before
-    room_id = data.get('room_id')
-    if room_id:
-        join_room(room_id)
-        print("Joined call room:", room_id)
+    if isinstance(data, dict) and data.get("room_id"):
+        sender, target = _signal_target(data)
+        if sender is not None:
+            join_room(target)
 
-@socketio.on('call_offer')
+
+def _relay_signal(data, event, field=None):
+    sender, target = _signal_target(data)
+    if sender is None:
+        emit("error", {"message": "Call recipient or room not authorized"})
+        return
+    payload = {"from_user_id": sender}
+    if field:
+        payload[field] = data.get(field)
+    if event == "receive_call_offer" and data.get("call_type") in ("audio", "video"):
+        payload["call_type"] = data["call_type"]
+    socketio.emit(event, payload, room=target, skip_sid=request.sid)
+
+
+@socketio.on("call_offer")
 def handle_call_offer(data):
-    """
-    data = { 'room_id': str OR 'to_user_id': int, 'offer': sdp }
-    """
-    sender_id = user_sessions[request.sid]['user_id']
-    offer = data.get('offer')
-    room_id = data.get('room_id')
-    to_user_id = data.get('to_user_id')
-
-    if room_id:  # room-based calling
-        socketio.emit('receive_call_offer', {
-            'offer': offer,
-            'from_user_id': sender_id
-        }, room=room_id, include_self=False)
-    elif to_user_id:  # direct user call
-        socketio.emit('receive_call_offer', {
-            'offer': offer,
-            'from_user_id': sender_id
-        }, room=f"user_{to_user_id}")
-    else:
-        emit('error', {'message': 'room_id or to_user_id required'})
+    _relay_signal(data, "receive_call_offer", "offer")
 
 
-@socketio.on('call_answer')
+@socketio.on("call_answer")
 def handle_call_answer(data):
-    answer = data.get('answer')
-    room_id = data.get('room_id')
-    to_user_id = data.get('to_user_id')
-    sender_id = user_sessions[request.sid]['user_id']
-
-    if room_id:
-        socketio.emit('receive_call_answer', {
-            'answer': answer,
-            'from_user_id': sender_id
-        }, room=room_id, include_self=False)
-    elif to_user_id:
-        socketio.emit('receive_call_answer', {
-            'answer': answer,
-            'from_user_id': sender_id
-        }, room=f"user_{to_user_id}")
-    else:
-        emit('error', {'message': 'room_id or to_user_id required'})
+    _relay_signal(data, "receive_call_answer", "answer")
 
 
-@socketio.on('ice_candidate')
+@socketio.on("ice_candidate")
 def handle_ice_candidate(data):
-    candidate = data.get('candidate')
-    room_id = data.get('room_id')
-    to_user_id = data.get('to_user_id')
-    sender_id = user_sessions[request.sid]['user_id']
-
-    if room_id:
-        socketio.emit('receive_ice_candidate', {
-            'candidate': candidate,
-            'from_user_id': sender_id
-        }, room=room_id, include_self=False)
-    elif to_user_id:
-        socketio.emit('receive_ice_candidate', {
-            'candidate': candidate,
-            'from_user_id': sender_id
-        }, room=f"user_{to_user_id}")
-    else:
-        emit('error', {'message': 'room_id or to_user_id required'})
+    _relay_signal(data, "receive_ice_candidate", "candidate")
 
 
-@socketio.on('end_call')
+@socketio.on("end_call")
 def handle_end_call(data):
-    room_id = data.get('room_id')
-    to_user_id = data.get('to_user_id')
-    sender_id = user_sessions[request.sid]['user_id']
+    _relay_signal(data, "call_ended")
 
-    if room_id:
-        socketio.emit('call_ended', {'from_user_id': sender_id}, room=room_id, include_self=False)
-    elif to_user_id:
-        socketio.emit('call_ended', {'from_user_id': sender_id}, room=f"user_{to_user_id}")
-    else:
-        emit('error', {'message': 'room_id or to_user_id required'})
+
+@socketio.on("call_rejected")
+def handle_call_rejected(data):
+    _relay_signal(data, "call_rejected")

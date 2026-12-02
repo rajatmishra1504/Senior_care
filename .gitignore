@@ -77,3 +77,11 @@ mobile/android/build/
 *.keystore
 *.jks
 saathi_test.db
+
+# Firebase configuration and credentials
+mobile/android/app/google-services.json
+firebase-service-account*.json
+
+# User-generated media must never be tracked
+frontend/static/uploads/
+backend/static/voice_assistant_files/

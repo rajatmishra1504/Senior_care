@@ -15,6 +15,10 @@ from flask_security.utils import verify_password
 
 from backend.models import (
     MedicineManager,
+    HealthReading,
+    PrescriptionNote,
+    PushDevice,
+    EmergencyReceipt,
     Message,
     RelationshipInvitation,
     Reminder,
@@ -55,6 +59,8 @@ def delete_user_and_data(user):
     """Permanently delete a user and the personal data linked to them."""
     user_id = user.id
 
+    from backend.services.media import delete_profile_image
+    old_profile = user.profile_pic
     files_to_remove = []
     if user.profile_pic and user.profile_pic.startswith("/static/uploads/"):
         files_to_remove.append((UPLOAD_DIR, user.profile_pic))
@@ -63,6 +69,10 @@ def delete_user_and_data(user):
         files_to_remove.append((VOICE_AUDIO_DIR, chat.audio_filename))
         db.session.delete(chat)
 
+    HealthReading.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
+    PrescriptionNote.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
+    PushDevice.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+    EmergencyReceipt.query.filter((EmergencyReceipt.sender_id == user_id) | (EmergencyReceipt.recipient_id == user_id) | (EmergencyReceipt.senior_id == user_id)).delete(synchronize_session=False)
     UserSettings.query.filter_by(user_id=user_id).delete(synchronize_session=False)
     ReminderLog.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
     RiskAssessment.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
@@ -80,7 +90,9 @@ def delete_user_and_data(user):
 
     # The senior's own reminders and medicines are their personal data.
     Reminder.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
+    private_medicine_images = []
     for medicine in MedicineManager.query.filter_by(senior_id=user_id).all():
+        private_medicine_images.append(medicine.image)
         files_to_remove.append((UPLOAD_DIR, medicine.image))
         db.session.delete(medicine)
 
@@ -113,6 +125,9 @@ def delete_user_and_data(user):
     db.session.delete(user)
     db.session.commit()
 
+    delete_profile_image(old_profile)
+    for image in private_medicine_images:
+        delete_profile_image(image)
     for directory, filename in files_to_remove:
         _remove_file(directory, filename)
 
@@ -122,7 +137,9 @@ def delete_user_and_data(user):
 @rate_limit(5, 900)
 def delete_my_account():
     data = request.get_json(silent=True) or {}
-    password = data.get("password") or ""
+    if not isinstance(data, dict) or not isinstance(data.get("password"), str):
+        return jsonify({"error": "Incorrect password"}), 403
+    password = data["password"]
 
     user = db.session.get(User, int(get_jwt_identity()))
     if not user:
@@ -149,8 +166,10 @@ def delete_my_account():
 def delete_account_with_credentials():
     """Used by the public /delete-account web page."""
     data = request.get_json(silent=True) or {}
-    email = (data.get("email") or "").strip()
-    password = data.get("password") or ""
+    if not isinstance(data, dict) or not isinstance(data.get("email"), str) or not isinstance(data.get("password"), str):
+        return jsonify({"error": "Incorrect email or password"}), 403
+    email = data["email"].strip()
+    password = data["password"]
 
     from sqlalchemy import func
 

@@ -81,7 +81,9 @@ Vue.component('call-scheduler', {
                             <i class="fas fa-users me-2"></i>
                             Connected Contacts ({{ emergencyContacts.length }})
                           </h5>
-                          <div class="row">
+                          <p v-if="contactsLoadError" class="alert alert-warning" role="alert">{{ contactsLoadError }}</p>
+                          <p v-else-if="!emergencyContacts.length" class="text-muted" role="status">No connected contacts to display.</p>
+                          <div v-else class="row">
                             <div v-for="contact in emergencyContacts" :key="contact.id" class="col-md-6 mb-2">
                               <div class="card border-success">
                                 <div class="card-body py-2 px-3">
@@ -547,6 +549,7 @@ Examples:
       // Enhanced emergency call features
       emergencyMode: false,
       emergencyContacts: [],
+      contactsLoadError: '',
       additionalEmails: [],
       newEmail: '',
       emergencyMessage: '',
@@ -561,7 +564,7 @@ Examples:
   },
   created() {
     // Fetch senior info from backend or use passed prop
-    this.senior = { id: this.seniorId, name: 'Senior Name', profile_pic: '/static/profile-placeholder.svg' };
+    this.senior = { id: this.seniorId, name: 'Selected senior', profile_pic: '/static/profile-placeholder.svg' };
     // Load emergency contacts and family members
     this.loadEmergencyContacts();
     this.loadFamilyMembers();
@@ -652,41 +655,28 @@ Examples:
     
     // Enhanced methods for emergency calls and contact management
     async loadEmergencyContacts() {
+      this.contactsLoadError = '';
+      this.emergencyContacts = [];
+      this.caregivers = [];
+      this.familyMembers = [];
       try {
-        const response = await fetch('/api/v1/emergency/contacts', {
+        const response = await fetch('/api/v1/emergency/contacts?senior_id=' + encodeURIComponent(this.seniorId), {
           headers: { Authorization: 'Bearer ' + sessionStorage.getItem('token') }
         });
-        
-        if (response.ok) {
-          const data = await response.json();
-          this.emergencyContacts = data.contacts;
-          
-          // Separate into caregivers and family members
-          this.caregivers = data.contacts.filter(c => c.relation_type === 'caregiver');
-          this.familyMembers = data.contacts.filter(c => c.relation_type === 'family');
-        }
+        if (!response.ok) throw new Error('Contacts request failed (HTTP ' + response.status + ')');
+        const data = await response.json();
+        if (!Array.isArray(data.contacts)) throw new Error('Unexpected contacts response');
+
+        this.emergencyContacts = data.contacts;
+        if (data.senior) this.senior = data.senior;
+        this.caregivers = data.contacts.filter(c => c.relation_type === 'caregiver');
+        this.familyMembers = data.contacts.filter(c => c.relation_type === 'family');
       } catch (error) {
         console.error('Error loading emergency contacts:', error);
-        // Fallback demo data
-        this.loadDemoContacts();
+        this.contactsLoadError = 'Could not load your connected contacts. Check your connection and try again.';
       }
     },
-    
-    loadDemoContacts() {
-      // Demo data for when backend is not available
-      this.familyMembers = [
-        { id: 1, name: 'Sarah Johnson', email: 'sarah@example.com', phone: '+1-555-0123', relation: 'Daughter', profile_pic: '/static/profile-placeholder.svg' },
-        { id: 2, name: 'Michael Johnson', email: 'michael@example.com', phone: '+1-555-0124', relation: 'Son', profile_pic: '/static/profile-placeholder.svg' }
-      ];
-      
-      this.caregivers = [
-        { id: 3, name: 'Dr. Smith', email: 'dr.smith@clinic.com', phone: '+1-555-0125', relation: 'Primary Doctor', profile_pic: '/static/profile-placeholder.svg' },
-        { id: 4, name: 'Nurse Patricia', email: 'patricia@homecare.com', phone: '+1-555-0126', relation: 'Home Nurse', profile_pic: '/static/profile-placeholder.svg' }
-      ];
-      
-      this.emergencyContacts = [...this.familyMembers, ...this.caregivers];
-    },
-    
+
     async loadFamilyMembers() {
       // Family members are already loaded in loadEmergencyContacts
       // This method exists for backward compatibility
@@ -731,6 +721,7 @@ Examples:
       
       try {
         const payload = {
+          senior_id: this.seniorId,
           emails: this.additionalEmails,
           message: this.emergencyMessage || 'Emergency assistance needed - please join the call immediately.'
         };
@@ -751,7 +742,7 @@ Examples:
           window.open(data.jitsi_url, '_blank');
           
           this.showNotification(
-            `Emergency call initiated! ${data.related_users_notified} contacts notified. ${data.email_results.length} emails sent.`,
+            `Emergency call initiated! ${data.related_users_notified} in-app alerts created. ${data.email_results.filter(result => result.sent).length} of ${data.email_results.length} emails submitted. Delivery is not guaranteed.`,
             'success'
           );
           

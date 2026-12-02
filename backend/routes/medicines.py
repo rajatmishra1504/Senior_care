@@ -1,6 +1,8 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User, MedicineManager
+from backend.services.access import can_contact
+from backend.services.media import save_profile_image, delete_profile_image
 
 medicine_bp = Blueprint("medicines", __name__, url_prefix="/api/v1/medicines")
 
@@ -18,16 +20,31 @@ def add_medicine():
     '''Function to add a new medicine'''
     user_id = get_jwt_identity()
     caregiver = User.query.get(user_id)
-    data = request.json
+    multipart = request.mimetype == "multipart/form-data"
+    data = request.form if multipart else request.get_json(silent=True)
+    if data is None or not hasattr(data, "get"):
+        return jsonify({"error": "Invalid medicine details"}), 400
     senior_id = data.get("senior_id")
     name = data.get("name")
     description = data.get("description", "")
     no_of_days = data.get("no_of_days")
     purpose = data.get("purpose", "")
     image = data.get("image")
+    if multipart:
+        try:
+            senior_id = int(senior_id)
+            no_of_days = int(no_of_days)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid senior or number of days."}), 400
 
     if not is_caregiver(caregiver):
         return jsonify({"error": "Only caregivers can add medicines."}), 403
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 255 or not isinstance(no_of_days, int) or isinstance(no_of_days, bool) or no_of_days < 1 or no_of_days > 36500:
+        return jsonify({"error": "Enter a medicine name and a positive number of days."}), 400
+    if any(not isinstance(value, str) or len(value) > 255 for value in (description, purpose)):
+        return jsonify({"error": "Invalid medicine description or purpose."}), 400
+    if image not in (None, "", "/static/medicine-placeholder.png"):
+        return jsonify({"error": "Invalid medicine image."}), 400
 
     senior = User.query.get(senior_id)
     if not (senior and is_senior(senior)):
@@ -38,6 +55,12 @@ def add_medicine():
     if not any(rel.id == caregiver.id for rel in related_caregivers):
         return jsonify({"error": "You are not a caregiver for this senior."}), 403
 
+    photo = request.files.get("medicine_image") if multipart else None
+    if photo and photo.filename:
+        try:
+            image = save_profile_image(photo)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
     medicine = MedicineManager(
         senior_id=senior_id,
         caregiver_id=user_id,
@@ -48,7 +71,12 @@ def add_medicine():
         image=image
     )
     db.session.add(medicine)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_profile_image(image)
+        return jsonify({"error": "Could not save medicine."}), 500
     return jsonify({"message": "Medicine added.", "medicine_id": medicine.id}), 201
 
 @medicine_bp.route("/remove/<int:medicine_id>", methods=["DELETE"])
@@ -60,11 +88,14 @@ def remove_medicine(medicine_id):
     if not medicine:
         return jsonify({"error": "Medicine not found."}), 404
 
-    if medicine.senior_id != user_id and medicine.caregiver_id != user_id:
+    actor_id = int(user_id)
+    if medicine.senior_id != actor_id and (medicine.caregiver_id != actor_id or not can_contact(actor_id, medicine.senior_id)):
         return jsonify({"error": "Not authorized to remove this medicine."}), 403
 
+    image = medicine.image
     db.session.delete(medicine)
     db.session.commit()
+    delete_profile_image(image)
     return jsonify({"message": "Medicine removed."}), 200
 
 @medicine_bp.route("/", methods=["GET"])
@@ -79,7 +110,8 @@ def get_medicines():
     if is_senior(user):
         medicines = MedicineManager.query.filter_by(senior_id=user_id).all()
     elif is_caregiver(user):
-        medicines = MedicineManager.query.filter_by(caregiver_id=user_id).all()
+        medicines = [m for m in MedicineManager.query.filter_by(caregiver_id=user_id).all()
+                     if can_contact(user.id, m.senior_id)]
     else:
         return jsonify({"error": "Unauthorized access"}), 403
 

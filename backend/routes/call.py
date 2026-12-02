@@ -1,7 +1,8 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User
-from datetime import datetime
+from datetime import datetime, timedelta
+from backend.services.access import can_contact
 import uuid
 
 call_bp = Blueprint('call', __name__, url_prefix="/api/call")
@@ -16,6 +17,11 @@ def create_call():
     """Create a new call room."""
     user_id = get_jwt_identity()
     room_id = str(uuid.uuid4())
+    # Expire abandoned rooms and their identifiers after six hours.
+    now = datetime.utcnow()
+    for stale in list(active_calls):
+        if now - active_calls[stale]["created_at"] > timedelta(hours=6):
+            active_calls.pop(stale, None)
 
     active_calls[room_id] = {
         "created_by": user_id,
@@ -39,6 +45,12 @@ def join_call(room_id):
     if room_id not in active_calls:
         return jsonify({"error": "Call room not found"}), 404
 
+    creator = active_calls[room_id]["created_by"]
+    if str(user_id) != str(creator) and not can_contact(creator, user_id):
+        return jsonify({"error": "Call room not found"}), 404
+    if datetime.utcnow() - active_calls[room_id]["created_at"] > timedelta(hours=6):
+        active_calls.pop(room_id, None)
+        return jsonify({"error": "Call room not found"}), 404
     active_calls[room_id]["participants"].add(user_id)
 
     return jsonify({
@@ -57,6 +69,8 @@ def leave_call(room_id):
     if room_id not in active_calls:
         return jsonify({"error": "Call room not found"}), 404
 
+    if user_id not in active_calls[room_id]["participants"]:
+        return jsonify({"error": "Call room not found"}), 404
     active_calls[room_id]["participants"].discard(user_id)
 
     # If room becomes empty, delete it
@@ -71,6 +85,7 @@ def leave_call(room_id):
 @jwt_required()
 def get_active_calls():
     """Get a list of active calls."""
+    user_id = get_jwt_identity()
     calls_list = [
         {
             "room_id": room_id,
@@ -79,5 +94,7 @@ def get_active_calls():
             "created_at": data["created_at"].isoformat()
         }
         for room_id, data in active_calls.items()
+        if (user_id in data["participants"] or can_contact(data["created_by"], user_id))
+        and datetime.utcnow() - data["created_at"] <= timedelta(hours=6)
     ]
     return jsonify(calls_list), 200

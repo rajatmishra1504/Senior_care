@@ -9,15 +9,22 @@ from backend.routes import register_all_blueprints
 from backend.celery import make_celery
 from flask_socketio import SocketIO
 from backend.socket_io import socketio
-def create_app():
+def create_app(config_overrides=None):
     app = Flask(
         __name__,
         static_folder="../frontend/static",
         template_folder="../frontend/templates",
     )
     app.config.from_object(Config)
+    if config_overrides:
+        app.config.update(config_overrides)
+    if app.config.get("SAATHI_PRODUCTION"):
+        from backend.config import validate_production_config
+        validate_production_config(app.config)
     from backend.security import init_security
     init_security(app)
+    from backend.services.media import init_media
+    init_media(app)
     make_celery(app)
     
     db.init_app(app)
@@ -39,6 +46,9 @@ def create_app():
 
     with app.app_context():
         db.create_all()
+        if app.config.get('SAATHI_PRODUCTION'):
+            from backend.schema import require_schema
+            require_schema(db.engine)
         create_initial_data(app)
 
     return app
