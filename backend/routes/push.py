@@ -12,7 +12,7 @@ push_bp = Blueprint("push", __name__, url_prefix="/api/v1/push")
 def _token():
     data = request.get_json(silent=True)
     token = data.get("token") if isinstance(data, dict) else None
-    return token if isinstance(token, str) and 20 <= len(token) <= 1024 and not any(c.isspace() for c in token) else None
+    return token if isinstance(token, str) and 20 <= len(token) <= 512 and not any(c.isspace() for c in token) else None
 
 
 @push_bp.route("/device", methods=["POST"])
