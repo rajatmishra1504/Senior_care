@@ -105,6 +105,10 @@ def validate_production_config(config):
     for key in ("OPERATOR_NAME", "SUPPORT_EMAIL"):
         if not (config.get(key) or "").strip():
             missing.append(key)
+    from pathlib import Path
+    media_path = config.get("PRIVATE_MEDIA_DIR") or ""
+    if not media_path or not Path(media_path).is_absolute() or "static" in Path(media_path).parts:
+        missing.append("absolute private persistent PRIVATE_MEDIA_DIR outside static")
     if config.get("DEBUG"):
         missing.append("FLASK_DEBUG must be off")
     if missing:
