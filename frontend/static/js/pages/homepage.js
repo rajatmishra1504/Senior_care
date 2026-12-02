@@ -306,7 +306,8 @@ Vue.component("homepage-component", {
 
       <footer class="s-footer">
         <div class="mb-2">
-          <router-link to="/know-more">About</router-link>
+          <router-link to="/about">About</router-link>
+          <router-link to="/privacy">Privacy</router-link>
           <router-link to="/terms">Terms</router-link>
           <router-link to="/delete-account">Delete account</router-link>
         </div>

@@ -58,4 +58,14 @@ class Config:
     SMTP_USERNAME = _env("SMTP_USERNAME", "")
     SMTP_PASSWORD = _env("SMTP_PASSWORD", "")
 
+    # Who runs this copy of the app. Shown on the About, Privacy and Terms
+    # pages and required by Google Play. Fill these in before publishing.
+    APP_NAME = _env("APP_NAME", "Saathi")
+    OPERATOR_NAME = _env("OPERATOR_NAME", "")          # person or company
+    OPERATOR_ADDRESS = _env("OPERATOR_ADDRESS", "")
+    SUPPORT_EMAIL = _env("SUPPORT_EMAIL", "")
+    SUPPORT_PHONE = _env("SUPPORT_PHONE", "")
+    GRIEVANCE_OFFICER = _env("GRIEVANCE_OFFICER", "")  # name, India IT Rules 2011
+    POLICY_UPDATED = _env("POLICY_UPDATED", "2 December 2026")
+
     DEBUG = _env("FLASK_DEBUG", "0") == "1"

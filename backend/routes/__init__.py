@@ -28,6 +28,7 @@ from backend.routes.account import account_bp
 from backend.routes.health_risk import health_risk_bp
 from backend.routes.nearby import nearby_bp
 from backend.routes.saved_contacts import saved_contacts_bp
+from backend.routes.public import public_bp
 
 def register_all_blueprints(app):
     '''Function to register all blueprints'''
@@ -36,6 +37,7 @@ def register_all_blueprints(app):
     app.register_blueprint(health_risk_bp)
     app.register_blueprint(nearby_bp)
     app.register_blueprint(saved_contacts_bp)
+    app.register_blueprint(public_bp)
     app.register_blueprint(voiceassistant)
     app.register_blueprint(main_bp)
     app.register_blueprint(events)

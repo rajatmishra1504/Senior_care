@@ -927,11 +927,9 @@ Vue.component("family-settings", {
                               </div>
                             </div>
                             
-                            <!-- Connection Info -->
-                            <div class="text-end">
-                              <small class="text-muted">Connected since</small><br>
-                              <small class="fw-bold">{{ new Date(member.created_at).toLocaleDateString() }}</small>
-                            </div>
+                            <remove-connection-button :user-id="member.related_user.id" :name="member.related_user.username"
+                            
+                                                      @removed="loadCaregivers(); loadConnections()"></remove-connection-button>
                           </div>
                         </div>
                       </div>

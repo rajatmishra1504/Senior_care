@@ -225,7 +225,6 @@ def get_connected_members():
                     "relation_type": relationship.relation_type,
                     "specific_relation": relationship.specific_relation,
                     "is_from_current_user": is_from_current_user,
-                    "created_at": "2025-08-07",  # We can add timestamp later
                     "related_user": {
                         "id": other_user.id,
                         "username": other_user.username,
@@ -240,3 +239,41 @@ def get_connected_members():
     except Exception as e:
         print(f"Error getting connected members: {e}")
         return jsonify({"error": "Failed to load connected members"}), 500
+
+
+@relationship_bp.route("/connected/<int:other_user_id>", methods=["DELETE"])
+@jwt_required()
+def remove_connection(other_user_id):
+    """Remove the connection between the current user and another user.
+
+    Either side can do this (a senior removing a caregiver, or a family member
+    leaving). The other person is told with a message.
+    """
+    from datetime import datetime, timezone
+
+    from backend.models import Message
+
+    me_id = int(get_jwt_identity())
+    me = db.session.get(User, me_id)
+    other = db.session.get(User, other_user_id)
+    if not me or not other:
+        return jsonify({"error": "Not found"}), 404
+
+    pair = (
+        ((senior_association.c.senior_id == me_id) & (senior_association.c.related_id == other_user_id))
+        | ((senior_association.c.senior_id == other_user_id) & (senior_association.c.related_id == me_id))
+    )
+    result = db.session.execute(senior_association.delete().where(pair))
+    if result.rowcount == 0:
+        return jsonify({"error": "You are not connected to this person"}), 404
+
+    db.session.add(Message(
+        receiver_id=other_user_id,
+        sender_id=None,
+        content=f"{me.username} removed their Saathi connection with you.",
+        priority="Low",
+        message_type="system",
+        timestamp=datetime.now(timezone.utc),
+    ))
+    db.session.commit()
+    return jsonify({"message": f"You are no longer connected to {other.username}."}), 200

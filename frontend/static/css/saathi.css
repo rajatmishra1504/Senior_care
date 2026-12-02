@@ -450,3 +450,26 @@ html, body { overflow-x: hidden; }
   .s-chat.s-chat-open .s-chat-thread { display: flex; }
   .s-chat-back { display: inline-flex; }
 }
+
+/* ---------- Legal pages ---------- */
+.s-legal h2 { font-size: 1.15rem; margin: 28px 0 10px; }
+.s-legal ul { padding-left: 1.2rem; color: var(--s-text-2); }
+.s-legal li { margin-bottom: 6px; }
+.s-legal li strong { color: var(--s-text); }
+
+/* Lists in older modals: let text shrink instead of overlapping buttons */
+.list-group-item { background: var(--s-surface); border-color: var(--s-border) !important; color: var(--s-text); gap: 12px; }
+.list-group-item .flex-grow-1 { min-width: 0; }
+.list-group-item small, .list-group-item .text-muted { overflow-wrap: anywhere; }
+.list-group-item > .btn, .list-group-item remove-connection-button, .list-group-item > button { flex-shrink: 0; }
+
+/* Bootstrap 5 close button used by older modals (the app runs Bootstrap 4) */
+.btn-close {
+  width: 40px; height: 40px; border: none; border-radius: 10px; padding: 0;
+  background: transparent !important; color: var(--s-text-2); opacity: 1; position: relative;
+}
+.btn-close::before { content: "\00d7"; font-size: 1.8rem; line-height: 40px; display: block; color: var(--s-text-2); }
+.btn-close:hover { background: var(--s-surface-2) !important; }
+.btn-close-white::before { color: var(--s-text-2); }
+.modal-title { color: var(--s-text) !important; }
+.modal-header[style*="gradient"] { background: var(--s-surface) !important; color: var(--s-text) !important; }

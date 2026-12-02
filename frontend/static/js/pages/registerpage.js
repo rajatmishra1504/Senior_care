@@ -182,7 +182,8 @@ Vue.component("registerpage-component", {
           <div v-if="successMessage" class="alert alert-success" role="status">{{ successMessage }}</div>
           <button type="submit" class="btn btn-primary btn-lg btn-block">Create account</button>
           <p class="small text-muted text-center mt-3 mb-0">
-            By creating an account you agree to the <router-link to="/terms">terms</router-link>.
+            By creating an account you agree to the <router-link to="/terms">terms</router-link>
+            and <router-link to="/privacy">privacy policy</router-link>.
           </p>
         </form>
         <p class="text-center mt-4 mb-0">Already have an account? <router-link to="/login">Log in</router-link></p>
