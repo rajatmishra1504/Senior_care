@@ -29,9 +29,9 @@ New avatar and medicine images are decoded, dimension/size-limited, resized and 
 
 Previously tracked uploads were removed from the current release tree and blocked from static serving; historical profile images fall back to the placeholder. Do not copy old uploads into the new directory blindly. The public Git history may still contain those files. The owner must review provenance, revoke any exposed credentials, and coordinate any history rewriting/removal separately. No Git history rewrite was attempted.
 
-## Required human sign-off before Play submission
+## Required human sign-off before public web launch
 
-- Successful final CI plus real-device testing, TalkBack/font scaling/contrast, calls, notification permission/denial and offline paths.
-- Production DB backup/restore drill, persistent storage, SMTP/FCM live delivery and operational monitoring.
-- Clinical/privacy review and truthful Play health/data declarations; no validated fall detection claim.
-- Signed Android AAB with the owner's key, Play Console account and required testing/approval. Merge is not a production release.
+- Successful final CI plus mobile and desktop browser testing, screen-reader/font scaling/contrast, calls, microphone permission/denial and offline paths.
+- Production DB backup/restore drill, persistent storage, SMTP live delivery and any supported browser notification delivery and operational monitoring.
+- Clinical/privacy review, accurate data disclosures and operator contact details; no validated fall detection claim.
+- Review hosting/provider spending limits and application abuse controls. The web-only release does not require a signed Android AAB or Play Console account. Merge is not a production release.
