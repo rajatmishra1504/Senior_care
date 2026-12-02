@@ -3,6 +3,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User, Message  
 from backend.socket_io import emit_new_message, emit_read_receipt
 from datetime import datetime, timezone
+from backend.services.access import can_contact
 
 chat_bp = Blueprint('chat', __name__,  url_prefix="/api/v1/messages")
 
@@ -16,15 +17,23 @@ def get_current_user():
 @jwt_required()
 def send_message():
     '''Function to send a message'''
-    data = request.json
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"msg": "Missing required fields"}), 400
     receiver_id = data.get('receiver_id')
     content = data.get('content')
     priority = data.get('priority', 'Low')
-    message_type = data.get('message_type', 'user')
+    message_type = 'user'  # privileged alert types cannot be supplied by chat clients
 
     sender = get_current_user()
     if not sender or not receiver_id or not content:
         return jsonify({"msg": "Missing required fields"}), 400
+
+    if not isinstance(content, str) or not content.strip() or len(content) > 4000 or priority not in ("Low", "Medium", "High"):
+        return jsonify({"msg": "Invalid message"}), 400
+    if not can_contact(sender.id, receiver_id):
+        return jsonify({"msg": "Recipient not found or not connected"}), 404
+    receiver_id = int(receiver_id)
 
     message = Message(
         sender_id=sender.id,
