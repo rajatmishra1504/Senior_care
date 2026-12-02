@@ -515,3 +515,17 @@ New changes:
 - Android workflow cancels superseded PR builds and limits permissions to read. One intermediate Android run (46889867067) failed resolving Gradle dependencies; earlier final baseline built successfully, and the new final revision must be checked again.
 
 Remaining release gates: current HEAD CI and real-device testing; private upload/storage and existing Git-history provenance review; production database schema migration/restore and deployment; verified FCM/SMTP; established socket lifecycle and historical appointment access review; validated fall detection (not implemented); clinical and privacy review; signed Android bundle and Play Console requirements. Existing account data has not been migrated, erased or deployed by this development increment.
+
+
+### Sixth development increment — emergency acknowledgements, private media and deployment checks
+
+Verified baseline: revision 591479e passed 181 tests (59 warnings), run 46890366843. Android debug build at ab20091 succeeded (run 46890172148). Latest revision must pass its own CI checks.
+
+Implemented:
+- Durable per-recipient emergency acknowledgement records, recipient-only idempotent acknowledgement, sender/recipient history, current care-relationship authorization, account deletion cleanup and an accessible status page. Acknowledgement means someone explicitly confirmed seeing an alert, not emergency response or help arriving.
+- New profile and medicine photos are size/dimension validated, re-encoded without original metadata and stored outside the public static directory. API responses disclose expiring signed bearer links (15 minutes). Direct legacy public upload paths are blocked; legacy profile images fall back to a placeholder. File replacement and account/medicine deletion remove new images. Medication photo upload uses multipart form data instead of storing an oversized data URL.
+- Removed 21 previously tracked upload files from the current branch tree and excluded uploads from Git and Docker. Historical Git objects remain; provenance and history-removal review is outstanding. No history rewrite was performed.
+- Production configuration requires an absolute private media directory outside static paths. Added non-destructive schema compatibility check and explicit additive table creation command, with production startup check and regression coverage. Existing column changes still require reviewed engine-specific migrations. Backup and restore procedure in docs/PRODUCTION_RUNBOOK.md.
+- Added regression tests for acknowledgements, privacy, image validation/tampering/deletion and schema compatibility.
+
+Remaining external gates: final exact-revision CI, restored staging database rehearsal, encrypted persistent storage and backups, verified SMTP/FCM, physical Android device and accessibility testing, qualified clinical/privacy review, signing and Play Console. Fall detection remains deliberately not implemented/advertised. Merge into main is a source-code milestone, not a deployment or launch approval.
