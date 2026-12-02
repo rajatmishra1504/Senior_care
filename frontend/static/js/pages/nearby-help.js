@@ -254,6 +254,7 @@ Vue.component("nearby-help-page", {
       <h2 class="mb-1"><i class="fas fa-hands-helping text-danger mr-2"></i>Nearby help</h2>
       <p class="text-muted mb-4">Emergency numbers, your family, and hospitals near you.</p>
 
+      <router-link to="/emergency-status" class="btn btn-outline-primary btn-lg btn-block mb-3">Check emergency alert acknowledgements</router-link>
       <!-- Emergency numbers -->
       <div class="row">
         <div v-for="n in numbers.filter(n => n.primary)" :key="n.number" class="col-6 mb-3">
