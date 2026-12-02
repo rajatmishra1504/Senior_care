@@ -280,6 +280,28 @@ def _recommendation_request(text):
     return {"kind": kind, "city": city}
 
 
+_MY_RE = re.compile(r"\b(my|mera|meri|mere|hamara|hamare)\b|मेरा|मेरी|मेरे|हमारा", re.IGNORECASE)
+_SAVED_KINDS = [
+    ("doctor", re.compile(r"\b(doctors?|dr\.?|physician|daktar)\b|डॉक्टर|डाक्टर", re.I)),
+    ("hospital", re.compile(r"\b(hospitals?|aspatal)\b|अस्पताल", re.I)),
+    ("ambulance", re.compile(r"\bambulance\b|एम्बुलेंस", re.I)),
+    ("pharmacy", re.compile(r"\b(pharmacy|chemist|medical store)\b", re.I)),
+]
+
+
+def _saved_contact_request(text):
+    """'call my doctor', 'mere doctor ka number' -> 'doctor'."""
+    if not _MY_RE.search(text or ""):
+        return None
+    # "best doctor in my city" / "nearest hospital to my house" are searches
+    if _BEST_RE.search(text) or re.search(r"\b(near(by|est)?|closest|paas)\b|पास|नज़दीक", text, re.I):
+        return None
+    for kind, pattern in _SAVED_KINDS:
+        if pattern.search(text):
+            return kind
+    return None
+
+
 def _nearby_type(text):
     if not _NEARBY_WORDS.search(text or ""):
         return None
@@ -306,6 +328,10 @@ def parse_command(text, now=None):
                 "frequency": frequency,
             },
         }
+
+    saved_kind = _saved_contact_request(text)
+    if saved_kind:
+        return {"name": "my_contacts", "arguments": {"kind": saved_kind}}
 
     if _AMBULANCE_NUMBER_RE.search(text):
         return {"name": "emergency_numbers", "arguments": {}}
@@ -394,6 +420,18 @@ TOOL_SCHEMAS = [
                         "diabetes", "eye", "ent", "dentist", "physiotherapy", "diagnostic_lab", "pharmacy"]},
                     "city": {"type": "string", "description": "City name if the user said one; omit to use the senior's own city"},
                 },
+                "required": ["kind"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "my_contacts",
+            "description": "Get the senior's own saved doctor, hospital, ambulance or pharmacy with phone numbers.",
+            "parameters": {
+                "type": "object",
+                "properties": {"kind": {"type": "string", "enum": ["doctor", "hospital", "ambulance", "pharmacy", "other", "all"]}},
                 "required": ["kind"],
             },
         },
@@ -510,13 +548,16 @@ def tool_alert_family(user, reason, socketio=None):
     room_name = f"senior-{user.id}-emergency-{int(time_module.time())}"
     jitsi_url = f"https://meet.jit.si/{room_name}"
     reason = (reason or "needs help").strip()[:200]
+    from backend.routes.emergency import saved_contacts_text
+
+    contacts = saved_contacts_text(user.id)
     for person in related:
         db.session.add(
             Message(
                 receiver_id=person.id,
                 sender_id=None,
                 content=f"URGENT: {user.username} told the voice assistant: \"{reason}\". "
-                f"Please check on them now. Video call: {jitsi_url}",
+                f"Please check on them now. Video call: {jitsi_url}.{contacts}",
                 priority="High",
                 timestamp=datetime.now(timezone.utc),
                 message_type="system",
@@ -605,16 +646,37 @@ def tool_recommend_places(user, kind, city=None):
     }
 
 
+def tool_my_contacts(user, kind="all"):
+    from backend.routes.saved_contacts import contacts_for
+
+    contacts = contacts_for(user.id)
+    if kind and kind != "all":
+        contacts = [c for c in contacts if c.kind == kind]
+    return {
+        "kind": kind or "all",
+        "contacts": [
+            {"kind": c.kind, "name": c.name, "phone": c.phone, "alt_phone": c.alt_phone or "",
+             "notes": c.notes or "", "main": bool(c.is_primary)}
+            for c in contacts
+        ],
+    }
+
+
 def tool_emergency_numbers(user):
     from backend.services.places import emergency_numbers
 
-    return {"numbers": [{"label": n["label"], "number": n["number"]} for n in emergency_numbers(user.country)][:4]}
+    numbers = [{"label": n["label"], "number": n["number"]} for n in emergency_numbers(user.country)][:4]
+    saved = [c for c in tool_my_contacts(user, "ambulance")["contacts"]]
+    # The senior's own ambulance service first
+    return {"numbers": [{"label": c["name"], "number": c["phone"]} for c in saved] + numbers}
 
 
 def run_tool(name, arguments, user, now=None, socketio=None):
     arguments = arguments or {}
     if name == "find_nearby":
         return tool_find_nearby(user, arguments.get("type", "hospital"))
+    if name == "my_contacts":
+        return tool_my_contacts(user, arguments.get("kind", "all"))
     if name == "recommend_places":
         return tool_recommend_places(user, arguments.get("kind", "hospital"), arguments.get("city"))
     if name == "emergency_numbers":
@@ -701,6 +763,28 @@ def describe_result(name, result, text):
         return _t(text, f"The nearest {kind[0]}: " + "; ".join(parts) + ". Open Nearby Help for directions.",
                   f"सबसे पास के {kind[1]}: " + "; ".join(f"{p['name']} ({p['distance_km']} किमी)" for p in places) + "।")
 
+    if name == "my_contacts":
+        kind = result.get("kind", "all")
+        names = {"doctor": ("doctor", "डॉक्टर"), "hospital": ("hospital", "अस्पताल"),
+                 "ambulance": ("ambulance", "एम्बुलेंस"), "pharmacy": ("pharmacy", "दवा की दुकान"),
+                 "other": ("contacts", "संपर्क"), "all": ("contacts", "संपर्क")}[kind]
+        contacts = result.get("contacts", [])
+        if not contacts:
+            extra = " For an ambulance, call 108." if kind in ("ambulance", "hospital") else ""
+            return _t(text, f"You haven't saved a {names[0]} yet. You or your family can add one in Nearby Help, under My contacts.{extra}",
+                      f"अभी कोई {names[1]} सेव नहीं है। आप या आपका परिवार 'Nearby Help' में 'My contacts' में जोड़ सकते हैं।")
+        def say(c):
+            bits = f"{c['name']}, phone {c['phone']}"
+            if c["alt_phone"]:
+                bits += f" or {c['alt_phone']}"
+            return bits
+        if len(contacts) == 1:
+            c = contacts[0]
+            return _t(text, f"Your {names[0]} is {say(c)}. Tap Call in Nearby Help to ring them.",
+                      f"आपके {names[1]}: {c['name']}, फ़ोन {c['phone']}।")
+        return _t(text, f"Your saved {names[0]}s: " + "; ".join(say(c) for c in contacts) + ".",
+                  f"आपके {names[1]}: " + "; ".join(f"{c['name']} {c['phone']}" for c in contacts) + "।")
+
     if name == "recommend_places":
         if not result.get("ok"):
             error = result.get("error")
@@ -777,7 +861,7 @@ def build_system_prompt(user, now=None):
         "Rules:",
         "- Reply in the same language the user speaks (Hindi, English, Hinglish, or another Indian language).",
         "- Your replies are read aloud: keep them short (1-3 sentences), simple and kind. No markdown, lists or emojis.",
-        "- Use the tools to create reminders, check reminders or medicines, find nearby hospitals/doctors/pharmacies, recommend the best-rated ones in a city, give emergency numbers, and alert family. Never pretend you did something without calling the tool.",
+        "- Use the tools to create reminders, check reminders or medicines, find nearby hospitals/doctors/pharmacies, recommend the best-rated ones in a city, give the senior's own saved doctor/hospital/ambulance, give emergency numbers, and alert family. Never pretend you did something without calling the tool.",
         "- For reminders you need a time. If the user didn't give one, ask for it.",
         "- If the user seems unwell, hurt, in danger, or very distressed, call alert_family and tell them to call 112.",
         "- You can give general wellness tips but never diagnose or change medicine doses; suggest asking their doctor.",

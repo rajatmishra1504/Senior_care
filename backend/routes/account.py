@@ -20,6 +20,7 @@ from backend.models import (
     ReminderLog,
     RevokedToken,
     RiskAssessment,
+    SavedContact,
     User,
     UserSettings,
     VoiceAssistantChat,
@@ -64,6 +65,8 @@ def delete_user_and_data(user):
     UserSettings.query.filter_by(user_id=user_id).delete(synchronize_session=False)
     ReminderLog.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
     RiskAssessment.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
+    SavedContact.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
+    SavedContact.query.filter_by(added_by=user_id).update({"added_by": None}, synchronize_session=False)
 
     Message.query.filter(
         (Message.sender_id == user_id) | (Message.receiver_id == user_id)

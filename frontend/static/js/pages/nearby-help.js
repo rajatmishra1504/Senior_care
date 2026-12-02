@@ -21,6 +21,14 @@ Vue.component("nearby-help-page", {
       sos: { busy: false, message: "", ok: false },
       role: sessionStorage.getItem("role"),
       rec: { kinds: [], kind: "hospital", city: "", data: null, loading: false, error: "" },
+      my: { seniors: [], seniorId: null, contacts: [], loading: false, error: "", form: null, saving: false, formError: "" },
+      contactKinds: [
+        { key: "doctor", label: "Doctor", icon: "fa-user-md" },
+        { key: "hospital", label: "Hospital", icon: "fa-hospital" },
+        { key: "ambulance", label: "Ambulance", icon: "fa-ambulance" },
+        { key: "pharmacy", label: "Pharmacy", icon: "fa-prescription-bottle-alt" },
+        { key: "other", label: "Other", icon: "fa-address-book" },
+      ],
     };
   },
   computed: {
@@ -32,6 +40,7 @@ Vue.component("nearby-help-page", {
   async created() {
     this.loadNumbers();
     this.loadRecommendationKinds();
+    this.loadMySeniors();
     if (this.role === "senior") this.loadContacts();
     this.location = await window.saathiGetLocation(8000);
     this.locationStatus = this.location
@@ -86,6 +95,97 @@ Vue.component("nearby-help-page", {
       } finally {
         this.loading = false;
       }
+    },
+    // ---------------- My doctors & contacts ----------------
+    kindInfo(key) {
+      return this.contactKinds.find(k => k.key === key) || this.contactKinds[4];
+    },
+    async loadMySeniors() {
+      try {
+        const res = await fetch("/api/v1/saved-contacts/seniors", { headers: this.auth() });
+        this.my.seniors = res.ok ? await res.json() : [];
+      } catch (e) { this.my.seniors = []; }
+      if (!this.my.seniors.length) return;
+      const wanted = parseInt(this.$route.query.senior, 10);
+      const match = this.my.seniors.find(x => x.id === wanted);
+      this.my.seniorId = match ? match.id : this.my.seniors[0].id;
+      this.loadMyContacts();
+    },
+    async loadMyContacts() {
+      if (!this.my.seniorId) return;
+      this.my.loading = true;
+      this.my.error = "";
+      try {
+        const res = await fetch("/api/v1/saved-contacts?senior_id=" + this.my.seniorId, { headers: this.auth() });
+        if (!res.ok) throw new Error();
+        this.my.contacts = await res.json();
+      } catch (e) {
+        this.my.error = "Couldn't load saved contacts.";
+      } finally {
+        this.my.loading = false;
+      }
+    },
+    newContact(prefill) {
+      this.my.formError = "";
+      this.my.form = Object.assign(
+        { id: null, kind: "doctor", name: "", phone: "", alt_phone: "", address: "", notes: "", is_primary: false, lat: null, lon: null },
+        prefill || {}
+      );
+      this.$nextTick(() => {
+        const el = document.getElementById("my-contact-form");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    },
+    editContact(c) {
+      this.newContact(Object.assign({}, c));
+    },
+    savePlace(p, kind) {
+      if (!this.my.seniorId) {
+        alert("Connect with a senior first to save contacts for them.");
+        return;
+      }
+      this.newContact({
+        kind: kind === "pharmacy" ? "pharmacy" : (kind === "hospital" ? "hospital" : "doctor"),
+        name: p.name,
+        phone: p.phone || "",
+        address: p.address || "",
+        notes: p.speciality || "",
+        lat: p.lat || null,
+        lon: p.lon || null,
+      });
+    },
+    async submitContact() {
+      const f = this.my.form;
+      this.my.formError = "";
+      if (!f.name.trim() || !f.phone.trim()) {
+        this.my.formError = "Name and phone number are needed.";
+        return;
+      }
+      this.my.saving = true;
+      try {
+        const body = Object.assign({}, f, { senior_id: this.my.seniorId });
+        const res = await fetch(f.id ? "/api/v1/saved-contacts/" + f.id : "/api/v1/saved-contacts", {
+          method: f.id ? "PUT" : "POST",
+          headers: Object.assign({ "Content-Type": "application/json" }, this.auth()),
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.my.formError = data.error || "Couldn't save. Please try again.";
+          return;
+        }
+        this.my.form = null;
+        await this.loadMyContacts();
+      } catch (e) {
+        this.my.formError = "Couldn't reach the server.";
+      } finally {
+        this.my.saving = false;
+      }
+    },
+    async removeContact(c) {
+      if (!confirm("Remove " + c.name + " from saved contacts?")) return;
+      await fetch("/api/v1/saved-contacts/" + c.id, { method: "DELETE", headers: this.auth() });
+      this.loadMyContacts();
     },
     async loadRecommendationKinds() {
       try {
@@ -162,6 +262,92 @@ Vue.component("nearby-help-page", {
           </a>
         </div>
       </div>
+
+      <!-- My doctors & contacts -->
+      <div class="card mb-4 border-primary">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center flex-wrap mb-2">
+            <h4 class="mb-0"><i class="fas fa-address-book text-primary mr-2"></i>My doctors &amp; contacts</h4>
+            <button v-if="my.seniorId" class="btn btn-primary" @click="newContact()"><i class="fas fa-plus mr-1"></i>Add</button>
+          </div>
+          <div v-if="my.seniors.length > 1 || (my.seniors.length === 1 && role !== 'senior')" class="form-group mb-2">
+            <label for="my-senior" class="small text-muted mb-1">Contacts for</label>
+            <select id="my-senior" v-model="my.seniorId" class="form-control" @change="loadMyContacts">
+              <option v-for="x in my.seniors" :key="x.id" :value="x.id">{{ x.name }}</option>
+            </select>
+          </div>
+          <div v-if="!my.seniors.length" class="text-muted">Connect with a senior to save their doctor, hospital and ambulance.</div>
+          <div v-else-if="my.loading" class="text-muted">Loading...</div>
+          <div v-else-if="my.error" class="text-danger">{{ my.error }}</div>
+          <div v-else-if="!my.contacts.length && !my.form" class="text-muted">
+            Save the family doctor, preferred hospital and a private ambulance here, so they are one tap away in an emergency.
+          </div>
+
+          <div v-for="c in my.contacts" :key="c.id" class="border rounded p-3 mb-2">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="small text-muted">
+                  <i class="fas mr-1" :class="kindInfo(c.kind).icon"></i>{{ kindInfo(c.kind).label }}
+                  <span v-if="c.is_primary" class="badge badge-primary ml-1">Main</span>
+                </div>
+                <h5 class="mb-0">{{ c.name }}</h5>
+                <div v-if="c.notes" class="small text-muted">{{ c.notes }}</div>
+                <div v-if="c.address" class="small text-muted">{{ c.address }}</div>
+              </div>
+              <div class="text-nowrap ml-2">
+                <button class="btn btn-sm btn-link p-1" @click="editContact(c)" :aria-label="'Edit ' + c.name"><i class="fas fa-pen"></i></button>
+                <button class="btn btn-sm btn-link text-danger p-1" @click="removeContact(c)" :aria-label="'Remove ' + c.name"><i class="fas fa-trash"></i></button>
+              </div>
+            </div>
+            <div class="mt-2 d-flex flex-wrap" style="gap: 8px;">
+              <a :href="tel(c.phone)" class="btn btn-success btn-lg"><i class="fas fa-phone mr-1"></i>Call {{ c.phone }}</a>
+              <a v-if="c.alt_phone" :href="tel(c.alt_phone)" class="btn btn-outline-success btn-lg"><i class="fas fa-phone mr-1"></i>{{ c.alt_phone }}</a>
+              <a v-if="c.lat && c.lon" :href="'https://www.google.com/maps/dir/?api=1&destination=' + c.lat + ',' + c.lon"
+                 target="_blank" rel="noopener" class="btn btn-outline-primary btn-lg"><i class="fas fa-directions"></i></a>
+            </div>
+          </div>
+
+          <!-- Add / edit form -->
+          <div v-if="my.form" id="my-contact-form" class="border rounded p-3 bg-light mt-2">
+            <h5 class="mb-3">{{ my.form.id ? "Edit contact" : "Add contact" }}</h5>
+            <div class="form-group">
+              <label for="mc-kind"><strong>Type</strong></label>
+              <select id="mc-kind" v-model="my.form.kind" class="form-control form-control-lg">
+                <option v-for="k in contactKinds" :key="k.key" :value="k.key">{{ k.label }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="mc-name"><strong>Name</strong></label>
+              <input id="mc-name" v-model="my.form.name" class="form-control form-control-lg" placeholder="e.g. Dr. Anil Rao">
+            </div>
+            <div class="form-group">
+              <label for="mc-phone"><strong>Phone</strong></label>
+              <input id="mc-phone" v-model="my.form.phone" type="tel" class="form-control form-control-lg" placeholder="e.g. 98350 12345">
+            </div>
+            <div class="form-group">
+              <label for="mc-alt">Second phone (optional)</label>
+              <input id="mc-alt" v-model="my.form.alt_phone" type="tel" class="form-control">
+            </div>
+            <div class="form-group">
+              <label for="mc-notes">Notes (optional)</label>
+              <input id="mc-notes" v-model="my.form.notes" class="form-control" placeholder="e.g. Heart specialist, home visits">
+            </div>
+            <div class="form-group">
+              <label for="mc-address">Address (optional)</label>
+              <input id="mc-address" v-model="my.form.address" class="form-control">
+            </div>
+            <div class="form-check mb-3">
+              <input id="mc-primary" v-model="my.form.is_primary" type="checkbox" class="form-check-input">
+              <label for="mc-primary" class="form-check-label">Main {{ kindInfo(my.form.kind).label.toLowerCase() }}</label>
+            </div>
+            <div v-if="my.formError" class="alert alert-danger">{{ my.formError }}</div>
+            <button class="btn btn-primary btn-lg mr-2" :disabled="my.saving" @click="submitContact">{{ my.saving ? "Saving..." : "Save" }}</button>
+            <button class="btn btn-secondary btn-lg" :disabled="my.saving" @click="my.form = null">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Other helplines -->
       <div class="d-flex flex-wrap mb-3" style="gap: 8px;">
         <a v-for="n in numbers.filter(n => !n.primary)" :key="n.number" :href="tel(n.number)"
            class="btn btn-outline-danger" :title="n.note || ''">
@@ -221,6 +407,9 @@ Vue.component("nearby-help-page", {
             <a :href="p.directions_url" target="_blank" rel="noopener" class="btn btn-outline-primary">
               <i class="fas fa-directions mr-1"></i>Directions
             </a>
+            <button v-if="my.seniorId" class="btn btn-outline-secondary" @click="savePlace(p, tab)">
+              <i class="far fa-bookmark mr-1"></i>Save
+            </button>
           </div>
         </div>
       </div>
@@ -284,6 +473,9 @@ Vue.component("nearby-help-page", {
               <a v-if="p.maps_url && p.rating" :href="p.maps_url" target="_blank" rel="noopener" class="btn btn-outline-primary">
                 <i class="fas fa-star mr-1"></i>Reviews
               </a>
+              <button v-if="my.seniorId" class="btn btn-outline-secondary" @click="savePlace(p, rec.data.kind)">
+                <i class="far fa-bookmark mr-1"></i>Save
+              </button>
             </div>
           </div>
         </div>

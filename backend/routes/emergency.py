@@ -33,6 +33,22 @@ def _location_text(location):
     return f" Location: {location['maps_url']}" if location else ""
 
 
+def saved_contacts_text(senior_id):
+    """' Doctor: Dr Rao 98xxxx. Hospital: City Hospital 0326...' for alert messages."""
+    from backend.models import SavedContact
+
+    parts = []
+    for kind, label in (("doctor", "Doctor"), ("hospital", "Hospital"), ("ambulance", "Ambulance")):
+        contact = (
+            SavedContact.query.filter_by(senior_id=senior_id, kind=kind)
+            .order_by(SavedContact.is_primary.desc(), SavedContact.id)
+            .first()
+        )
+        if contact:
+            parts.append(f"{label}: {contact.name} {contact.phone}")
+    return (" " + ". ".join(parts) + ".") if parts else ""
+
+
 @emergency_bp.route("/", methods=["POST"])
 @jwt_required()
 def emergency_call():
@@ -45,6 +61,7 @@ def emergency_call():
     room_name = f"senior-{user_id}-emergency-{int(time.time())}"
     jitsi_url = f"https://meet.jit.si/{room_name}"
     related_users = list(senior.related_users or [])
+    contacts = saved_contacts_text(senior.id)
 
     for person in related_users:
         try:
@@ -65,7 +82,7 @@ def emergency_call():
         db.session.add(
             Message(
                 receiver_id=person.id,
-                content=f"Emergency Call from {senior.username}! Join at {jitsi_url}.{_location_text(location)}",
+                content=f"Emergency Call from {senior.username}! Join at {jitsi_url}.{_location_text(location)}{contacts}",
                 priority="High",
                 timestamp=datetime.now(timezone.utc),
                 message_type="system",
@@ -120,7 +137,7 @@ def emergency_call_with_email():
         # Create message in database
         msg_to_related_users = Message(
             receiver_id=uid,
-            content=f"Emergency Call from {senior.username}! Join at {jitsi_url}. Message: {custom_message}{_location_text(location)}",
+            content=f"Emergency Call from {senior.username}! Join at {jitsi_url}. Message: {custom_message}{_location_text(location)}{saved_contacts_text(senior.id)}",
             priority="High",
             timestamp=datetime.now(timezone.utc),
             message_type="system"

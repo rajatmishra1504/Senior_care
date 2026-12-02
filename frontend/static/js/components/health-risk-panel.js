@@ -85,6 +85,9 @@ Vue.component("health-risk-panel", {
             <button class="btn btn-link p-0" @click="toggle(s.senior_id)">
               {{ expanded[s.senior_id] ? 'Hide details' : 'Show details' }}
             </button>
+            <router-link :to="'/nearby-help?senior=' + s.senior_id" class="btn btn-link p-0 ml-3">
+              <i class="fas fa-address-book mr-1"></i>Doctors &amp; contacts
+            </router-link>
             <div v-if="expanded[s.senior_id]" class="small text-muted mt-2">
               <div v-if="s.metrics.recent_rate !== undefined">Last 3 days: {{ Math.round(s.metrics.recent_rate * 100) }}% of reminders done</div>
               <div v-if="s.metrics.baseline_rate !== undefined">Usual: {{ Math.round(s.metrics.baseline_rate * 100) }}%</div>

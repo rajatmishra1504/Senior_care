@@ -252,3 +252,44 @@ class RiskAssessment(db.Model):
     reasons = db.Column(db.Text, nullable=True)  # JSON list of strings
     alerted = db.Column(db.Boolean, default=False)  # family/caregivers were notified
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class SavedContact(db.Model):
+    """A senior's own doctor, hospital, ambulance, pharmacy or other contact.
+
+    Added by the senior or by their connected family/caregivers.
+    """
+    __tablename__ = 'saved_contact'
+    KINDS = ('doctor', 'hospital', 'ambulance', 'pharmacy', 'other')
+
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    kind = db.Column(db.String(20), nullable=False)
+    name = db.Column(db.String(150), nullable=False)
+    phone = db.Column(db.String(30), nullable=False)
+    alt_phone = db.Column(db.String(30), nullable=True)
+    address = db.Column(db.String(255), nullable=True)
+    notes = db.Column(db.String(255), nullable=True)  # e.g. "Cardiologist, visits on Tuesdays"
+    is_primary = db.Column(db.Boolean, default=False)  # the main one of its kind
+    lat = db.Column(db.Float, nullable=True)
+    lon = db.Column(db.Float, nullable=True)
+    added_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc),
+                           onupdate=lambda: datetime.now(timezone.utc))
+
+    def as_dict(self):
+        return {
+            "id": self.id,
+            "senior_id": self.senior_id,
+            "kind": self.kind,
+            "name": self.name,
+            "phone": self.phone,
+            "alt_phone": self.alt_phone or "",
+            "address": self.address or "",
+            "notes": self.notes or "",
+            "is_primary": bool(self.is_primary),
+            "lat": self.lat,
+            "lon": self.lon,
+            "added_by": self.added_by,
+        }
