@@ -86,16 +86,12 @@ def complete_ai(user_id, chat_id, transcript_text, app):
 @jwt_required()
 def transcribe():
     '''Function to transcribe audio sent from front end or handle text input'''
-    print("=== TRANSCRIBE FUNCTION CALLED ===")
     user_id = get_jwt_identity()
-    print(f"User ID: {user_id}")
     lang = request.form.get("lang", "en")
     
     # Check if it's text input
     text_input = request.form.get("text")
-    print(f"Text input: {text_input}")
     if text_input:
-        print(f"Processing text input from user {user_id}: {text_input}")
         # Handle direct text input
         chat = VoiceAssistantChat(
             user_id=user_id,
@@ -122,6 +118,7 @@ def transcribe():
     filename = f"{uuid.uuid4()}.wav"
     filepath = AUDIO_FOLDER+"/"+filename
     print(filepath)
+    os.makedirs(AUDIO_FOLDER, exist_ok=True)
     file.save(filepath)
     try:
         transcript = aai.Transcriber(config=transcribe_config).transcribe(filepath)
@@ -161,7 +158,6 @@ def get_response(chat_id):
         return jsonify({"error": "Invalid ID"}), 404
     
     print(f"Checking chat {chat_id}: ai_response length = {len(chat.ai_response) if chat.ai_response else 0}")
-    print(f"AI Response preview: {chat.ai_response[:50] if chat.ai_response else 'None'}...")
     
     if chat.ai_response is None or chat.ai_response == "":
         print(f"Chat {chat_id} still processing...")
@@ -174,7 +170,6 @@ def get_response(chat_id):
         AI_response = AI_response.split("</think>")[1]
         #default behaviour is to include the think para where the AI thinks to itself before sending to client.We remove this before sending to frontend
     
-    print(f"Returning response for chat {chat_id}: {AI_response[:50]}...")
     return jsonify({
         "transcript": transcript,
         "ai_response": AI_response
@@ -268,6 +263,7 @@ def modify_chat(chat_id):
         transcribe_config = _transcription_config(lang)
         filename = f"{uuid.uuid4()}.wav"
         filepath = os.path.join(AUDIO_FOLDER, filename)
+        os.makedirs(AUDIO_FOLDER, exist_ok=True)
         file.save(filepath)
         try:
             transcript = aai.Transcriber(config=transcribe_config).transcribe(filepath)
