@@ -55,6 +55,7 @@ const routes = [
   { path: "/reset-password", component: { template: "<reset-password-page></reset-password-page>" } },
   { path: "/about", component: KnowMore },
   { path: "/delete-account", component: { template: "<delete-account-page></delete-account-page>" } },
+  { path: "/emergency-status", component: { template: "<emergency-receipts-page></emergency-receipts-page>" }, meta: { requiresAuth: true } },
   { path: "/notifications", component: { template: "<notification-settings-page></notification-settings-page>" }, meta: { requiresAuth: true } },
   { path: "/nearby-help", component: { template: "<nearby-help-page></nearby-help-page>" }, meta: { requiresAuth: true } },
   { path: "/family/dashboard", component: FamilyDashboard, meta: { requiresAuth: true } },
