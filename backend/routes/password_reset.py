@@ -8,6 +8,7 @@
     working as soon as the password changes.
 """
 import hashlib
+from html import escape
 
 from flask import Blueprint, current_app, jsonify, request
 from flask_security.utils import hash_password
@@ -72,9 +73,9 @@ def forgot_password():
             f"{link}\n\nThe link works for 1 hour. If you didn't ask for this, you can ignore this email; your password won't change.\n"
         )
         html = (
-            f"<p>Hello {user.username},</p>"
-            f"<p>Someone (hopefully you) asked to reset your {name} password.</p>"
-            f'<p><a href="{link}" style="display:inline-block;padding:12px 20px;background:#0f766e;color:#fff;'
+            f"<p>Hello {escape(user.username)},</p>"
+            f"<p>Someone (hopefully you) asked to reset your {escape(name)} password.</p>"
+            f'<p><a href="{escape(link, quote=True)}" style="display:inline-block;padding:12px 20px;background:#0f766e;color:#fff;'
             f'border-radius:10px;text-decoration:none;font-weight:600">Choose a new password</a></p>'
             f"<p>The link works for 1 hour. If you didn't ask for this, you can ignore this email.</p>"
         )
@@ -86,7 +87,9 @@ def forgot_password():
 @rate_limit(10, 900)
 def reset_password():
     data = request.get_json(silent=True) or {}
-    password = data.get("password") or ""
+    if not isinstance(data, dict) or not isinstance(data.get("password"), str) or not isinstance(data.get("token"), str):
+        return jsonify({"error": "Please provide a valid token and password."}), 400
+    password = data["password"]
     if len(password) < MIN_PASSWORD_LENGTH:
         return jsonify({"error": f"Please use at least {MIN_PASSWORD_LENGTH} characters."}), 400
     user, error = user_from_token(data.get("token") or "")
