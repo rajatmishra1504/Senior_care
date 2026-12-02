@@ -96,6 +96,7 @@ def test_production_configuration_rejects_development_defaults():
         "APP_BASE_URL": "https://saathi.example.invalid",
         "CORS_ORIGINS": "https://saathi.example.invalid",
         "OPERATOR_NAME": "Test operator", "SUPPORT_EMAIL": "help@example.invalid",
+        "PRIVATE_MEDIA_DIR": "/var/lib/saathi/media",
         "DEBUG": False,
     })
 
