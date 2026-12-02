@@ -151,3 +151,8 @@ Official documentation: https://firebase.google.com/docs/cloud-messaging/android
 ## Prescription note safety
 
 The optional scanner processes JPEG/PNG images on the Saathi server with local Tesseract (English/Hindi); Docker installs the OCR engine. It creates editable text only. No automatic prescription interpretation, medicine administration or reminder schedule is generated. The user must check the text against the original before saving a private note. Test printed and handwritten prescriptions with synthetic examples; do not upload real patient records to CI or public repositories. OCR accuracy requires independent validation. Include the actual processing and retention behavior in the privacy policy and Health apps declaration.
+
+
+## Production storage and migration
+
+Before deploying, follow [docs/PRODUCTION_RUNBOOK.md](docs/PRODUCTION_RUNBOOK.md). Set PRIVATE_MEDIA_DIR to a private absolute persistent path, rehearse the schema check against a restored staging backup, and verify image upload/deletion and emergency acknowledgement on actual devices. Expiring image links are bearer links, not an authenticated medical document vault. Existing public Git history requires separate owner review. Do not advertise fall detection, guaranteed emergency response, or delivery guarantees.
