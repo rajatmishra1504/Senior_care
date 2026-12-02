@@ -1402,7 +1402,7 @@ Vue.component("explore-page", {
                 <button class="btn-saathi-ai" @click="openSaathiAI()" title="Chat with Saathi AI Assistant">
                   <div class="saathi-animation">
                     <img 
-                      src="/static/CH4G1APCHW.gif"
+                      src="/static/logo.png"
                       alt="Saathi AI"
                       style="width: 40px; height: 40px; border-radius: 50%;"
                       class="saathi-gif-logo">
