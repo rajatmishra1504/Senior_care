@@ -394,7 +394,6 @@ def get_current_user():
     '''Function to get current user'''
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
-    print(f"Fetching profile for user {user.username} - profile_pic: {user.profile_pic}")
     
     # Include the new personal information fields
     user_data = {
@@ -830,68 +829,57 @@ def update_user():
     if not user:
         return jsonify({"error": "User not found"}), 404
 
-    # Handle both JSON and form data
-    if request.content_type and 'multipart/form-data' in request.content_type:
-        # Handle form data with file upload
-        username = request.form.get("username")
-        email = request.form.get("email")
-        old_password = request.form.get("old_password")
-        new_password = request.form.get("new_password")
-        
-        # Handle profile picture upload
-        if 'profile_picture' in request.files:
-            file = request.files['profile_picture']
-            print(f"Profile picture upload attempt - File: {file.filename}")
-            if file and file.filename != '':
-                # Validate file type
-                allowed_extensions = {'png', 'jpg', 'jpeg', 'gif'}
-                if file.filename.lower().split('.')[-1] in allowed_extensions:
-                    import os
-                    import uuid
-                    
-                    # Generate unique filename
-                    file_extension = file.filename.lower().split('.')[-1]
-                    unique_filename = f"{uuid.uuid4()}.{file_extension}"
-                    
-                    # Create upload directory if it doesn't exist
-                    upload_dir = os.path.join('frontend', 'static', 'uploads')
-                    os.makedirs(upload_dir, exist_ok=True)
-                    
-                    # Save file
-                    file_path = os.path.join(upload_dir, unique_filename)
-                    file.save(file_path)
-                    print(f"Profile picture saved to: {file_path}")
-                    
-                    # Update user profile picture path
-                    user.profile_pic = f'/static/uploads/{unique_filename}'
-                    print(f"Updated user profile_pic to: {user.profile_pic}")
-                else:
-                    return jsonify({"error": "Invalid file type. Please upload PNG, JPG, JPEG, or GIF files."}), 400
-            else:
-                print("Profile picture file is empty or None")
-    else:
-        # Handle JSON data
-        data = request.json
-        username = data.get("username")
-        email = data.get("email")
-        old_password = data.get("old_password")
-        new_password = data.get("new_password")
+    from backend.services.media import save_profile_image, delete_profile_image
+    from sqlalchemy import func
 
-    if username:
-        user.username = username
-    if email:
-        user.email = email
-    if old_password and new_password:
-        if verify_password(old_password, user.password): 
-            user.password = hash_password(new_password) 
-        else:
+    multipart = request.mimetype == "multipart/form-data"
+    data = request.form if multipart else request.get_json(silent=True)
+    if data is None or not hasattr(data, "get"):
+        return jsonify({"error": "Invalid profile details"}), 400
+    username, email = data.get("username"), data.get("email")
+    old_password, new_password = data.get("old_password"), data.get("new_password")
+    if username is not None and (not isinstance(username, str) or not 2 <= len(username.strip()) <= 100):
+        return jsonify({"error": "Enter a valid name."}), 400
+    if email is not None:
+        import re
+        if not isinstance(email, str) or len(email.strip()) > 120 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email.strip()):
+            return jsonify({"error": "Enter a valid email address."}), 400
+        if User.query.filter(func.lower(User.email) == email.strip().lower(), User.id != user.id).first():
+            return jsonify({"error": "Email already in use."}), 409
+    if username and User.query.filter(func.lower(User.username) == username.strip().lower(), User.id != user.id).first():
+        return jsonify({"error": "Name already in use."}), 409
+    if new_password or old_password:
+        if not isinstance(old_password, str) or not isinstance(new_password, str) or len(new_password) < 6:
+            return jsonify({"error": "Provide your old password and a new password of at least six characters."}), 400
+        if not verify_password(old_password, user.password):
             return jsonify({"error": "Incorrect old password"}), 403
 
-    db.session.commit()
-    return jsonify({
-        "message": "Profile updated successfully",
-        "profile_pic": user.profile_pic
-    }), 200
+    old_profile = user.profile_pic
+    new_profile = None
+    file = request.files.get("profile_picture") if multipart else None
+    if file and file.filename:
+        try:
+            new_profile = save_profile_image(file)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+    if username:
+        user.username = username.strip()
+    if email:
+        user.email = email.strip().lower()
+    if new_password:
+        user.password = hash_password(new_password)
+    if new_profile:
+        user.profile_pic = new_profile
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_profile_image(new_profile)
+        return jsonify({"error": "Could not update the profile."}), 409
+    if new_profile:
+        delete_profile_image(old_profile)
+    return jsonify({"message": "Profile updated successfully", "profile_pic": user.profile_pic}), 200
+
 
 # Added endpoint to return real senior data for frontend
 @api.route("/seniors/<int:senior_id>", methods=["GET"])
