@@ -8,6 +8,13 @@ on:
     paths: ["mobile/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 
+# Avoid redundant Android builds on successive commits in the same PR.
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
