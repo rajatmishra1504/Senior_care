@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify, current_app
 from backend.security import rate_limit
 import uuid
 import os
-import assemblyai as aai
+from backend.services.transcription import transcribe_audio, SpeechError
 from openai import OpenAI
 import threading
 from flask_jwt_extended import jwt_required, get_jwt_identity
@@ -13,7 +13,6 @@ AUDIO_FOLDER = "backend/static/voice_assistant_files"
 from backend.config import Config
 
 # API keys come from environment variables (see .env.example).
-aai.settings.api_key = Config.ASSEMBLYAI_API_KEY
 OPEN_AI_API_KEY = Config.OPENROUTER_API_KEY
 
 client = OpenAI(
@@ -21,18 +20,9 @@ client = OpenAI(
     api_key=OPEN_AI_API_KEY,
 )
 
-languages = ['en', 'hi', 'bn', 'gu', 'kn', 'ml', 'mr', 'pa', 'ta', 'te']
-
 def _ai_client():
     """The AI model client, or None if no API key is configured."""
     return client if OPEN_AI_API_KEY else None
-
-
-def _transcription_config(lang):
-    """A fresh config per request (a shared one would leak languages between users)."""
-    if lang and lang in languages:
-        return aai.TranscriptionConfig(speech_model=aai.SpeechModel.universal, language_code=lang)
-    return aai.TranscriptionConfig(speech_model=aai.SpeechModel.universal, language_detection=True)
 
 
 def complete_ai(user_id, chat_id, transcript_text, app):
@@ -113,36 +103,19 @@ def transcribe():
     if not file:
         return jsonify({"error": "No audio file or text provided"}), 400
         
-    transcribe_config = _transcription_config(lang)
-
-    filename = f"{uuid.uuid4()}.wav"
-    filepath = AUDIO_FOLDER+"/"+filename
-    print(filepath)
-    os.makedirs(AUDIO_FOLDER, exist_ok=True)
-    file.save(filepath)
     try:
-        transcript = aai.Transcriber(config=transcribe_config).transcribe(filepath)
-        #API to transcribe audio
-        if transcript.status == "error":
-            return jsonify({"transcript error": transcript.error}), 400
-        transcript_text = transcript.text
-        if "</think>" in transcript_text:
-            transcript_text = transcript_text.split("</think>")[1]
-        chat = VoiceAssistantChat(
-            user_id=user_id,
-            user_message=transcript_text,
-            ai_response=None,
-            audio_filename=filename
-        )
-        db.session.add(chat)
-        db.session.commit()
-        chat_id = chat.id
-        #async function so that multiple calls are not made  
-        threading.Thread(target=complete_ai, args=(user_id, chat_id, transcript_text, current_app._get_current_object())).start()        
-        return jsonify({"transcript": transcript_text, "chat_id": chat_id})
-    finally:
-        if os.path.exists(filepath):
-            os.remove(filepath)#delete file to save on space
+        transcript_text = transcribe_audio(file, lang)
+    except SpeechError as exc:
+        return jsonify({"error": str(exc)}), exc.status
+    chat = VoiceAssistantChat(
+        user_id=user_id, user_message=transcript_text, ai_response=None, audio_filename=None
+    )
+    db.session.add(chat)
+    db.session.commit()
+    chat_id = chat.id
+    threading.Thread(target=complete_ai, args=(user_id, chat_id, transcript_text, current_app._get_current_object()), daemon=True).start()
+    return jsonify({"transcript": transcript_text, "chat_id": chat_id})
+
 
 @voiceassistant.route("/response/<int:chat_id>", methods=["GET"])
 @jwt_required()
@@ -260,20 +233,11 @@ def modify_chat(chat_id):
     transcript_text = None
 
     if file:
-        transcribe_config = _transcription_config(lang)
-        filename = f"{uuid.uuid4()}.wav"
-        filepath = os.path.join(AUDIO_FOLDER, filename)
-        os.makedirs(AUDIO_FOLDER, exist_ok=True)
-        file.save(filepath)
         try:
-            transcript = aai.Transcriber(config=transcribe_config).transcribe(filepath)
-            if transcript.status == "error":
-                return jsonify({"transcript error": transcript.error}), 400
-            transcript_text = transcript.text
-            chat.audio_filename = filename  # update filename
-        finally:
-            if os.path.exists(filepath):
-                os.remove(filepath)
+            transcript_text = transcribe_audio(file, lang)
+        except SpeechError as exc:
+            return jsonify({"error": str(exc)}), exc.status
+        chat.audio_filename = None
     # If just text is provided (without audio)
     elif new_text:
         transcript_text = new_text
