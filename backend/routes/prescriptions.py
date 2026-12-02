@@ -31,7 +31,11 @@ def extract_text(image):
         raise RuntimeError("OCR unavailable")
     from PIL import Image
     from io import BytesIO
-    with Image.open(BytesIO(image)) as source:
+    try:
+        source = Image.open(BytesIO(image))
+    except Image.DecompressionBombError as exc:
+        raise ValueError("Image too large") from exc
+    with source:
         if source.format not in ("JPEG", "PNG") or source.width * source.height > 16_000_000:
             raise ValueError("Unsupported image or image too large")
         # Decode and re-encode rather than handing untrusted file bytes to OCR.
