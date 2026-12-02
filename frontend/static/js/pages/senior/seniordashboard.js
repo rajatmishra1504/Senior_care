@@ -28,6 +28,8 @@ Vue.component("senior-dashboard", {
       connectedContacts: [],
       loadingContacts: false,
       contactsLoadError: '',
+      checkInBusy: false,
+      checkInMessage: '',
       familyMembers: [],
       availableCaregivers: [],
       languages: [
@@ -692,6 +694,24 @@ Vue.component("senior-dashboard", {
       window.open('/calling-demo', '_blank');
     },
 
+    async sendWellnessCheckIn(status) {
+      if (this.checkInBusy || !window.confirm("Share this check-in with your connected caregivers and family?")) return;
+      this.checkInBusy = true;
+      this.checkInMessage = "";
+      try {
+        const res = await fetch("/api/v1/wellness/check-in", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + sessionStorage.getItem("token"), "Content-Type": "application/json" },
+          body: JSON.stringify({ status: status, share: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Check-in could not be saved.");
+        this.checkInMessage = "Check-in saved for " + data.alerts_saved + " care team member(s). Receipt is not confirmed.";
+      } catch (e) {
+        this.checkInMessage = e.message || "Could not send check-in. Try again.";
+      } finally { this.checkInBusy = false; }
+    },
+
     async triggerEmergency() {
       if (!window.confirm("Send an in-app emergency alert? If you need urgent help, call local emergency services directly.")) return;
       try {
@@ -922,6 +942,14 @@ Vue.component("senior-dashboard", {
             </div>
             <i class="fas fa-chevron-right"></i>
           </button>
+
+          <section class="s-card mt-4 p-3" aria-labelledby="wellness-check-in-heading">
+            <h2 id="wellness-check-in-heading" class="h4">Daily check-in</h2>
+            <p>Let your family and caregivers know how you are doing. This is not an emergency alert or monitored health service.</p>
+            <button @click="sendWellnessCheckIn('well')" :disabled="checkInBusy" class="btn btn-outline-primary btn-lg btn-block mb-2">I'm doing well</button>
+            <button @click="sendWellnessCheckIn('call')" :disabled="checkInBusy" class="btn btn-outline-secondary btn-lg btn-block">Please call me</button>
+            <p v-if="checkInMessage" role="status" class="mt-3 mb-0">{{ checkInMessage }}</p>
+          </section>
 
           <!-- Today -->
           <h2 class="s-section-title"><i class="fas fa-sun text-muted"></i>Coming up today</h2>
