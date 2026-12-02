@@ -1,0 +1,53 @@
+name: Hosted voice transcription check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Prepare synthetic speech
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          espeak-ng -v en-us -s 140 -w /tmp/saathi-test.wav "Hello, what is the capital of France?"
+          python -m pip install requests
+      - name: Verify staging transcription and clean up synthetic account
+        run: |
+          python - <<'PY'
+          import requests, secrets, uuid, time
+          base = "https://saathi-web-staging.up.railway.app"
+          def call(method, path, expected, **kwargs):
+              response = requests.request(method, base + path, timeout=120, **kwargs)
+              assert response.status_code == expected, f"{path}: HTTP {response.status_code}"
+              return response.json()
+          info = call("GET", "/api/v1/app-info", 200)
+          assert "staging" in info["operator_name"].lower()
+          suffix = uuid.uuid4().hex[:12]
+          email = f"voice-test-{suffix}@example.invalid"
+          password = secrets.token_urlsafe(24)
+          call("POST", "/api/v1/auth/register", 201, data={"username": f"Voice Test {suffix}", "email": email, "password": password, "role": "senior"})
+          token = call("POST", "/api/v1/auth/login", 200, json={"email": email, "password": password})["access_token"]
+          headers = {"Authorization": "Bearer " + token}
+          try:
+              with open("/tmp/saathi-test.wav", "rb") as audio:
+                  result = call("POST", "/api/v1/voice_assistant/", 200, headers=headers, files={"audio": ("synthetic.wav", audio, "audio/wav")}, data={"lang": "en"})
+              transcript = result["transcript"].lower()
+              assert "capital" in transcript and "france" in transcript, "Synthetic speech not recognized"
+              print("AssemblyAI speech transcription: PASS")
+              for _ in range(30):
+                  response = requests.get(base + "/api/v1/voice_assistant/response/" + str(result["chat_id"]), headers=headers, timeout=15)
+                  if response.status_code == 200:
+                      assert "paris" in response.json()["ai_response"].lower()
+                      print("Authenticated voice assistant reply: PASS")
+                      break
+                  assert response.status_code == 202
+                  time.sleep(2)
+              else:
+                  raise RuntimeError("Voice reply not ready")
+          finally:
+              call("DELETE", "/api/v1/account", 200, headers=headers, json={"password": password})
+              print("Synthetic account deleted")
+          PY
