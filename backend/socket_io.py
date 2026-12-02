@@ -136,7 +136,7 @@ from datetime import datetime, timezone, timedelta
 from flask import request
 import logging
 
-socketio = SocketIO(cors_allowed_origins="*",logger=True, engineio_logger=True)
+socketio = SocketIO(cors_allowed_origins="*", logger=False, engineio_logger=False)
 
 @socketio.on('connect', namespace='/alerts')
 def on_connect_alerts(auth):
@@ -148,13 +148,15 @@ def on_connect_alerts(auth):
             return False
         decoded_token = decode_token(token)
         from backend.models import RevokedToken
+        from backend.routes.auth import valid_session_claim
         user_id = int(decoded_token['sub'])
         user = db.session.get(User, user_id)
-        if decoded_token.get("type") != "access" or not user or user.flagged or RevokedToken.is_revoked(decoded_token["jti"]):
+        if decoded_token.get("type") != "access" or not valid_session_claim(user, decoded_token) or RevokedToken.is_revoked(decoded_token["jti"]):
             return False
         user_sessions[request.sid] = {
             'user_id': user_id,
-            'connected_at': datetime.now()
+            'connected_at': datetime.now(),
+            'claims': decoded_token
         }
         join_room(f"user_{user_id}")
         print(f"[ALERTS] User {user_id} connected with session {request.sid}")
@@ -173,6 +175,21 @@ def on_disconnect_alerts():
         print(f"[ALERTS] User {user_id} disconnected (/alerts)")
 user_sessions = {}
 
+
+def current_socket_session():
+    from backend.routes.auth import valid_session_claim
+    from backend.models import RevokedToken
+    session = user_sessions.get(request.sid)
+    if not session:
+        return None
+    claims = session.get('claims', {})
+    user = db.session.get(User, session['user_id'])
+    if (claims.get('exp', 0) <= time.time() or not valid_session_claim(user, claims)
+            or RevokedToken.is_revoked(claims.get('jti'))):
+        disconnect()
+        return None
+    return session
+
 @socketio.on('connect')
 def on_connect(auth):
     """Handle client connection"""
@@ -187,15 +204,17 @@ def on_connect(auth):
         # Decode token to get user ID
         decoded_token = decode_token(token)
         from backend.models import RevokedToken
+        from backend.routes.auth import valid_session_claim
         user_id = int(decoded_token['sub'])
         user = db.session.get(User, user_id)
-        if decoded_token.get("type") != "access" or not user or user.flagged or RevokedToken.is_revoked(decoded_token["jti"]):
+        if decoded_token.get("type") != "access" or not valid_session_claim(user, decoded_token) or RevokedToken.is_revoked(decoded_token["jti"]):
             return False  # Ensure it's an integer
         
         # Store user session
         user_sessions[request.sid] = {
             'user_id': user_id,
-            'connected_at': datetime.now()
+            'connected_at': datetime.now(),
+            'claims': decoded_token
         }
         
         # Join user to their personal room
@@ -222,7 +241,7 @@ def on_disconnect():
 def on_join_chat(data):
     """Join a specific chat room"""
     try:
-        if request.sid not in user_sessions:
+        if not current_socket_session():
             return
         
         user_id = user_sessions[request.sid]['user_id']
@@ -248,7 +267,7 @@ def on_join_chat(data):
 def on_leave_chat(data):
     """Leave a specific chat room"""
     try:
-        if request.sid not in user_sessions:
+        if not current_socket_session():
             return
         
         user_id = user_sessions[request.sid]['user_id']
@@ -271,7 +290,7 @@ def on_leave_chat(data):
 def on_send_message(data):
     """Handle real-time message sending"""
     try:
-        if request.sid not in user_sessions:
+        if not current_socket_session():
             return
         
         sender_id = user_sessions[request.sid]['user_id']
@@ -387,7 +406,7 @@ def _signal_target(data):
     """Direct calls are restricted to accepted care relationships.
     Room calls require authorized membership in the server-created room.
     """
-    session = user_sessions.get(request.sid)
+    session = current_socket_session()
     if not session or not isinstance(data, dict):
         return None, None
     sender_id = session["user_id"]
