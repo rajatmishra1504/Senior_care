@@ -101,15 +101,36 @@ upload to Play. The version number increases automatically on every run.
      (used for nearby hospitals and shared with family only when the senior
      sends an SOS).
    - **Account deletion**: apps that let people create accounts must let them
-     delete their account, both in the app and from a web page. Saathi doesn't
-     have this yet.
+     delete their account, both in the app and from a web page. Saathi implements in-app and web account deletion; verify both on the deployed build.
    - **Health apps declaration** and content rating questionnaire.
    - Store listing: icon (512×512), feature graphic (1024×500), at least 2
      phone screenshots, short and full description.
-   - New personal developer accounts must run a **closed test with at least 12
-     testers for 14 days** before production access.
-4. Promote the release to **Production**.
+   - Personal developer accounts created after 13 November 2023 must run a closed test with at least 12 continuously opted-in testers for 14 days before applying for production access.
+4. Apply for production access when eligible and promote only after passing every launch gate below.
 
 The app ID is `com.rajatmishra.saathi` (in `mobile/capacitor.config.ts` and
 `mobile/android/app/build.gradle`). **It can't be changed after the first upload**,
 so change it now if you want a different one.
+
+
+## Release gates (reviewed 2 December 2026)
+
+- The mobile project currently declares target API 37. Google Play currently requires at least API 36 for new phone apps and updates; confirm the effective target in the built AAB and check current policy before submission.
+- Docker enables `SAATHI_PRODUCTION=1`. Configure distinct strong signing secrets, a persistent database, restricted CORS, HTTPS APP_BASE_URL, operator name and support email before starting it. Never commit credentials.
+- Deploy staging first. Check database migration/backup/restore, real SMTP, revoked accounts, consent, SOS failure cases, care-team permissions and real-device calls. Emergency services are NOT dispatched by this app.
+- Verify signing configuration and HTTPS host before generating the AAB; install and test on representative older and current Android phones, including TalkBack, font scaling, weak connectivity, permissions, and offline fallback.
+- Complete Health apps declaration, Data safety form, privacy policy URL, deletion URL and app access instructions using actual deployed data flows, including optional personal health readings and consented check-ins. Review with qualified medical and privacy professionals. No clinical monitoring or medical device functionality is claimed.
+
+### Draft store listing (verify against the signed build)
+
+Short description: Medication reminders, personal health journal and family care coordination.
+
+Full description: Saathi helps older adults organize everyday routines, record personal health measurements, stay connected with their chosen care team and find nearby help. Users can manage reminders, view saved contacts, and send voluntary wellness check-ins. Supported features depend on network access, device permissions and server availability. Saathi is not a medical device and does not diagnose, treat, cure or prevent any medical condition. It does not replace professional medical care or emergency services. Consult a qualified healthcare professional for medical advice.
+
+### Official policy references
+
+- Target API: https://support.google.com/googleplay/android-developer/answer/11926878
+- Health content and services: https://support.google.com/googleplay/android-developer/answer/16679511
+- Health declaration: https://support.google.com/googleplay/android-developer/answer/14738291
+- User data: https://support.google.com/googleplay/android-developer/answer/10144311
+- Closed testing: https://support.google.com/googleplay/android-developer/answer/14151465
