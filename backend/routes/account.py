@@ -90,7 +90,9 @@ def delete_user_and_data(user):
 
     # The senior's own reminders and medicines are their personal data.
     Reminder.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
+    private_medicine_images = []
     for medicine in MedicineManager.query.filter_by(senior_id=user_id).all():
+        private_medicine_images.append(medicine.image)
         files_to_remove.append((UPLOAD_DIR, medicine.image))
         db.session.delete(medicine)
 
@@ -124,6 +126,8 @@ def delete_user_and_data(user):
     db.session.commit()
 
     delete_profile_image(old_profile)
+    for image in private_medicine_images:
+        delete_profile_image(image)
     for directory, filename in files_to_remove:
         _remove_file(directory, filename)
 
