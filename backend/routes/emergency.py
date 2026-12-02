@@ -68,7 +68,7 @@ def emergency_call():
 
     room_name = f"senior-{user_id}-emergency-{secrets.token_urlsafe(24)}"
     jitsi_url = f"https://meet.jit.si/{room_name}"
-    related_users = list(senior.related_users or [])
+    related_users = [user for user in (senior.related_users or []) if not user.flagged]
     contacts = saved_contacts_text(senior.id)
 
     for person in related_users:
@@ -135,35 +135,39 @@ def emergency_call_with_email():
     jitsi_url = f"https://meet.jit.si/{room_name}"
     
     # Get related users
-    related_users = senior.related_users
+    related_users = [user for user in senior.related_users if not user.flagged]
     user_ids = [user.id for user in related_users]
     
-    # Send socket alerts to related users
+    # Persist alerts before attempting external delivery.
     for uid in user_ids:
-        socketio.emit(
-            "emergency_alert",
-            {
-                "room": room_name,
-                "jitsi_url": jitsi_url,
-                "senior_id": senior.id,
-                "senior_name": senior.username,
-                "message": custom_message,
-                "location": location,
-            },
-            room=f"user_{uid}",
-            namespace="/alerts"
-        )
-        
-        # Create message in database
-        msg_to_related_users = Message(
+        db.session.add(Message(
             receiver_id=uid,
             content=f"Emergency Call from {senior.username}! Join at {jitsi_url}. Message: {custom_message}{_location_text(location)}{saved_contacts_text(senior.id)}",
             priority="High",
             timestamp=datetime.now(timezone.utc),
-            message_type="system"
-        )
-        db.session.add(msg_to_related_users)
-    
+            message_type="system",
+        ))
+    db.session.commit()
+
+    for uid in user_ids:
+        try:
+            socketio.emit(
+                "emergency_alert",
+                {
+                    "room": room_name,
+                    "jitsi_url": jitsi_url,
+                    "senior_id": senior.id,
+                    "senior_name": senior.username,
+                    "message": custom_message,
+                    "location": location,
+                },
+                room=f"user_{uid}",
+                namespace="/alerts",
+            )
+        except Exception:
+            # Recipients can still retrieve the persisted in-app alert.
+            pass
+
     # Send email invitations to additional emails
     email_results = []
     for email in additional_emails:
@@ -171,7 +175,7 @@ def emergency_call_with_email():
             result = send_emergency_email(email, senior.username, jitsi_url, custom_message + _location_text(location))
             email_results.append({"email": email, "sent": result})
         except Exception as e:
-            email_results.append({"email": email, "sent": False, "error": str(e)})
+            email_results.append({"email": email, "sent": False, "error": "Email submission failed"})
     
     db.session.commit()
     
