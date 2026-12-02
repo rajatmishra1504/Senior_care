@@ -1,0 +1,89 @@
+name: Staging container and recovery rehearsal
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: staging-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install smoke-test client
+        run: pip install requests Pillow
+      - name: Build production container
+        run: docker build -t saathi-rehearsal .
+      - name: Start isolated synthetic database and app
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker network create saathi-rehearsal
+          docker volume create saathi-source-media
+          docker volume create saathi-restore-media
+          docker run -d --name saathi-db --network saathi-rehearsal \
+            -e MYSQL_ROOT_PASSWORD=ci-only-root -e MYSQL_DATABASE=saathi_source \
+            -e MYSQL_USER=saathi -e MYSQL_PASSWORD=ci-only-password mysql:8.4 \
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+          for i in $(seq 1 60); do
+            if docker exec saathi-db mysql -uroot -pci-only-root -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec saathi-db mysql -uroot -pci-only-root -e 'SELECT 1'
+          cat > "$RUNNER_TEMP/saathi-ci.env" <<'EOF'
+          SECRET_KEY=synthetic-test-only-secret-key-123456789
+          JWT_SECRET_KEY=synthetic-test-only-jwt-key-123456789
+          SECURITY_PASSWORD_SALT=synthetic-test-only-password-salt-123456789
+          APP_BASE_URL=https://saathi.example.invalid
+          CORS_ORIGINS=https://saathi.example.invalid
+          OPERATOR_NAME=Synthetic CI operator
+          SUPPORT_EMAIL=support@example.invalid
+          PRIVATE_MEDIA_DIR=/private/media
+          SAATHI_PRODUCTION=1
+          SMTP_USERNAME=
+          SMTP_PASSWORD=
+          FCM_PROJECT_ID=
+          OPENROUTER_API_KEY=
+          ASSEMBLYAI_API_KEY=
+          EOF
+          docker run -d --name saathi-app --network saathi-rehearsal \
+            -p 127.0.0.1:18000:8000 --env-file "$RUNNER_TEMP/saathi-ci.env" \
+            -e DATABASE_URL=mysql+mysqldb://saathi:ci-only-password@saathi-db/saathi_source \
+            -v saathi-source-media:/private/media saathi-rehearsal
+          python scripts/staging_smoke.py seed
+      - name: Rehearse consistent backup and restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker stop saathi-app
+          docker exec saathi-db mysqldump -uroot -pci-only-root --single-transaction --no-tablespaces saathi_source > "$RUNNER_TEMP/saathi.sql"
+          docker exec saathi-db mysql -uroot -pci-only-root -e "CREATE DATABASE saathi_restored CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON saathi_restored.* TO 'saathi'@'%';"
+          docker exec -i saathi-db mysql -uroot -pci-only-root saathi_restored < "$RUNNER_TEMP/saathi.sql"
+          docker run --rm --entrypoint sh -v saathi-source-media:/source:ro -v saathi-restore-media:/restore saathi-rehearsal -c 'cp -a /source/. /restore/'
+          docker rm saathi-app
+          docker run --rm --network saathi-rehearsal --env-file "$RUNNER_TEMP/saathi-ci.env" \
+            -e DATABASE_URL=mysql+mysqldb://saathi:ci-only-password@saathi-db/saathi_restored \
+            --entrypoint python saathi-rehearsal -m backend.schema
+          docker run -d --name saathi-app --network saathi-rehearsal \
+            -p 127.0.0.1:18000:8000 --env-file "$RUNNER_TEMP/saathi-ci.env" \
+            -e DATABASE_URL=mysql+mysqldb://saathi:ci-only-password@saathi-db/saathi_restored \
+            -v saathi-restore-media:/private/media saathi-rehearsal
+          python scripts/staging_smoke.py verify
+      - name: Diagnostics on failure (synthetic data only)
+        if: failure()
+        run: docker logs --tail 150 saathi-app || true
+      - name: Remove temporary data
+        if: always()
+        run: |
+          docker rm -f saathi-app saathi-db || true
+          docker volume rm saathi-source-media saathi-restore-media || true
+          docker network rm saathi-rehearsal || true
+          rm -f "$RUNNER_TEMP/saathi.sql" "$RUNNER_TEMP/saathi-ci.env"
