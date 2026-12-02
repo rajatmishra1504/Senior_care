@@ -20,7 +20,7 @@ def _utc():
 
 
 def newest_message_id(user_id):
-    return db.session.query(func.max(Message.id)).filter_by(receiver_id=user_id).scalar() or 0
+    return db.session.query(func.max(Message.id)).filter(Message.receiver_id == user_id).scalar() or 0
 
 
 def send_generic(session, project, token):
