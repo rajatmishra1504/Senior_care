@@ -152,7 +152,9 @@ def delete_account_with_credentials():
     email = (data.get("email") or "").strip()
     password = data.get("password") or ""
 
-    user = User.query.filter_by(email=email).first() if email else None
+    from sqlalchemy import func
+
+    user = User.query.filter(func.lower(User.email) == email.lower()).first() if email else None
     if not user or not password or not verify_password(password, user.password):
         return jsonify({"error": "Incorrect email or password"}), 403
 

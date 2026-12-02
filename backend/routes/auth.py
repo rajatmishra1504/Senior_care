@@ -51,11 +51,13 @@ def catch_all(path):
 @rate_limit(5, 300, key=json_email_key)  # and 5 per account
 def login():
     '''Function to login user'''
-    data = request.json
-    email = data.get("email")
-    password = data.get("password")
+    from sqlalchemy import func as _func
 
-    user = User.query.filter_by(email=email).first()
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+
+    user = User.query.filter(_func.lower(User.email) == email).first() if email else None
     if user and verify_password(password, user.password):
         if user.flagged:
             return jsonify({"error": "Your account has been flagged"}), 403
@@ -125,20 +127,34 @@ def refresh():
 @rate_limit(10, 3600)  # 10 sign-ups per hour per IP
 def register():
     '''Function to add a new user'''
-    username = request.form.get("username")
-    email = request.form.get("email")
-    password = request.form.get("password")
+    import re as _re
+    from sqlalchemy import func as _func
+
+    username = (request.form.get("username") or "").strip()
+    email = (request.form.get("email") or "").strip().lower()
+    password = request.form.get("password") or ""
     role_name = request.form.get("role")
-    contact_number = request.form.get("contact_number")
-    
+    contact_number = (request.form.get("contact_number") or "").strip()
+
     # New fields for personal information
     date_of_birth = request.form.get("date_of_birth")
-    city = request.form.get("city")
-    state = request.form.get("state")
-    country = request.form.get("country")
+    city = (request.form.get("city") or "").strip() or None
+    state = (request.form.get("state") or "").strip() or None
+    country = (request.form.get("country") or "").strip() or None
 
-    if User.query.filter_by(email=email).first():
-        return jsonify({"error": "User already exists"}), 400
+    if len(username) < 2 or len(username) > 100:
+        return jsonify({"error": "Please enter your name (2 to 100 characters)."}), 400
+    if not _re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email) or len(email) > 120:
+        return jsonify({"error": "Please enter a valid email address."}), 400
+    if len(password) < 6:
+        return jsonify({"error": "Please use a password of at least 6 characters."}), 400
+    if contact_number and not _re.match(r"^\+?[\d\s\-()]{6,15}$", contact_number):
+        return jsonify({"error": "Please enter a valid phone number."}), 400
+
+    if User.query.filter(_func.lower(User.email) == email).first():
+        return jsonify({"error": "An account with this email already exists. Try logging in, or use 'Forgot password'."}), 400
+    if User.query.filter(_func.lower(User.username) == username.lower()).first():
+        return jsonify({"error": f"Someone already uses the name '{username}'. Please add your surname or an initial, for example '{username} S.'"}), 409
 
     role = Role.query.filter_by(name=role_name).first()
     if not role:
@@ -148,7 +164,6 @@ def register():
     profile_pic_path = '/static/profile-placeholder.png'  # Default
     if 'profile_picture' in request.files:
         file = request.files['profile_picture']
-        print(f"Registration profile picture upload - File: {file.filename}")
         if file and file.filename != '':
             # Validate file type
             allowed_extensions = {'png', 'jpg', 'jpeg', 'gif'}
@@ -167,11 +182,9 @@ def register():
                 # Save file
                 file_path = os.path.join(upload_dir, unique_filename)
                 file.save(file_path)
-                print(f"Registration profile picture saved to: {file_path}")
                 
                 # Update profile picture path
                 profile_pic_path = f'/static/uploads/{unique_filename}'
-                print(f"Registration profile_pic path set to: {profile_pic_path}")
             else:
                 return jsonify({"error": "Invalid file type. Please upload PNG, JPG, JPEG, or GIF files."}), 400
 
@@ -188,7 +201,7 @@ def register():
         username=username,
         email=email,
         password=hash_password(password),
-        contact_number=contact_number,
+        contact_number=contact_number or None,
         flagged=False,
         role_id=role.id,
         profile_pic=profile_pic_path,  # Set the profile picture path
@@ -200,8 +213,6 @@ def register():
     db.session.add(new_user)
     db.session.commit()
 
-    print(f"User {username} registered with profile_pic: {profile_pic_path}")
-    print(f"Personal info - DOB: {parsed_date_of_birth}, City: {city}, State: {state}, Country: {country}")
     return jsonify({"message": "User registered successfully"}), 201
 
 

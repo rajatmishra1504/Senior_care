@@ -92,6 +92,9 @@ Vue.component("loginpage-component", {
               </button>
             </div>
           </div>
+          <div class="text-right" style="margin-top: -6px; margin-bottom: 14px;">
+            <router-link to="/forgot-password" class="small font-weight-bold">Forgot password?</router-link>
+          </div>
           <div v-if="errorMessage" class="alert alert-danger" role="alert">{{ errorMessage }}</div>
           <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="busy">
             {{ busy ? "Logging in..." : "Log in" }}

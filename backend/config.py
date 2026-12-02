@@ -58,6 +58,9 @@ class Config:
     SMTP_USERNAME = _env("SMTP_USERNAME", "")
     SMTP_PASSWORD = _env("SMTP_PASSWORD", "")
 
+    # Public address of the app, used in emailed links (e.g. https://saathi.example.com)
+    APP_BASE_URL = _env("APP_BASE_URL", "")
+
     # Who runs this copy of the app. Shown on the About, Privacy and Terms
     # pages and required by Google Play. Fill these in before publishing.
     APP_NAME = _env("APP_NAME", "Saathi")

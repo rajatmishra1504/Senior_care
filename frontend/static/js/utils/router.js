@@ -51,6 +51,8 @@ const routes = [
   { path: "/know-more", component: KnowMore },
   { path: "/terms", component: Terms },
   { path: "/privacy", component: Privacy },
+  { path: "/forgot-password", component: { template: "<forgot-password-page></forgot-password-page>" } },
+  { path: "/reset-password", component: { template: "<reset-password-page></reset-password-page>" } },
   { path: "/about", component: KnowMore },
   { path: "/delete-account", component: { template: "<delete-account-page></delete-account-page>" } },
   { path: "/nearby-help", component: { template: "<nearby-help-page></nearby-help-page>" }, meta: { requiresAuth: true } },
