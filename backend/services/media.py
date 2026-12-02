@@ -74,13 +74,13 @@ def _public_value(value, field=None):
         return {key: _public_value(item, key) for key, item in value.items()}
     if isinstance(value, list):
         return [_public_value(item, field) for item in value]
-    if field == "profile_pic" and isinstance(value, str) and value.startswith(PREFIX):
+    if field in ("profile_pic", "image") and isinstance(value, str) and value.startswith(PREFIX):
         name = value[len(PREFIX):]
         if NAME.fullmatch(name):
             return url_for("private_profile_media", token=_serializer().dumps(name))
         return "/static/profile-placeholder.png"
-    if field == "profile_pic" and isinstance(value, str) and value.startswith(LEGACY_PREFIX):
-        return "/static/profile-placeholder.png"
+    if field in ("profile_pic", "image") and isinstance(value, str) and value.startswith(LEGACY_PREFIX):
+        return "/static/medicine-placeholder.png" if field == "image" else "/static/profile-placeholder.png"
     return value
 
 
