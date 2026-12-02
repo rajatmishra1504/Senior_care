@@ -313,3 +313,20 @@ class HealthReading(db.Model):
         return {"id": self.id, "kind": self.kind, "value": self.value,
                 "secondary_value": self.secondary_value, "unit": self.unit,
                 "recorded_at": timestamp.isoformat()}
+
+
+class PrescriptionNote(db.Model):
+    """Private prescription transcription explicitly reviewed by its owner."""
+    __tablename__ = "prescription_note"
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    title = db.Column(db.String(120), nullable=False)
+    text = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    def as_dict(self):
+        timestamp = self.created_at
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        return {"id": self.id, "title": self.title, "text": self.text,
+                "created_at": timestamp.isoformat()}
