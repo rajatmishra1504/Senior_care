@@ -1,17 +1,26 @@
 from flask import request, jsonify, Blueprint
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import db, User, RelationshipInvitation, senior_association
+from backend.security import rate_limit
+from sqlalchemy import func
 
 relationship_bp = Blueprint("relationship", __name__, url_prefix="/api/v1/relationship")
 
 VALID_RELATION_TYPES = {"caregiver", "family"}
 
+
+def valid_pair(first, second, relation):
+    return bool(first and second and not first.flagged and not second.flagged
+                and relation in VALID_RELATION_TYPES
+                and {first.role.name, second.role.name} == {"senior", relation})
+
 @relationship_bp.route("/user/by-email/<email>", methods=["GET"])
 @jwt_required()
+@rate_limit(30, 60)
 def get_user_by_email(email):
     '''Function to find user by email'''
-    user = User.query.filter_by(email=email).first()
-    if not user:
+    user = User.query.filter(func.lower(User.email) == email.strip().lower()).first()
+    if not user or user.flagged:
         return jsonify({"error": "User not found with this email"}), 404
     
     # Don't allow self-invitation
@@ -29,9 +38,12 @@ def get_user_by_email(email):
 
 @relationship_bp.route("/invite", methods=["POST"])
 @jwt_required()
+@rate_limit(15, 60)
 def send_relationship_invite():
     '''Function to send relationship invite to someone'''
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid data provided"}), 400
     to_user_id = data.get("to_user_id")
     to_user_email = data.get("to_user_email")  # Alternative way to invite by email
     relation_type = data.get("relation_type")
@@ -45,18 +57,34 @@ def send_relationship_invite():
 
     # Find user by email if email is provided instead of ID
     if to_user_email and not to_user_id:
-        user = User.query.filter_by(email=to_user_email).first()
+        if not isinstance(to_user_email, str):
+            return jsonify({"error": "Invalid email"}), 400
+        user = User.query.filter(func.lower(User.email) == to_user_email.strip().lower()).first()
         if not user:
             return jsonify({"error": "User not found with this email"}), 404
         to_user_id = user.id
 
-    if not to_user_id or relation_type not in VALID_RELATION_TYPES:
+    if not to_user_id or not isinstance(relation_type, str) or relation_type not in VALID_RELATION_TYPES:
         return jsonify({"error": "Invalid data provided"}), 400
 
     from_user_id = int(get_jwt_identity())  # Convert to int to match database field
 
+    try:
+        if isinstance(to_user_id, bool):
+            raise ValueError()
+        to_user_id = int(to_user_id)
+    except (ValueError, TypeError, OverflowError):
+        return jsonify({"error": "Invalid recipient"}), 400
     if from_user_id == to_user_id:
         return jsonify({"error": "Cannot invite yourself"}), 400
+
+    sender = db.session.get(User, from_user_id)
+    recipient = db.session.get(User, to_user_id)
+    if not valid_pair(sender, recipient, relation_type):
+        return jsonify({"error": "Choose a senior and a matching care-team role"}), 400
+    for value, limit in ((specific_relation, 50), (your_relation_to_them, 50), (their_relation_to_you, 50), (custom_message, 500)):
+        if value is not None and (not isinstance(value, str) or len(value) > limit):
+            return jsonify({"error": "Invalid invitation details"}), 400
 
     # Check if users are already connected in any relationship
     existing_relationship = db.session.query(senior_association).filter(
@@ -126,7 +154,7 @@ def get_my_invitations():
         }
         for invite in invites
     ]
-    print(f"Returning invitations: {response}")
+
     return jsonify(response), 200
 
 
@@ -135,8 +163,8 @@ def get_my_invitations():
 def respond_to_invite(invite_id):
     '''Function to accept or reject invitation'''
     user_id = int(get_jwt_identity())  # Convert to int to match database field
-    data = request.get_json()
-    action = data.get("action")
+    data = request.get_json(silent=True)
+    action = data.get("action") if isinstance(data, dict) else None
 
     if action not in ["accept", "reject"]:
         return jsonify({"error": "Invalid action"}), 400
@@ -146,27 +174,16 @@ def respond_to_invite(invite_id):
     if not invite or invite.to_user_id != user_id or invite.status != 'pending':
         return jsonify({"error": "Invalid or unauthorized invitation"}), 404
 
-    invite.status = action
-    db.session.commit()
-
     if action == "accept":
         from_user = User.query.get(invite.from_user_id)
         to_user = User.query.get(invite.to_user_id)
 
-        if not from_user or not to_user:
-            return jsonify({"error": "User not found"}), 404
+        if not valid_pair(from_user, to_user, invite.relation_type):
+            return jsonify({"error": "Invitation no longer valid"}), 400
 
-        # Determine who is the senior participant based on roles
-        if invite.relation_type == 'caregiver':
-            # Only seniors can invite caregivers
-            senior_id = from_user.id
-            related_id = to_user.id
-        else:  # 'family'
-            #working backwards
-            senior_user = from_user if from_user.role.name == 'senior' else to_user
-            related_user = to_user if senior_user == from_user else from_user
-            senior_id = senior_user.id
-            related_id = related_user.id
+        senior_user = from_user if from_user.role.name == "senior" else to_user
+        related_user = to_user if senior_user == from_user else from_user
+        senior_id, related_id = senior_user.id, related_user.id
 
         # Prevent duplicates in senior_association
         exists = db.session.query(senior_association).filter_by(
@@ -186,7 +203,8 @@ def respond_to_invite(invite_id):
                 relation_type=invite.relation_type,
                 specific_relation=stored_relation
             ))
-            db.session.commit()
+    invite.status = action
+    db.session.commit()
 
     return jsonify({"message": f"Invitation {action}ed successfully"}), 200
 
