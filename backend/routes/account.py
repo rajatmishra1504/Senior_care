@@ -122,7 +122,9 @@ def delete_user_and_data(user):
 @rate_limit(5, 900)
 def delete_my_account():
     data = request.get_json(silent=True) or {}
-    password = data.get("password") or ""
+    if not isinstance(data, dict) or not isinstance(data.get("password"), str):
+        return jsonify({"error": "Incorrect password"}), 403
+    password = data["password"]
 
     user = db.session.get(User, int(get_jwt_identity()))
     if not user:
@@ -149,8 +151,10 @@ def delete_my_account():
 def delete_account_with_credentials():
     """Used by the public /delete-account web page."""
     data = request.get_json(silent=True) or {}
-    email = (data.get("email") or "").strip()
-    password = data.get("password") or ""
+    if not isinstance(data, dict) or not isinstance(data.get("email"), str) or not isinstance(data.get("password"), str):
+        return jsonify({"error": "Incorrect email or password"}), 403
+    email = data["email"].strip()
+    password = data["password"]
 
     from sqlalchemy import func
 
