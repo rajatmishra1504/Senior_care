@@ -4,7 +4,7 @@ The stored path is not a public URL. Only existing API responses that already
 disclose the avatar receive a short-lived URL. A copied URL grants access
 until expiry; this is not an authenticated medical-document vault.
 """
-import os
+import posixpath
 import re
 import uuid
 from io import BytesIO
@@ -22,7 +22,7 @@ TTL = 900
 
 
 def media_dir():
-    return Path(current_app.config.get("PRIVATE_MEDIA_DIR") or (Path(current_app.instance_path) / "private-media"))
+    return Path(current_app.config.get("PRIVATE_MEDIA_DIR") or (Path(current_app.instance_path) / "private-media")).resolve()
 
 
 def save_profile_image(file):
@@ -69,17 +69,17 @@ def _serializer():
     return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="saathi-profile-media-v1")
 
 
-def _public_value(value):
+def _public_value(value, field=None):
     if isinstance(value, dict):
-        return {key: _public_value(item) for key, item in value.items()}
+        return {key: _public_value(item, key) for key, item in value.items()}
     if isinstance(value, list):
-        return [_public_value(item) for item in value]
-    if isinstance(value, str) and value.startswith(PREFIX):
+        return [_public_value(item, field) for item in value]
+    if field == "profile_pic" and isinstance(value, str) and value.startswith(PREFIX):
         name = value[len(PREFIX):]
         if NAME.fullmatch(name):
             return url_for("private_profile_media", token=_serializer().dumps(name))
         return "/static/profile-placeholder.png"
-    if isinstance(value, str) and value.startswith(LEGACY_PREFIX):
+    if field == "profile_pic" and isinstance(value, str) and value.startswith(LEGACY_PREFIX):
         return "/static/profile-placeholder.png"
     return value
 
@@ -87,7 +87,8 @@ def _public_value(value):
 def init_media(app):
     @app.before_request
     def deny_public_uploads():
-        if request.path.startswith(LEGACY_PREFIX) or request.path.startswith(PREFIX):
+        path = posixpath.normpath(request.path)
+        if path.startswith(LEGACY_PREFIX) or path.startswith(PREFIX):
             abort(404)
 
     @app.get("/api/v1/media/<token>")
