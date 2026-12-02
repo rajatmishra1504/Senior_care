@@ -7,6 +7,7 @@ delete their account and its data, both inside the app and from a web page.
 - POST   /api/v1/account/delete     (web page; body: {"email": "...", "password": "..."})
 """
 import os
+from backend.security import json_email_key, rate_limit
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt, get_jwt_identity, jwt_required
@@ -118,6 +119,7 @@ def delete_user_and_data(user):
 
 @account_bp.route("", methods=["DELETE"])
 @jwt_required()
+@rate_limit(5, 900)
 def delete_my_account():
     data = request.get_json(silent=True) or {}
     password = data.get("password") or ""
@@ -143,6 +145,7 @@ def delete_my_account():
 
 
 @account_bp.route("/delete", methods=["POST"])
+@rate_limit(5, 900, key=json_email_key)
 def delete_account_with_credentials():
     """Used by the public /delete-account web page."""
     data = request.get_json(silent=True) or {}

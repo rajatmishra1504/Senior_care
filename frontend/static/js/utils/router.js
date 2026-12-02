@@ -27,6 +27,17 @@ const EventsPage = { template: "<events-page></events-page>" };
 const KnowMore = { template: "<about-page></about-page>" };
 const Terms = { template: "<terms-page></terms-page>" };
 const Privacy = { template: "<privacy-page></privacy-page>" };
+const NotFound = {
+  template: `
+    <main class="s-page s-page-narrow text-center" style="padding-top: 64px;">
+      <div class="s-chat-empty">
+        <i class="fas fa-compass"></i>
+        <strong style="font-size: 1.4rem;">Page not found</strong>
+        <span>This page doesn't exist or has moved.</span>
+        <router-link to="/" class="btn btn-primary mt-3">Go to Saathi home</router-link>
+      </div>
+    </main>`,
+};
 
 const SeniorMedication = { template: "<senior-medication></senior-medication>" };
 const DailyActivities = { template: "<daily-activities></daily-activities>" };
@@ -70,6 +81,7 @@ const routes = [
   { path: "/caregiver/schedule-reminder/:id", component: ScheduleReminder, meta: { requiresAuth: true } },
   { path: "/daily-activities", component: DailyActivities, meta: { requiresAuth: true } },
   
+  { path: "*", component: NotFound },
 ];
 
 window.router = new VueRouter({

@@ -68,4 +68,8 @@ class Config:
     GRIEVANCE_OFFICER = _env("GRIEVANCE_OFFICER", "")  # name, India IT Rules 2011
     POLICY_UPDATED = _env("POLICY_UPDATED", "2 December 2026")
 
+    # Set TRUST_PROXY=1 when running behind a hosting proxy (Render, Railway, Nginx)
+    TRUST_PROXY = _env("TRUST_PROXY", "0") == "1"
+    RATELIMIT_ENABLED = _env("RATELIMIT_ENABLED", "1") == "1"
+
     DEBUG = _env("FLASK_DEBUG", "0") == "1"

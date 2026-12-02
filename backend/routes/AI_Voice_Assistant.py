@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify, current_app
+from backend.security import rate_limit
 import uuid
 import os
 import assemblyai as aai
@@ -306,6 +307,7 @@ def health_check():
     })
 
 @voiceassistant.route("/public-chat", methods=["POST"])
+@rate_limit(20, 60)  # public, no login: keep AI costs bounded
 def public_chat():
     '''Function to handle public chatbot messages without authentication'''
     print("=== PUBLIC CHAT FUNCTION CALLED ===")

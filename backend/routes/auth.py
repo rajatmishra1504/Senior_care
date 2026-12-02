@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify, render_template
+from backend.security import json_email_key, rate_limit
 from flask_security.utils import verify_password, hash_password
 from backend.models import db, User, Role, RevokedToken
 from flask_jwt_extended import (
@@ -39,10 +40,15 @@ main_bp = Blueprint("main", __name__)
 @main_bp.route("/<path:path>")
 def catch_all(path):
     '''Function to render frontend'''
+    if path.startswith("api/"):
+        from flask import abort
+        abort(404)  # unknown API address: JSON 404, not the web page
     return render_template("index.html")#Not an API end point
 
 
 @auth_bp.route("/login", methods=["POST"])
+@rate_limit(10, 300)  # 10 attempts per 5 minutes per IP
+@rate_limit(5, 300, key=json_email_key)  # and 5 per account
 def login():
     '''Function to login user'''
     data = request.json
@@ -116,6 +122,7 @@ def refresh():
 
 
 @auth_bp.route("/register", methods=["POST"])
+@rate_limit(10, 3600)  # 10 sign-ups per hour per IP
 def register():
     '''Function to add a new user'''
     username = request.form.get("username")

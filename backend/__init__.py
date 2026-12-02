@@ -16,6 +16,8 @@ def create_app():
         template_folder="../frontend/templates",
     )
     app.config.from_object(Config)
+    from backend.security import init_security
+    init_security(app)
     make_celery(app)
     
     db.init_app(app)
