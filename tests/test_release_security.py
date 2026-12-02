@@ -98,3 +98,50 @@ def test_production_configuration_rejects_development_defaults():
         "OPERATOR_NAME": "Test operator", "SUPPORT_EMAIL": "help@example.invalid",
         "DEBUG": False,
     })
+
+
+def test_senior_profile_private_and_revoked_on_disconnect(clients):
+    app, c, ids, h = clients
+    path = "/api/v1/user/seniors/" + str(ids[0])
+    assert c.get(path, headers=h[2]).status_code == 404
+    assert c.get(path, headers=h[0]).status_code == 200
+    result = c.get(path, headers=h[1])
+    assert result.status_code == 200
+    assert result.get_json()["health"] is None
+    assert c.delete("/api/v1/relationship/connected/" + str(ids[1]), headers=h[0]).status_code == 200
+    assert c.get(path, headers=h[1]).status_code == 404
+
+
+def test_care_relationship_roles_and_reverse_invitation(clients):
+    _, c, ids, h = clients
+    url = "/api/v1/relationship/invite"
+    assert c.post(url, headers=h[0], json={"to_user_id": ids[2], "relation_type": "caregiver"}).status_code == 400
+    assert c.post(url, headers=h[1], json={"to_user_id": ids[2], "relation_type": "family"}).status_code == 400
+    assert c.post(url, headers=h[1], json={"to_user_id": ids[2], "relation_type": "caregiver"}).status_code == 201
+    invitations = c.get("/api/v1/relationship/invitations", headers=h[2]).get_json()
+    invite_id = invitations[0]["id"]
+    assert c.post(f"/api/v1/relationship/respond/{invite_id}", headers=h[0], json={"action": "accept"}).status_code == 404
+    assert c.post(f"/api/v1/relationship/respond/{invite_id}", headers=h[2], json={"action": "accept"}).status_code == 200
+    assert c.get("/api/v1/user/seniors/" + str(ids[2]), headers=h[1]).status_code == 200
+
+
+def test_appointment_participants_scoped_to_one_senior(clients):
+    _, c, ids, h = clients
+    from datetime import datetime, timedelta
+    url = "/api/v1/appointments/add"
+    payload = {"title": "Private medical appointment", "timestamp": (datetime.utcnow() + timedelta(days=1)).isoformat(),
+               "location": "virtual", "participants": [ids[2]]}
+    assert c.post(url, headers=h[0], json=payload).status_code == 403
+    assert c.post(url, headers=h[1], json=payload).status_code == 403
+    payload["participants"] = [ids[0], ids[3]]
+    res = c.post(url, headers=h[1], json=payload)
+    assert res.status_code == 201
+    appointments = c.get("/api/v1/appointments/", headers=h[0]).get_json()["upcoming_appointments"]
+    assert "Private" not in appointments[0]["link"]
+    assert {p["id"] for p in appointments[0]["participants"]} == {ids[0], ids[1], ids[3]}
+
+
+def test_demo_message_endpoint_disabled_outside_testing(clients):
+    app, c, _, h = clients
+    app.config["TESTING"] = False
+    assert c.post("/api/v1/user/messages/create-test", headers=h[0]).status_code == 404
