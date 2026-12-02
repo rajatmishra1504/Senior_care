@@ -7,7 +7,8 @@ import secrets
 import math
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.socket_io import socketio
-from backend.models import db, User, Message
+from backend.models import db, User, Message, EmergencyReceipt
+from backend.services.access import can_contact
 from backend.security import rate_limit
 from datetime import datetime, timezone
 
@@ -92,6 +93,7 @@ def emergency_call():
 
     # Persist before emitting; a socket outage must not lose an alert.
     for person in related_users:
+        db.session.add(EmergencyReceipt(incident_id=room_name, senior_id=senior.id, sender_id=senior.id, recipient_id=person.id))
         db.session.add(Message(
             receiver_id=person.id,
             content=f"Emergency Call from {senior.username}! Join at {jitsi_url}.{_location_text(location)}{contacts}",
@@ -165,6 +167,7 @@ def emergency_call_with_email():
     
     # Persist alerts before attempting external delivery.
     for uid in user_ids:
+        db.session.add(EmergencyReceipt(incident_id=room_name, senior_id=senior.id, sender_id=actor.id, recipient_id=uid))
         db.session.add(Message(
             receiver_id=uid,
             content=f"Emergency Call from {alert_origin}! Join at {jitsi_url}. Message: {custom_message}{_location_text(location)}{saved_contacts_text(senior.id)}",
@@ -278,3 +281,50 @@ def on_join(data):
     room = data.get("room")
     if room == f"user_{session['user_id']}":
         join_room(room)
+
+
+def _receipt_allowed(row, actor):
+    if actor not in (row.sender_id, row.recipient_id):
+        return False
+    return all(uid == row.senior_id or can_contact(uid, row.senior_id)
+               for uid in (row.sender_id, row.recipient_id))
+
+
+@emergency_bp.route("/receipts", methods=["GET"])
+@jwt_required()
+def list_receipts():
+    actor = int(get_jwt_identity())
+    try:
+        before = int(request.args.get("before", 0))
+    except ValueError:
+        return jsonify({"error": "Invalid history cursor"}), 400
+    if before < 0:
+        return jsonify({"error": "Invalid history cursor"}), 400
+    query = EmergencyReceipt.query.filter(
+        (EmergencyReceipt.sender_id == actor) | (EmergencyReceipt.recipient_id == actor))
+    if before:
+        query = query.filter(EmergencyReceipt.id < before)
+    rows = query.order_by(EmergencyReceipt.id.desc()).limit(51).all()
+    results = []
+    for row in rows[:50]:
+        if not _receipt_allowed(row, actor):
+            continue
+        other = db.session.get(User, row.recipient_id if actor == row.sender_id else row.sender_id)
+        results.append({"id": row.id, "direction": "sent" if actor == row.sender_id else "received",
+                        "contact": other.username if other else "Unavailable account",
+                        "created_at": row.created_at.replace(tzinfo=timezone.utc).isoformat(),
+                        "acknowledged_at": row.acknowledged_at.replace(tzinfo=timezone.utc).isoformat() if row.acknowledged_at else None})
+    return jsonify({"receipts": results, "next_before": rows[49].id if len(rows) > 50 else None})
+
+
+@emergency_bp.route("/receipts/<int:receipt_id>/acknowledge", methods=["POST"])
+@jwt_required()
+def acknowledge_receipt(receipt_id):
+    actor = int(get_jwt_identity())
+    row = EmergencyReceipt.query.filter_by(id=receipt_id, recipient_id=actor).first()
+    if not row or not _receipt_allowed(row, actor):
+        return jsonify({"error": "Alert not found"}), 404
+    EmergencyReceipt.query.filter_by(id=row.id, acknowledged_at=None).update(
+        {"acknowledged_at": datetime.now(timezone.utc)}, synchronize_session=False)
+    db.session.commit()
+    return jsonify({"acknowledged": True}), 200
