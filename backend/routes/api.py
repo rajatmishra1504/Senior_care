@@ -382,6 +382,7 @@ from flask import Blueprint, jsonify,request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
 from backend.models import Appointments, Reminder, User, Message, db, senior_association, RelationshipInvitation
+from backend.services.access import can_contact
 from sqlalchemy import and_
 from flask_security.utils import verify_password, hash_password
 
@@ -652,6 +653,9 @@ def create_test_system_message():
     '''Function to create a test system message for testing purposes'''
     user_id = get_jwt_identity()
     
+    from flask import current_app
+    if not current_app.config.get("TESTING"):
+        return jsonify({"error": "Not found"}), 404
     # Create a sample system message
     test_message = Message(
         sender_id=None,  # System messages don't have a sender
@@ -672,7 +676,7 @@ def create_test_system_message():
 @jwt_required()
 def get_senior_dashboard(senior_id):
     '''Function to display user's dashboard'''
-    current_user_id = get_jwt_identity()
+    current_user_id = int(get_jwt_identity())
 
     if senior_id is None or senior_id == current_user_id:
         #User dashboard for current logged in user
@@ -729,7 +733,7 @@ def get_senior_dashboard(senior_id):
 @jwt_required()
 def get_caregiver_dashboard(caregiver_id):
     '''Function to return caregivver's dashboard '''
-    current_user_id = get_jwt_identity()
+    current_user_id = int(get_jwt_identity())
 
     if caregiver_id is None or caregiver_id == current_user_id:
         #for currently logged in user
@@ -893,8 +897,10 @@ def update_user():
 @api.route("/seniors/<int:senior_id>", methods=["GET"])
 @jwt_required()
 def get_senior_profile(senior_id):
-    senior = User.query.get(senior_id)
-    if not senior:
+    actor_id = int(get_jwt_identity())
+    senior = db.session.get(User, senior_id)
+    if (not senior or senior.flagged or senior.role.name != "senior"
+            or (actor_id != senior_id and not can_contact(actor_id, senior_id))):
         return jsonify({"error": "Senior not found"}), 404
 
     # Get today's date
@@ -952,7 +958,7 @@ def get_senior_profile(senior_id):
         "name": senior.username,
         "email": senior.email,
         "profile_pic": senior.profile_pic,
-        "health": "Good",  # Replace with real health info if available
+        "health": None,  # No clinical assessment is performed here.
         "daily_summary": daily_summary
     }), 200
 
