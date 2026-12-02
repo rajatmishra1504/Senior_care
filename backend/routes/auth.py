@@ -27,7 +27,11 @@ def init_jwt(app):
     @jwt.token_in_blocklist_loader
     def check_if_token_revoked(jwt_header, jwt_payload):
         jti = jwt_payload["jti"]
-        return RevokedToken.is_revoked(jti)
+        try:
+            user = db.session.get(User, int(jwt_payload["sub"]))
+        except (KeyError, TypeError, ValueError):
+            return True
+        return not user or user.flagged or RevokedToken.is_revoked(jti)
 
     return jwt
 
@@ -54,8 +58,10 @@ def login():
     from sqlalchemy import func as _func
 
     data = request.get_json(silent=True) or {}
-    email = (data.get("email") or "").strip().lower()
-    password = data.get("password") or ""
+    if not isinstance(data, dict) or not isinstance(data.get("email"), str) or not isinstance(data.get("password"), str):
+        return jsonify({"error": "Invalid credentials"}), 401
+    email = data["email"].strip().lower()
+    password = data["password"]
 
     user = User.query.filter(_func.lower(User.email) == email).first() if email else None
     if user and verify_password(password, user.password):
@@ -157,7 +163,7 @@ def register():
         return jsonify({"error": f"Someone already uses the name '{username}'. Please add your surname or an initial, for example '{username} S.'"}), 409
 
     role = Role.query.filter_by(name=role_name).first()
-    if not role:
+    if not role or role.name not in {"senior", "caregiver", "family"}:
         return jsonify({"error": "Invalid role selected"}), 400
 
     # Handle profile picture upload during registration
