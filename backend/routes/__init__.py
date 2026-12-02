@@ -32,6 +32,7 @@ from backend.routes.public import public_bp
 from backend.routes.password_reset import password_reset_bp
 from backend.routes.health_journal import health_journal_bp
 from backend.routes.wellness import wellness_bp
+from backend.routes.prescriptions import prescriptions_bp
 
 def register_all_blueprints(app):
     '''Function to register all blueprints'''
@@ -40,6 +41,7 @@ def register_all_blueprints(app):
     app.register_blueprint(health_risk_bp)
     app.register_blueprint(health_journal_bp)
     app.register_blueprint(wellness_bp)
+    app.register_blueprint(prescriptions_bp)
     app.register_blueprint(nearby_bp)
     app.register_blueprint(saved_contacts_bp)
     app.register_blueprint(public_bp)
