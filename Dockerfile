@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Build tools and MySQL client headers for mysqlclient
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential pkg-config default-libmysqlclient-dev tzdata \
+    && apt-get install -y --no-install-recommends build-essential pkg-config default-libmysqlclient-dev tzdata tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
