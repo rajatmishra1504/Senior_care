@@ -337,7 +337,7 @@ class PushDevice(db.Model):
     __tablename__ = "push_device"
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
-    token = db.Column(db.String(1024), nullable=False, unique=True)
+    token = db.Column(db.String(512), nullable=False, unique=True)
     last_message_id = db.Column(db.Integer, nullable=False, default=0)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     checked_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
