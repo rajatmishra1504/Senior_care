@@ -2,7 +2,7 @@
 
 Saathi ("companion" in Hindi) helps older adults live independently while
 staying connected to the family members and caregivers who look after them.
-It runs as a web app and as an Android app.
+The active release target is the responsive web application. The existing Android prototype is retained for development reference only; Google Play publication is out of scope.
 
 It started as the SAATHI web project and has since been upgraded with an
 AI voice assistant, health-risk alerts, nearby hospitals and doctors,
@@ -19,7 +19,7 @@ The full write-up is in [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md).
 - [Technology](#technology)
 - [Run it locally](#run-it-locally)
 - [Configuration](#configuration)
-- [Deploy and publish to Google Play](#deploy-and-publish-to-google-play)
+- [Web deployment](#web-deployment)
 - [Project structure](#project-structure)
 - [API overview](#api-overview)
 - [Tests](#tests)
@@ -240,18 +240,11 @@ new ones.
 
 ---
 
-## Deploy and publish to Google Play
+## Web deployment
 
-Step-by-step guide: **[PLAYSTORE.md](PLAYSTORE.md)**. In short:
+The active hosted staging website is https://saathi-web-staging.up.railway.app. It runs on Railway with Docker, private MySQL and persistent media storage. Use synthetic data until production privacy, clinical, backup and operational review is complete.
 
-1. Host the backend with the `Dockerfile` (Render, Railway, a VPS…) and a
-   real database. Run **one** instance.
-2. Set the GitHub Actions variable `SAATHI_SERVER_URL` to your HTTPS address.
-3. Run **Actions → Android build** and install the test APK.
-4. Create an upload key, add the signing secrets, and download the `.aab`.
-5. In Play Console: privacy policy, Data safety form (health data, precise
-   location), account-deletion link (`https://your-server/delete-account`),
-   health apps declaration, store listing, then closed testing.
+For future web releases, follow [docs/PRODUCTION_RUNBOOK.md](docs/PRODUCTION_RUNBOOK.md), verify the exact revision, and run the hosted smoke tests. Keep AI usage bounded and review hosting and provider credits. No Play Console registration or Android release signing is required for this web-only plan. The existing Android prototype and [historical Android guide](PLAYSTORE.md) remain optional references, not launch prerequisites.
 
 ---
 
