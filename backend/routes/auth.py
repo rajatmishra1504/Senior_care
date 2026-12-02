@@ -11,6 +11,22 @@ from flask_jwt_extended import (
     get_jwt_identity,
 )
 from datetime import timedelta
+import hashlib
+import hmac
+from flask import current_app
+
+
+def session_stamp(user):
+    """Opaque signature tied to the current password and account identity."""
+    return hmac.new(current_app.config["JWT_SECRET_KEY"].encode(),
+                    (user.fs_uniquifier + ":" + user.password).encode(),
+                    hashlib.sha256).hexdigest()
+
+
+def valid_session_claim(user, claims):
+    stamp = claims.get("session_stamp")
+    return bool(user and not user.flagged and isinstance(stamp, str)
+                and hmac.compare_digest(stamp, session_stamp(user)))
 
 
 # jwt management
@@ -24,6 +40,14 @@ def init_jwt(app):
 
     jwt = JWTManager(app)
 
+    @jwt.additional_claims_loader
+    def add_session_claim(identity):
+        try:
+            user = db.session.get(User, int(identity))
+        except (TypeError, ValueError):
+            user = None
+        return {"session_stamp": session_stamp(user)} if user else {}
+
     @jwt.token_in_blocklist_loader
     def check_if_token_revoked(jwt_header, jwt_payload):
         jti = jwt_payload["jti"]
@@ -31,7 +55,7 @@ def init_jwt(app):
             user = db.session.get(User, int(jwt_payload["sub"]))
         except (KeyError, TypeError, ValueError):
             return True
-        return not user or user.flagged or RevokedToken.is_revoked(jti)
+        return not valid_session_claim(user, jwt_payload) or RevokedToken.is_revoked(jti)
 
     return jwt
 
@@ -98,8 +122,19 @@ def logout():
             db.session.commit()
         return jsonify({"message": "Logged out successfully"}), 200
 
-    except Exception as e:
-        return jsonify({"error": "Logout failed", "details": str(e)}), 500
+    except Exception:
+        db.session.rollback()
+        return jsonify({"error": "Logout failed"}), 500
+
+
+@auth_bp.route("/logout-refresh", methods=["POST"])
+@jwt_required(refresh=True)
+def logout_refresh():
+    jti = get_jwt()["jti"]
+    if not RevokedToken.is_revoked(jti):
+        db.session.add(RevokedToken(jti=jti))
+        db.session.commit()
+    return jsonify({"message": "Refresh token revoked"}), 200
 
 
 @auth_bp.route("/refresh", methods=["POST"])
