@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.models import Appointments, Reminder, User, db, senior_association
+from backend.services.access import can_contact
 
 appointments = Blueprint("appointments", __name__, url_prefix="/api/v1/appointments")
 
@@ -78,16 +79,23 @@ def add_appointment():
     if not current_user:
         return jsonify({"error": "User not found"}), 404
 
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid appointment details"}), 400
     title = data.get("title")
     timestamp_str = data.get("timestamp") or data.get("datetime")
     description = data.get("description")
     location = data.get("location")
     participant_ids = data.get("participants", [])
 
-    if not title or not timestamp_str:
+    if not isinstance(title, str) or not title.strip() or not isinstance(timestamp_str, str) or not timestamp_str:
         return jsonify({"error": "Title and datetime are required"}), 400
 
+    if len(title.strip()) > 240 or (description is not None and (not isinstance(description, str) or len(description) > 255)):
+        return jsonify({"error": "Appointment title or description too long"}), 400
+    if not isinstance(participant_ids, list) or len(participant_ids) > 20 or any(type(pid) is not int or pid <= 0 for pid in participant_ids):
+        return jsonify({"error": "Invalid appointment participants"}), 400
+    participant_ids = list(dict.fromkeys(participant_ids))
     try:
         timestamp = datetime.fromisoformat(timestamp_str)
     except ValueError:
@@ -96,14 +104,22 @@ def add_appointment():
     if location not in ("virtual", "physical"):
         return jsonify({"error": "Invalid location"}), 400
 
-    # If caregiver, restrict participants to their seniors
-    if current_user.role.name == "caregiver":
-        seniors = get_related_seniors(user_id)
-        seniors_ids = {s.id for s in seniors}
-        # Include self if caregiver schedules for self (optional)
-        # Ensure all participant IDs are seniors the caregiver cares for
-        if any(pid not in seniors_ids for pid in participant_ids):
-            return jsonify({"error": "You can only schedule appointments for your assigned seniors."}), 403
+    # A group appointment belongs to exactly one senior's care team.
+    # A senior may invite their accepted connections; a caregiver or family
+    # member may schedule for one connected senior and that senior's team.
+    users = User.query.filter(User.id.in_(participant_ids)).all()
+    if len(users) != len(participant_ids) or any(u.flagged for u in users):
+        return jsonify({"error": "Appointment participant not available"}), 404
+    if current_user.role.name == "senior":
+        scope_id = user_id
+    else:
+        seniors = [u for u in users if u.role.name == "senior" and can_contact(user_id, u.id)]
+        if participant_ids and len(seniors) != 1:
+            return jsonify({"error": "Select exactly one assigned senior."}), 403
+        scope_id = seniors[0].id if seniors else None
+    if any(u.id != user_id and u.id != scope_id and
+           (scope_id is None or not can_contact(scope_id, u.id)) for u in users):
+        return jsonify({"error": "Participants must be in the senior's accepted care team."}), 403
 
     # Automatically include current user if not in participants (optional)
     if user_id not in participant_ids:
@@ -111,7 +127,7 @@ def add_appointment():
 
     jitsi_link = None
     if location == "virtual":
-        room_name = f"{title}-{uuid.uuid4().hex[:8]}"
+        room_name = f"saathi-{uuid.uuid4().hex}"
         jitsi_link = f"https://meet.jit.si/{room_name}"
 
     appointment = Appointments(
@@ -126,13 +142,13 @@ def add_appointment():
     appointment.participants.extend(users)
 
     db.session.add(appointment)
-    db.session.commit()
+    db.session.flush()
 
     # Create reminders for each participant (senior)
     for user in users:
         reminder = Reminder(
             senior_id=user.id,
-            title=f"Appointment: {appointment.title}",
+            title=f"Appointment: {appointment.title}"[:255],
             message=appointment.description,
             time=appointment.timestamp.time(),
             is_appointment=True,
