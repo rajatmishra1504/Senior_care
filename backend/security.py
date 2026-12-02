@@ -56,7 +56,10 @@ def rate_limit(max_calls, per_seconds, key=None):
 
 def json_email_key():
     data = request.get_json(silent=True) or {}
-    return (data.get("email") or request.form.get("email") or "").strip().lower()
+    email = data.get("email") if isinstance(data, dict) else None
+    if email is None:
+        email = request.form.get("email", "")
+    return email.strip().lower() if isinstance(email, str) else ""
 
 
 def reset_rate_limits():
