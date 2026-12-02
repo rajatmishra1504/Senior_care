@@ -77,7 +77,6 @@ def missed_reminder_background_thread(app):
                     grace_deadline = scheduled_dt + timedelta(minutes=reminder.grace_period_minutes or 30)
                     
                     # Debug logging for timing issues
-                    print(f"[MissedReminderThread] Checking {reminder.title}: now={now}, scheduled={scheduled_dt}, grace_deadline={grace_deadline}", file=sys.stderr)
                     
                     # For daily reminders, only mark as missed if it's today's reminder
                     should_check = True
@@ -85,7 +84,6 @@ def missed_reminder_background_thread(app):
                         should_check = reminder.start_date <= now.date()
                     
                     if should_check and now > grace_deadline:
-                        print(f"[MissedReminderThread] Missed detected: {reminder.title} (ID: {reminder.id}) for senior {reminder.senior_id}", file=sys.stderr)
                         # Mark as missed and notified
                         reminder.grace_period_notified = True
                         reminder.missed_count = (reminder.missed_count or 0) + 1
@@ -106,7 +104,7 @@ def missed_reminder_background_thread(app):
                         }
                         
                         # Only notify the caregiver who created the reminder
-                        if creator and creator.role.name == 'caregiver':
+                        if creator and creator.role.name == 'caregiver' and can_contact(creator.id, reminder.senior_id):
                             # Create a caregiver alert message for the missed reminder
                             missed_msg = Message(
                                 sender_id=senior.id,
