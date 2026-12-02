@@ -740,7 +740,7 @@ Examples:
           window.open(data.jitsi_url, '_blank');
           
           this.showNotification(
-            `Emergency call initiated! ${data.related_users_notified} contacts notified. ${data.email_results.length} emails sent.`,
+            `Emergency call initiated! ${data.related_users_notified} in-app alerts created. ${data.email_results.filter(result => result.sent).length} of ${data.email_results.length} emails submitted. Delivery is not guaranteed.`,
             'success'
           );
           
