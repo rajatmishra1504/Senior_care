@@ -1,0 +1,41 @@
+name: Live public chatbot verification
+on:
+  pull_request:
+    paths: [".github/workflows/live-chat-check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify deployed staging service
+        run: |
+          python - <<'PY'
+          import json
+          import urllib.request
+          base = "https://saathi-web-staging.up.railway.app"
+          def get(path):
+              with urllib.request.urlopen(base + path, timeout=20) as res:
+                  return json.load(res)
+          assert get("/healthz")["status"] == "ok"
+          assert "staging" in get("/api/v1/app-info")["operator_name"].lower()
+          def ask(message):
+              req = urllib.request.Request(base + "/api/v1/voice_assistant/public-chat",
+                  data=json.dumps({"message": message}).encode(),
+                  headers={"Content-Type": "application/json"}, method="POST")
+              with urllib.request.urlopen(req, timeout=30) as res:
+                  return json.load(res)
+          calc = ask("2+2")
+          assert calc["mode"] == "built_in" and calc["response"] == "2 + 2 = 4"
+          print("Live calculator: PASS")
+          news = ask("Today's news")
+          assert "cannot verify" in news["response"]
+          print("Live news limitation: PASS")
+          ai = ask("Explain photosynthesis in one sentence.")
+          print("Live general AI provider mode:", ai.get("mode"))
+          assert ai.get("mode") == "ai" and ai.get("response"), "General AI provider unavailable; check provider credits and key."
+          print("Live general AI: PASS")
+          PY
