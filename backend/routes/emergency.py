@@ -6,9 +6,9 @@ import re
 import secrets
 import math
 from flask_jwt_extended import jwt_required, get_jwt_identity
-import time
 from backend.socket_io import socketio
-from backend.models import db,User,Message
+from backend.models import db, User, Message
+from backend.security import rate_limit
 from datetime import datetime, timezone
 
 emergency_bp = Blueprint("emergency", __name__,url_prefix=  "/api/v1/emergency")
@@ -53,12 +53,31 @@ def saved_contacts_text(senior_id):
     return (" " + ". ".join(parts) + ".") if parts else ""
 
 
+def _authorized_senior(actor, senior_id=None):
+    """Resolve a senior only through an accepted connection or self."""
+    if not actor:
+        return None
+    if senior_id is None:
+        return actor if actor.role.name.lower() == "senior" else None
+    try:
+        if isinstance(senior_id, bool):
+            return None
+        senior = db.session.get(User, int(senior_id))
+    except (ValueError, TypeError, OverflowError):
+        return None
+    if not senior or senior.flagged or senior.role.name.lower() != "senior":
+        return None
+    if senior.id == actor.id or actor in senior.related_users:
+        return senior
+    return None
+
+
 @emergency_bp.route("/", methods=["POST"])
 @jwt_required()
 def emergency_call():
     '''API endpoint to create a new emergency call'''
     user_id = get_jwt_identity()
-    senior = db.session.get(User, int(user_id))
+    senior = _authorized_senior(db.session.get(User, int(user_id)))
     data = request.get_json(silent=True) or {}
     if not senior:
         return jsonify({"error": "Account unavailable"}), 404
@@ -107,11 +126,15 @@ def emergency_call():
 
 @emergency_bp.route("/invite", methods=["POST"])
 @jwt_required()
+@rate_limit(5, 60)
 def emergency_call_with_email():
     '''API endpoint to create emergency call and send email invitations'''
     user_id = get_jwt_identity()
-    senior = User.query.get(user_id)
+    actor = db.session.get(User, int(user_id))
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request"}), 400
+    senior = _authorized_senior(actor, data.get("senior_id"))
     
     if not senior:
         return jsonify({"error": "Account unavailable"}), 404
@@ -128,15 +151,19 @@ def emergency_call_with_email():
     if not isinstance(custom_message, str) or len(custom_message) > 1000:
         return jsonify({"error": "Message must be text of at most 1000 characters"}), 400
     additional_emails = list(dict.fromkeys(email.lower() for email in additional_emails))
-    location = _location_from(data)
+    allowed_emails = {u.email.lower() for u in senior.related_users if not u.flagged}
+    if any(email not in allowed_emails for email in additional_emails):
+        return jsonify({"error": "Email invitations are limited to connected care team members."}), 400
+    # Only the senior can share their own device location.
+    location = _location_from(data) if actor.id == senior.id else None
     
     timestamp = secrets.token_urlsafe(24)
-    room_name = f"senior-{user_id}-emergency-{timestamp}"
+    room_name = f"senior-{senior.id}-emergency-{timestamp}"
     jitsi_url = f"https://meet.jit.si/{room_name}"
     
     # Get related users
     related_users = [user for user in senior.related_users if not user.flagged]
-    user_ids = [user.id for user in related_users]
+    user_ids = [user.id for user in related_users if user.id != actor.id]
     
     # Persist alerts before attempting external delivery.
     for uid in user_ids:
@@ -198,7 +225,8 @@ def send_emergency_email(to_email, senior_name, jitsi_url, custom_message):
 def get_emergency_contacts():
     '''Get all connected caregivers and family members for emergency calls'''
     user_id = get_jwt_identity()
-    user = User.query.get(user_id)
+    actor = db.session.get(User, int(user_id))
+    user = _authorized_senior(actor, request.args.get("senior_id"))
     
     if not user:
         return jsonify({"error": "Account unavailable"}), 404
@@ -207,6 +235,8 @@ def get_emergency_contacts():
     # Get caregivers
     caregivers = user.get_caregivers()
     for caregiver in caregivers:
+        if caregiver.flagged:
+            continue
         contacts.append({
             "id": caregiver.id,
             "name": caregiver.username,
@@ -222,6 +252,8 @@ def get_emergency_contacts():
     # Get family members
     family_members = user.get_family_members()
     for family in family_members:
+        if family.flagged:
+            continue
         contacts.append({
             "id": family.id,
             "name": family.username,
@@ -235,6 +267,7 @@ def get_emergency_contacts():
         })
     
     return jsonify({
+        "senior": {"id": user.id, "name": user.username, "profile_pic": user.profile_pic},
         "contacts": contacts,
         "total": len(contacts)
     }), 200
