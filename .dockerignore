@@ -7,3 +7,6 @@ venv/
 __pycache__/
 mobile/
 tests/
+
+frontend/static/uploads/
+backend/static/voice_assistant_files/
