@@ -39,6 +39,12 @@ Vue.component("navbar-component", {
       if (window.DisplaySettings) window.DisplaySettings.applySettings(); // accent colour depends on theme
     },
     async logout() {
+      const refresh = localStorage.getItem("refresh_token");
+      if (refresh) {
+        try {
+          await fetch("/api/v1/auth/logout-refresh", { method: "POST", headers: { Authorization: `Bearer ${refresh}` } });
+        } catch (e) { console.warn("Could not revoke refresh token while offline"); }
+      }
       const token = sessionStorage.getItem("token");
       if (token) {
         try {
