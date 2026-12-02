@@ -529,3 +529,13 @@ Implemented:
 - Added regression tests for acknowledgements, privacy, image validation/tampering/deletion and schema compatibility.
 
 Remaining external gates: final exact-revision CI, restored staging database rehearsal, encrypted persistent storage and backups, verified SMTP/FCM, physical Android device and accessibility testing, qualified clinical/privacy review, signing and Play Console. Fall detection remains deliberately not implemented/advertised. Merge into main is a source-code milestone, not a deployment or launch approval.
+
+
+### Hosted staging and release-validation update — 2 December 2026
+
+- Source revision 6488d399 merged into main and passed 186 tests (66 warnings) in GitHub Actions run 46893158762; Android debug build 46893158797 succeeded.
+- Railway Saathi staging project: Flask Docker service, private MySQL and separate persistent database/media volumes (500 MB each). Both services reached SUCCESS. Hosted staging URL: https://saathi-web-staging.up.railway.app. HTTPS /healthz, app-info staging identity and unknown API 404 checks passed.
+- Isolated MySQL Docker backup/restore rehearsal succeeded at 5b8fbd5 (run 46893958027) and e8a94d4 (run 46895749732). Synthetic records and private image recovery, schema check, SOS acknowledgement and account deletion were verified after restoration. This is not evidence of recovery of Railway production data.
+- Connected staging debug APK build succeeded (run 46895749906). This is not a production-signed AAB.
+- Added a separate hosted synthetic smoke test with unique accounts and cleanup; latest execution pending at time of writing.
+- Railway volume backups and backup schedules are not yet configured. Do not rely on this staging environment for actual care. Paid backup features require owner approval. Firebase project configuration, SMTP, verified operator identity, device testing, clinical/privacy review, signed AAB and Play Console submission remain outstanding. No fall detection or clinical monitoring is claimed.
