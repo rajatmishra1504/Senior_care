@@ -1,0 +1,102 @@
+/* Saathi Assistant: chat screen built on the design tokens in saathi.css */
+
+.va-body { padding-top: 0 !important; height: 100vh; height: 100dvh; overflow: hidden; }
+.va-loading {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; background: var(--s-bg); color: var(--s-text-2); z-index: 50; padding: 24px; text-align: center;
+}
+
+.va { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--s-bg); }
+
+/* Header */
+.va-header {
+  flex-shrink: 0; height: 64px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  background: var(--s-surface); border-bottom: 1px solid var(--s-border);
+}
+.va-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.va-title img { width: 36px; height: 36px; border-radius: 10px; }
+.va-title strong { display: block; font-size: 1.05rem; line-height: 1.2; color: var(--s-text); }
+.va-status { font-size: 0.82rem; color: var(--s-text-3); display: flex; align-items: center; gap: 6px; }
+.va-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--s-success); }
+.va-dot.busy { background: var(--s-warning); animation: va-blink 1s infinite; }
+.va-dot.rec { background: var(--s-danger); animation: va-blink 0.8s infinite; }
+
+/* Messages */
+.va-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.va-thread { max-width: 760px; margin: 0 auto; padding: 20px 16px 8px; }
+.va-row { display: flex; gap: 10px; margin-bottom: 14px; align-items: flex-end; }
+.va-row.user { justify-content: flex-end; }
+.va-avatar { width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0; background: var(--s-primary-soft); color: var(--s-primary-ink); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; }
+.va-bubble {
+  max-width: min(82%, 560px); padding: 12px 16px; border-radius: 18px; font-size: 1.05rem; line-height: 1.5;
+  word-wrap: break-word;
+}
+.va-text { white-space: pre-line; }
+.va-row.assistant .va-bubble { background: var(--s-surface); border: 1px solid var(--s-border); color: var(--s-text); border-bottom-left-radius: 6px; }
+.va-row.user .va-bubble { background: var(--s-primary); color: var(--s-on-fill); border-bottom-right-radius: 6px; }
+.va-meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 0.78rem; color: var(--s-text-3); }
+.va-row.user .va-meta { justify-content: flex-end; color: color-mix(in srgb, var(--s-on-fill) 80%, transparent); }
+.va-replay { background: none; border: none; padding: 0; color: var(--s-primary); font-weight: 600; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 4px; }
+.va-typing { display: inline-flex; gap: 5px; padding: 4px 2px; }
+.va-typing span { width: 8px; height: 8px; border-radius: 50%; background: var(--s-text-3); animation: va-bounce 1.2s infinite; }
+.va-typing span:nth-child(2) { animation-delay: 0.15s; }
+.va-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+/* Welcome */
+.va-welcome { text-align: center; padding: 24px 0 8px; }
+.va-welcome-icon { width: 72px; height: 72px; border-radius: 22px; margin: 0 auto 16px; background: var(--s-primary-soft); color: var(--s-primary); display: flex; align-items: center; justify-content: center; font-size: 1.9rem; }
+.va-welcome h1 { font-size: 1.6rem; margin-bottom: 6px; }
+.va-suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 20px; text-align: left; }
+@media (max-width: 420px) { .va-suggest { grid-template-columns: 1fr; } }
+.va-suggest button {
+  display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--s-radius);
+  border: 1px solid var(--s-border); background: var(--s-surface); color: var(--s-text); font-weight: 600; text-align: left;
+}
+.va-suggest button:hover { border-color: var(--s-primary); }
+.va-suggest .s-tile-icon { width: 38px; height: 38px; font-size: 1rem; flex-shrink: 0; }
+
+/* Composer */
+.va-composer { flex-shrink: 0; background: var(--s-surface); border-top: 1px solid var(--s-border); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.va-composer-inner { max-width: 760px; margin: 0 auto; }
+.va-mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-bottom: 12px; }
+.va-mic {
+  position: relative; width: 76px; height: 76px; border-radius: 50%; border: none;
+  background: var(--s-primary); color: var(--s-on-fill); font-size: 1.7rem;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px color-mix(in srgb, var(--s-primary) 35%, transparent);
+}
+.va-mic:disabled { opacity: 0.5; }
+.va-mic.rec { background: var(--s-danger); box-shadow: 0 8px 24px color-mix(in srgb, var(--s-danger) 35%, transparent); }
+.va-mic.rec::before, .va-mic.rec::after {
+  content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid var(--s-danger); opacity: 0.6; animation: va-ring 1.6s infinite;
+}
+.va-mic.rec::after { animation-delay: 0.8s; }
+.va-mic-label { font-weight: 600; color: var(--s-text-2); font-size: 0.95rem; }
+.va-input { display: flex; gap: 8px; align-items: flex-end; }
+.va-input textarea { flex: 1; resize: none; min-height: 50px !important; max-height: 140px; border-radius: 25px !important; padding: 12px 18px !important; line-height: 1.4; }
+.va-send { width: 50px; height: 50px; border-radius: 50% !important; padding: 0 !important; flex-shrink: 0; }
+
+/* Side panels */
+.va-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 40; }
+.va-panel {
+  position: fixed; top: 0; bottom: 0; left: 0; width: min(340px, 88vw); z-index: 41;
+  background: var(--s-surface); box-shadow: var(--s-shadow-lg); display: flex; flex-direction: column;
+}
+.va-panel.right { left: auto; right: 0; }
+.va-panel-head { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--s-border); }
+.va-panel-body { flex: 1; overflow-y: auto; padding: 12px; }
+.va-conv { width: 100%; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid transparent; background: none; color: var(--s-text); margin-bottom: 4px; }
+.va-conv:hover { background: var(--s-surface-2); }
+.va-conv.active { background: var(--s-primary-soft); color: var(--s-primary-ink); }
+.va-conv small { display: block; color: var(--s-text-3); }
+.va-option { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--s-border); background: var(--s-surface); color: var(--s-text); font-weight: 600; margin-bottom: 8px; text-align: left; }
+.va-option.on { border-color: var(--s-primary); background: var(--s-primary-soft); color: var(--s-primary-ink); }
+
+/* Toast */
+.va-toast {
+  position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 60; max-width: min(92vw, 520px);
+  padding: 12px 16px; border-radius: 12px; box-shadow: var(--s-shadow-lg); display: flex; gap: 10px; align-items: flex-start; font-weight: 500;
+}
+
+@keyframes va-ring { from { transform: scale(1); opacity: 0.6; } to { transform: scale(1.45); opacity: 0; } }
+@keyframes va-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-5px); opacity: 1; } }
+@keyframes va-blink { 50% { opacity: 0.3; } }

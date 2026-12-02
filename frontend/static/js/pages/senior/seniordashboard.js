@@ -499,22 +499,10 @@ Vue.component("senior-dashboard", {
       this.$router.push("/senior/settings");
     },
 
-    async startVoiceAssist() {
-      // Directly open the full voice assistant interface
-      const url = "/voice-assistant";
-      
-      // Check if the route is accessible before opening
-      try {
-        const testResponse = await fetch(url, { method: 'HEAD' });
-        if (testResponse.ok) {
-          window.open(url, "_blank");
-        } else {
-          this.showAlert("Voice assistant is currently unavailable. Please try again later.", "error");
-        }
-      } catch (error) {
-        console.error("Error checking voice assistant availability:", error);
-        this.showAlert("Unable to access voice assistant. Please check your connection.", "error");
-      }
+    startVoiceAssist() {
+      // Same window, like moving between screens in an app (new tabs confuse
+      // seniors and don't exist inside the Android app)
+      window.location.href = "/voice-assistant";
     },
 
     getMedicationGradient(index) {

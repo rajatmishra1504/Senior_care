@@ -53,7 +53,20 @@ const VoiceAssistantPage = {
       
       // Speech synthesis initialization
       speechInitialized: false,
-      isSpeaking: false
+      isSpeaking: false,
+
+      // Layout
+      showHistory: false,
+      showSettings: false,
+      toast: null,
+      suggestions: [
+        { icon: 'fa-bell', tone: 's-tone-teal', text: 'Remind me to take my tablet at 8 pm' },
+        { icon: 'fa-sun', tone: 's-tone-amber', text: "What's on today?" },
+        { icon: 'fa-pills', tone: 's-tone-blue', text: 'What are my medicines?' },
+        { icon: 'fa-user-doctor', tone: 's-tone-green', text: 'Call my doctor' },
+        { icon: 'fa-hospital', tone: 's-tone-red', text: 'Where is the nearest hospital?' },
+        { icon: 'fa-heart-pulse', tone: 's-tone-gray', text: 'Best heart doctor in my city' }
+      ]
     };
   },
   
@@ -561,8 +574,34 @@ const VoiceAssistantPage = {
     },
     
     showNotification(message, type = 'info') {
-      // Simple notification - you can enhance this
-      alert(message);
+      clearTimeout(this.toastTimer);
+      this.toast = { message, type };
+      this.toastTimer = setTimeout(() => { this.toast = null; }, 6000);
+    },
+
+    sendSuggestion(text) {
+      this.currentMessage = text;
+      this.sendTextMessage();
+    },
+
+    openConversation(date) {
+      this.loadConversation(date);
+      this.showHistory = false;
+    },
+
+    newChat() {
+      this.startNewConversation();
+      this.showHistory = false;
+    },
+
+    replay(text) {
+      this.initializeSpeechSynthesis();
+      this.performSpeech(text);
+    },
+
+    goBack() {
+      const role = sessionStorage.getItem('role');
+      window.location.href = role ? '/' + role + '/dashboard' : '/';
     },
     
     handleKeyPress(event) {
@@ -623,6 +662,22 @@ const VoiceAssistantPage = {
     }
   },
   
+  computed: {
+    status() {
+      if (this.isRecording) return { text: 'Listening...', cls: 'rec' };
+      if (this.isProcessing || this.isTyping || this.sendingMessage) return { text: 'Thinking...', cls: 'busy' };
+      if (this.isSpeaking) return { text: 'Speaking...', cls: 'busy' };
+      return { text: 'Ready to help', cls: '' };
+    },
+    languageName() {
+      const lang = this.languages.find(l => l.code === this.selectedLanguage);
+      return lang ? lang.name : 'English';
+    },
+    toastClass() {
+      return { error: 'alert-danger', warning: 'alert-warning', success: 'alert-success' }[this.toast && this.toast.type] || 'alert-info';
+    }
+  },
+
   watch: {
     enableVoiceResponse(newValue) {
       this.saveUserPreferences();
@@ -640,198 +695,129 @@ const VoiceAssistantPage = {
   },
   
   template: `
-    <div class="voice-assistant-container">
-      <!-- Sidebar -->
-      <div class="sidebar" :class="{ 'sidebar-hidden': !showSidebar }">
-        <div class="sidebar-header">
-          <h3><i class="fas fa-robot me-2"></i>AI Assistant</h3>
-          <button class="btn btn-primary btn-sm" @click="startNewConversation">
-            <i class="fas fa-plus me-1"></i>New Chat
-          </button>
-        </div>
-        
-        <div class="conversation-list">
-          <div v-if="loadingHistory" class="text-center p-3">
-            <div class="spinner-border spinner-border-sm"></div>
-            <p class="mt-2 small">Loading...</p>
+    <div class="va">
+      <!-- Header -->
+      <header class="va-header">
+        <button class="s-icon-btn" @click="goBack" aria-label="Back to dashboard" title="Back"><i class="fas fa-arrow-left"></i></button>
+        <div class="va-title">
+          <img src="/static/logo.png" alt="">
+          <div style="min-width: 0;">
+            <strong>Saathi Assistant</strong>
+            <div class="va-status" aria-live="polite"><span class="va-dot" :class="status.cls"></span>{{ status.text }}</div>
           </div>
-          
-          <div v-else>
-            <div 
-              v-for="conv in conversations" 
-              :key="conv.date"
-              class="conversation-item"
-              :class="{ 'active': selectedConversation === conv.date }"
-              @click="loadConversation(conv.date)"
-            >
-              <div class="conversation-date">{{ conv.display_date }}</div>
-              <div class="conversation-count">{{ conv.count }} messages</div>
+        </div>
+        <button v-if="isSpeaking" class="s-icon-btn" @click="stopSpeech" aria-label="Stop speaking" title="Stop speaking"><i class="fas fa-volume-xmark"></i></button>
+        <button class="s-icon-btn" @click="showHistory = true" aria-label="Past conversations" title="Past conversations"><i class="fas fa-clock-rotate-left"></i></button>
+        <button class="s-icon-btn" @click="showSettings = true" aria-label="Language and voice settings" title="Settings"><i class="fas fa-sliders"></i></button>
+      </header>
+
+      <!-- Toast -->
+      <div v-if="toast" class="va-toast alert" :class="toastClass" role="alert">
+        <i class="fas fa-circle-info mt-1"></i><div class="flex-grow-1">{{ toast.message }}</div>
+        <button class="btn btn-link btn-sm p-0" @click="toast = null" aria-label="Close"><i class="fas fa-xmark"></i></button>
+      </div>
+
+      <!-- Conversation -->
+      <main class="va-scroll" ref="messagesContainer">
+        <div class="va-thread">
+          <section v-if="messages.length === 0" class="va-welcome">
+            <div class="va-welcome-icon"><i class="fas fa-microphone"></i></div>
+            <h1>How can I help you?</h1>
+            <p>Tap the microphone and speak, or type below. I understand Hindi and English.</p>
+            <div class="va-suggest">
+              <button v-for="sug in suggestions" :key="sug.text" @click="sendSuggestion(sug.text)" :disabled="sendingMessage">
+                <span class="s-tile-icon" :class="sug.tone"><i class="fas" :class="sug.icon"></i></span>
+                <span>{{ sug.text }}</span>
+              </button>
             </div>
-          </div>
-        </div>
-        
-        <!-- Language Selection and Voice Settings -->
-        <div class="sidebar-footer">
-          <div class="mb-3">
-            <label class="form-label small">Language</label>
-            <select v-model="selectedLanguage" class="form-select form-select-sm">
-              <option v-for="lang in languages" :value="lang.code" :key="lang.code">
-                {{ lang.name }}
-              </option>
-            </select>
-          </div>
-          
-          <div class="mb-3">
-            <label class="form-label small">Response Type</label>
-            <div class="voice-response-options">
-              <div 
-                v-for="option in voiceResponseOptions" 
-                :key="option.value"
-                class="response-option"
-                :class="{ 'active': enableVoiceResponse === option.value }"
-                @click="enableVoiceResponse = option.value"
-              >
-                <i :class="option.icon"></i>
-                <span class="option-label">{{ option.label }}</span>
+          </section>
+
+          <div v-for="(message, index) in messages" :key="index" class="va-row" :class="message.role">
+            <div v-if="message.role !== 'user'" class="va-avatar" aria-hidden="true"><i class="fas fa-robot"></i></div>
+            <div class="va-bubble">
+              <span class="va-text">{{ message.content }}</span>
+              <div class="va-meta">
+                <span><i v-if="message.isVoice" class="fas fa-microphone mr-1"></i>{{ formatTime(message.timestamp) }}</span>
+                <button v-if="message.role !== 'user'" class="va-replay" @click="replay(message.content)" aria-label="Read this aloud">
+                  <i class="fas fa-volume-high"></i>Listen
+                </button>
               </div>
             </div>
           </div>
-        </div>
-      </div>
-      
-      <!-- Main Chat Area -->
-      <div class="chat-area">
-        <!-- Header -->
-        <div class="chat-header">
-          <button class="btn btn-ghost" @click="showSidebar = !showSidebar">
-            <i class="fas fa-bars"></i>
-          </button>
-          <h4 class="mb-0">
-            {{ selectedConversation ? conversations.find(c => c.date === selectedConversation)?.display_date || 'Chat' : 'New Conversation' }}
-          </h4>
-          <div class="header-actions">
-            <div class="response-mode-indicator">
-              <i :class="enableVoiceResponse ? 'fas fa-volume-up' : 'fas fa-comment'"></i>
-              <span class="mode-text">{{ enableVoiceResponse ? 'Voice + Text' : 'Text Only' }}</span>
+
+          <div v-if="isTyping || isProcessing" class="va-row assistant">
+            <div class="va-avatar" aria-hidden="true"><i class="fas fa-robot"></i></div>
+            <div class="va-bubble" aria-label="Saathi is thinking">
+              <span class="va-typing"><span></span><span></span><span></span></span>
+              <div class="va-meta"><button class="va-replay" @click="stopProcessing">Cancel</button></div>
             </div>
-            
-            <!-- Speech control button -->
-            <button 
-              v-if="enableVoiceResponse && isSpeaking" 
-              class="btn btn-sm btn-outline-danger speech-control-btn"
-              @click="stopSpeech"
-              title="Stop Speech"
-            >
-              <i class="fas fa-stop"></i>
-              <span class="ms-1">Stop Speech</span>
+          </div>
+        </div>
+      </main>
+
+      <!-- Composer -->
+      <footer class="va-composer">
+        <div class="va-composer-inner">
+          <div class="va-mic-wrap">
+            <button class="va-mic" :class="{ rec: isRecording }" @click="startVoiceRecording" :disabled="sendingMessage && !isRecording"
+                    :aria-label="isRecording ? 'Stop recording and send' : 'Tap to speak'">
+              <i class="fas" :class="isRecording ? 'fa-stop' : 'fa-microphone'"></i>
             </button>
-            
-            <span v-if="isSpeaking && enableVoiceResponse" class="speech-indicator">
-              <i class="fas fa-volume-up fa-pulse"></i>
-              <span>Speaking...</span>
-            </span>
-            
-            <span v-if="isTyping" class="typing-indicator">
-              <i class="fas fa-circle"></i>
-              <i class="fas fa-circle"></i>
-              <i class="fas fa-circle"></i>
-              AI is typing...
-            </span>
+            <div class="va-mic-label">{{ isRecording ? 'Listening... tap to send' : 'Tap to speak' }}</div>
           </div>
+          <form class="va-input" @submit.prevent="sendTextMessage">
+            <label for="va-text" class="sr-only">Type a message</label>
+            <textarea id="va-text" v-model="currentMessage" @keypress="handleKeyPress" class="form-control"
+                      placeholder="Or type here..." rows="1" :disabled="isRecording"></textarea>
+            <button class="btn btn-primary va-send" type="submit" :disabled="!currentMessage.trim() || sendingMessage || isRecording" aria-label="Send">
+              <i class="fas" :class="sendingMessage ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
+            </button>
+          </form>
         </div>
-        
-        <!-- Messages -->
-        <div class="messages-container" ref="messagesContainer">
-          <div v-if="messages.length === 0" class="empty-state">
-            <div class="text-center">
-              <i class="fas fa-comments fa-3x text-muted mb-3"></i>
-              <h5>Start a conversation</h5>
-              <p class="text-muted">Ask me anything or use voice commands</p>
-            </div>
+      </footer>
+
+      <!-- History panel -->
+      <template v-if="showHistory">
+        <div class="va-backdrop" @click="showHistory = false"></div>
+        <aside class="va-panel" aria-label="Past conversations">
+          <div class="va-panel-head">
+            <strong>Conversations</strong>
+            <button class="s-icon-btn" @click="showHistory = false" aria-label="Close"><i class="fas fa-xmark"></i></button>
           </div>
-          
-          <div v-else>
-            <div 
-              v-for="(message, index) in messages" 
-              :key="index"
-              class="message"
-              :class="message.role"
-            >
-              <div class="message-content">
-                <div class="message-text">
-                  {{ message.content }}
-                  <i v-if="message.isVoice" class="fas fa-microphone ms-2 voice-icon"></i>
-                </div>
-                <div class="message-time">
-                  {{ formatTime(message.timestamp) }}
-                </div>
-              </div>
-            </div>
+          <div class="va-panel-body">
+            <button class="btn btn-primary btn-block mb-3" @click="newChat"><i class="fas fa-plus"></i>New conversation</button>
+            <div v-if="loadingHistory" class="text-muted p-2">Loading...</div>
+            <div v-else-if="!conversations.length" class="text-muted p-2">No conversations yet.</div>
+            <button v-for="conv in conversations" :key="conv.date" class="va-conv" :class="{ active: selectedConversation === conv.date }"
+                    @click="openConversation(conv.date)">
+              <strong>{{ conv.display_date }}</strong>
+              <small>{{ conv.count }} message{{ conv.count === 1 ? '' : 's' }}</small>
+            </button>
           </div>
-        </div>
-        
-        <!-- Input Area -->
-        <div class="input-area">
-          <div class="input-container">
-            <div class="voice-button-container">
-              <button 
-                class="btn voice-btn"
-                :class="{ 'recording': isRecording }"
-                @click="startVoiceRecording"
-                :disabled="sendingMessage"
-              >
-                <i class="fas" :class="isRecording ? 'fa-stop' : 'fa-microphone'"></i>
-              </button>
-            </div>
-            
-            <div class="text-input-container">
-              <textarea
-                v-model="currentMessage"
-                @keypress="handleKeyPress"
-                placeholder="Type your message or use voice..."
-                class="form-control"
-                rows="1"
-                :disabled="sendingMessage || isRecording"
-              ></textarea>
-            </div>
-            
-            <div class="send-button-container">
-              <button 
-                v-if="isProcessing"
-                class="btn btn-danger stop-btn"
-                @click="stopProcessing"
-                title="Stop processing and send new message"
-              >
-                <i class="fas fa-stop"></i>
-                <span class="ms-1">Stop</span>
-              </button>
-              <button 
-                v-else
-                class="btn btn-primary send-btn"
-                @click="sendTextMessage"
-                :disabled="!currentMessage.trim() || sendingMessage || isRecording"
-              >
-                <i v-if="sendingMessage" class="fas fa-spinner fa-spin"></i>
-                <i v-else class="fas fa-paper-plane"></i>
-              </button>
-            </div>
+        </aside>
+      </template>
+
+      <!-- Settings panel -->
+      <template v-if="showSettings">
+        <div class="va-backdrop" @click="showSettings = false"></div>
+        <aside class="va-panel right" aria-label="Language and voice settings">
+          <div class="va-panel-head">
+            <strong>Settings</strong>
+            <button class="s-icon-btn" @click="showSettings = false" aria-label="Close"><i class="fas fa-xmark"></i></button>
           </div>
-          
-          <div v-if="isRecording" class="recording-indicator">
-            <div class="recording-animation">
-              <div class="pulse"></div>
-            </div>
-            <span>Recording... Click stop when finished</span>
+          <div class="va-panel-body">
+            <label for="va-lang">Language you speak</label>
+            <select id="va-lang" v-model="selectedLanguage" class="form-control mb-4">
+              <option v-for="lang in languages" :value="lang.code" :key="lang.code">{{ lang.name }}</option>
+            </select>
+            <label class="d-block">Replies</label>
+            <button v-for="option in voiceResponseOptions" :key="String(option.value)" class="va-option"
+                    :class="{ on: enableVoiceResponse === option.value }" @click="enableVoiceResponse = option.value">
+              <i :class="option.icon"></i>{{ option.value ? 'Read replies aloud' : 'Text only' }}
+            </button>
           </div>
-          
-          <div v-if="isProcessing && !isRecording" class="processing-indicator">
-            <div class="processing-animation">
-              <i class="fas fa-brain fa-pulse"></i>
-            </div>
-            <span>AI is thinking... <button class="btn-link" @click="stopProcessing">Stop and try again</button></span>
-          </div>
-        </div>
-      </div>
+        </aside>
+      </template>
     </div>
   `
 };
