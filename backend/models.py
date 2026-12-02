@@ -293,3 +293,23 @@ class SavedContact(db.Model):
             "lon": self.lon,
             "added_by": self.added_by,
         }
+
+
+class HealthReading(db.Model):
+    """Personal measurements recorded by the senior, not clinical assessments."""
+    __tablename__ = "health_reading"
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    kind = db.Column(db.String(30), nullable=False)
+    value = db.Column(db.Float, nullable=False)
+    secondary_value = db.Column(db.Float, nullable=True)
+    unit = db.Column(db.String(20), nullable=False)
+    recorded_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    def as_dict(self):
+        timestamp = self.recorded_at
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        return {"id": self.id, "kind": self.kind, "value": self.value,
+                "secondary_value": self.secondary_value, "unit": self.unit,
+                "recorded_at": timestamp.isoformat()}
