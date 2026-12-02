@@ -83,7 +83,6 @@ Vue.component("senior-profile", {
         this.loading = false;
         return;
       }
-      console.log('Token found:', token);
       try {
         // Use full backend URL to avoid frontend-backend proxy issues
   const response = await fetch(`/api/v1/user/seniors/${seniorId}`, {
@@ -100,7 +99,7 @@ Vue.component("senior-profile", {
             if (errData && errData.error) errorMsg = errData.error;
           } catch (jsonErr) {
             // Not JSON, likely HTML error page
-            errorMsg = `Backend error: ${response.status} ${response.statusText}\nResponse body: ${responseText}`;
+            errorMsg = "Unable to load this senior profile." ;
           }
           this.error = errorMsg;
           this.loading = false;
@@ -111,7 +110,6 @@ Vue.component("senior-profile", {
           data = JSON.parse(responseText);
         } catch (jsonErr) {
           // Backend did not return valid JSON, show fallback and log raw response
-          console.error('Backend returned non-JSON:', responseText);
           this.senior = {
             id: this.id,
             name: 'Unknown',
@@ -120,13 +118,12 @@ Vue.component("senior-profile", {
             profile_pic: '/static/profile-placeholder.png',
             daily_summary: {}
           };
-          this.error = 'No valid senior data returned from backend. Raw response: ' + responseText;
+          this.error = 'No valid senior data returned.';
           this.loading = false;
           return;
         }
         // If backend returns but missing required fields, fallback
         if (!data || !data.id || !data.name) {
-          console.error('Backend returned incomplete data:', data);
           this.senior = {
             id: this.id,
             name: 'Unknown',
@@ -135,7 +132,7 @@ Vue.component("senior-profile", {
             profile_pic: '/static/profile-placeholder.png',
             daily_summary: {}
           };
-          this.error = 'No valid senior data returned from backend. Data: ' + JSON.stringify(data);
+          this.error = 'No valid senior data returned.';
           this.loading = false;
           return;
         }
@@ -143,12 +140,11 @@ Vue.component("senior-profile", {
           id: data.id,
           name: data.name,
           email: data.email,
-          health: data.health || 'Good',
+          health: data.health || 'Not assessed',
           profile_pic: data.profile_pic || '/static/profile-placeholder.png',
           daily_summary: data.daily_summary || {}
         };
         this.loading = false;
-        console.log('Senior data loaded from backend:', this.senior);
       } catch (error) {
         console.error('Error loading senior data:', error);
         this.error = error.message || 'Failed to load senior data';
@@ -168,11 +164,9 @@ Vue.component("senior-profile", {
     loadUpcomingMeetings() {
       try {
         const storedCalls = JSON.parse(localStorage.getItem('scheduledCalls') || '[]');
-        console.log('All stored calls:', storedCalls);
         console.log('Current senior ID:', this.id);
         
         this.upcomingMeetings = storedCalls.filter(call => {
-          console.log('Checking call:', call);
           console.log('Call seniorId:', call.seniorId, 'Current ID:', this.id);
           
           const isSameSenior = call.seniorId == this.id;
@@ -362,8 +356,8 @@ Vue.component("senior-profile", {
                 <p class="mb-1 text-muted">
                   <i class="fa fa-envelope me-3"></i>{{ senior && senior.email || '' }}
                 </p>
-                <span class="badge bg-success fs-6">
-                  <i class="fa fa-heart me-1"></i>Health: {{ senior && senior.health || 'Unknown' }}
+                <span class="badge badge-secondary fs-6">
+                  <i class="fa fa-heart me-1"></i>Health: {{ senior && senior.health || 'Not assessed' }}
                 </span>
               </div>
               <div class="d-flex flex-column gap-2">
