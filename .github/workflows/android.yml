@@ -46,6 +46,15 @@ jobs:
             *) echo "::error::Signed releases require an HTTPS SAATHI_SERVER_URL"; exit 1 ;;
           esac
 
+      - name: Configure Firebase for signed builds (optional)
+        if: github.event_name != 'pull_request' && env.HAS_KEYSTORE == 'true'
+        env:
+          FIREBASE_CONFIG: ${{ secrets.SAATHI_FIREBASE_CONFIG_BASE64 }}
+        run: |
+          if [ -n "$FIREBASE_CONFIG" ]; then
+            printf '%s' "$FIREBASE_CONFIG" | base64 -d > android/app/google-services.json
+          fi
+
       - run: npm ci
       - run: npx cap sync android
 
