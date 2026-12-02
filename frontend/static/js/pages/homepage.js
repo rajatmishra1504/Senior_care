@@ -110,7 +110,7 @@ Vue.component("homepage-component", {
     },
     
     sendMessage() {
-      if (!this.userMessage.trim()) return;
+      if (this.isTyping || !this.userMessage.trim()) return;
       
       // Add user message
       this.chatMessages.push({
@@ -134,11 +134,16 @@ Vue.component("homepage-component", {
           message: userMsg
         })
       })
-      .then(response => response.json())
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Chat request failed.");
+        if (!data.response) throw new Error("No reply received.");
+        return data;
+      })
       .then(data => {
         this.isTyping = false;
         this.chatMessages.push({
-          text: data.response || "I'm here to help! Feel free to ask me anything about SAATHI.",
+          text: data.response,
           isBot: true,
           time: new Date().toLocaleTimeString()
         });
@@ -148,7 +153,7 @@ Vue.component("homepage-component", {
         console.error('Error:', error);
         this.isTyping = false;
         this.chatMessages.push({
-          text: "I'm experiencing some technical difficulties, but I'm still here to help! Please try asking your question again.",
+          text: "Chat request failed. Please check your connection or try again shortly.",
           isBot: true,
           time: new Date().toLocaleTimeString()
         });
@@ -160,18 +165,6 @@ Vue.component("homepage-component", {
     sendSuggestion(questionText) {
       this.userMessage = questionText;
       this.sendMessage();
-    },
-    
-    generateAIResponse(userMessage) {
-      const responses = [
-        "I'm here to help you with your daily needs. What would you like assistance with?",
-        "That's a great question! Let me help you with that. Would you like more specific information?",
-        "I can assist you with health tips, reminders, or connecting with caregivers. What interests you?",
-        "Thank you for reaching out! I'm designed to make your daily routine easier. How can I support you today?",
-        "I understand you're looking for assistance. I can help with health information, daily activities, or family connections.",
-        "That's wonderful! I'm here to provide personalized support for seniors. What specific area would you like help with?"
-      ];
-      return responses[Math.floor(Math.random() * responses.length)];
     },
     
     scrollChatToBottom() {
@@ -275,7 +268,7 @@ Vue.component("homepage-component", {
             <span class="s-tile-icon s-tone-teal"><i class="fas fa-robot"></i></span>
             <div class="flex-grow-1">
               <h2 class="h4 mb-1">Questions? Ask Saathi AI</h2>
-              <p class="mb-0">Learn what Saathi can do before you sign up.</p>
+              <p class="mb-0">Ask about Saathi or try a simple calculation. Live news is not available.</p>
             </div>
             <button class="btn btn-outline-primary" @click="toggleChatbot">
               {{ showChatbot ? 'Close chat' : 'Start a chat' }}
