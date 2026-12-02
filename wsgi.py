@@ -18,6 +18,9 @@ from backend.socket_io import missed_reminder_background_thread  # noqa: E402
 
 if __name__ == "__main__":
     socketio.start_background_task(missed_reminder_background_thread, app)
+    if app.config.get('FCM_PROJECT_ID'):
+        from backend.services.push import push_background
+        socketio.start_background_task(push_background, app, socketio)
     socketio.run(
         app,
         host=os.environ.get("HOST", "0.0.0.0"),
