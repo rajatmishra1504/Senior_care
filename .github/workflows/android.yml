@@ -36,6 +36,14 @@ jobs:
         if: env.SAATHI_SERVER_URL == ''
         run: echo "::warning::SAATHI_SERVER_URL is not set, so the app will only show a 'Server not set' page."
 
+      - name: Require HTTPS for signed builds
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          case "$SAATHI_SERVER_URL" in
+            https://*) ;;
+            *) echo "::error::Signed releases require an HTTPS SAATHI_SERVER_URL"; exit 1 ;;
+          esac
+
       - run: npm ci
       - run: npx cap sync android
 
