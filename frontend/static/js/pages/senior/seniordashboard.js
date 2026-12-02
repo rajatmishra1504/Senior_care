@@ -1633,11 +1633,7 @@ Vue.component("senior-dashboard", {
                                 <img :src="contact.profile_pic || '/static/profile-placeholder.svg'" 
                                      width="60" height="60" 
                                      class="rounded-circle border border-2 border-primary shadow-sm">
-                                <div class="position-absolute bottom-0 end-0">
-                                  <span class="badge bg-success rounded-pill">
-                                    <i class="fas fa-circle" style="font-size: 0.5rem;"></i>
-                                  </span>
-                                </div>
+                                
                               </div>
                               <h6 class="card-title mb-1 text-dark">{{ contact.name }}</h6>
                               <p class="card-text text-muted small mb-2">{{ contact.role }}</p>
