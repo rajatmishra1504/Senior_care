@@ -330,3 +330,14 @@ class PrescriptionNote(db.Model):
             timestamp = timestamp.replace(tzinfo=timezone.utc)
         return {"id": self.id, "title": self.title, "text": self.text,
                 "created_at": timestamp.isoformat()}
+
+
+class PushDevice(db.Model):
+    """Private FCM token and per-device inbox notification cursor."""
+    __tablename__ = "push_device"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    token = db.Column(db.String(1024), nullable=False, unique=True)
+    last_message_id = db.Column(db.Integer, nullable=False, default=0)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    checked_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
