@@ -75,9 +75,11 @@ def test_not_emergency(text):
 # ---------------------------------------------------------------- actions
 
 @pytest.fixture(scope="module")
-def app():
-    app = create_app()
-    app.config["TESTING"] = True
+def app(tmp_path_factory):
+    # A file-backed database gives the background worker and polling request
+    # separate connections; in-memory SQLite shares a connection across threads.
+    db_path = tmp_path_factory.mktemp("assistant") / "assistant.sqlite"
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_path}"})
     with app.app_context():
         for name in ["senior", "caregiver", "family"]:
             if not Role.query.filter_by(name=name).first():
