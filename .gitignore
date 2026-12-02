@@ -76,3 +76,4 @@ mobile/android/.gradle/
 mobile/android/build/
 *.keystore
 *.jks
+saathi_test.db

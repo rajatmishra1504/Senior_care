@@ -2,7 +2,7 @@ import pytest
 from flask_jwt_extended import create_access_token
 from app import create_app
 from backend.models import User, Role, db, senior_association
-from werkzeug.security import generate_password_hash
+from flask_security.utils import hash_password
 
 
 @pytest.fixture(scope='module')
@@ -33,7 +33,7 @@ def test_app():
             senior = User(
                 username='senioruser',
                 email='senior@gmail.com',
-                password=generate_password_hash('senior'),
+                password=hash_password('senior'),
                 role_id=senior_role.id,
             )
             db.session.add(senior)
@@ -44,7 +44,7 @@ def test_app():
             caregiver = User(
                 username='caregiveruser',
                 email='caregiver@gmail.com',
-                password=generate_password_hash('caregiver'),
+                password=hash_password('caregiver'),
                 role_id=caregiver_role.id,
             )
             db.session.add(caregiver)
@@ -55,7 +55,7 @@ def test_app():
             family = User(
                 username='familyuser',
                 email='family@gmail.com',
-                password=generate_password_hash('family'),
+                password=hash_password('family'),
                 role_id=caregiver_role.id,
             )
             db.session.add(family)
@@ -66,11 +66,19 @@ def test_app():
             testuser = User(
                 username='testuser',
                 email='testuser@gmail.com',
-                password=generate_password_hash('testuser'),
+                password=hash_password('testuser'),
                 role_id=senior_role.id,
             )
             db.session.add(testuser)
         
+        db.session.commit()
+
+        # Users created by older test runs may carry another hash format
+        for email, pw in [('senior@gmail.com', 'senior'), ('caregiver@gmail.com', 'caregiver'),
+                          ('family@gmail.com', 'family'), ('testuser@gmail.com', 'testuser')]:
+            u = User.query.filter_by(email=email).first()
+            if u:
+                u.password = hash_password(pw)
         db.session.commit()
 
         # Adding relationship to senior_association
@@ -109,7 +117,8 @@ def test_login_success(client):
     assert response.status_code == 200
     data = response.get_json()
     assert 'access_token' in data
-    assert data['message'] == 'User login successful'
+    assert 'refresh_token' in data
+    assert data['role'] == 'senior'
 
 
 def test_login_failure(client):
@@ -121,13 +130,13 @@ def test_login_failure(client):
 
 
 def test_user_profile_authorized(client, auth_headers):
-    res = client.get('/api/v1/auth/user-profile', headers=auth_headers)
+    res = client.get('/api/v1/user/me', headers=auth_headers)
     assert res.status_code == 200
     assert 'username' in res.get_json()
 
 
 def test_user_profile_unauthorized(client):
-    res = client.get('/api/v1/auth/user-profile')
+    res = client.get('/api/v1/user/me')
     assert res.status_code == 401
 
 

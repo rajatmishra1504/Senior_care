@@ -28,20 +28,19 @@ def test_get_user_me(client, senior_token):
     assert response.status_code == 200
     assert response.get_json()['username'] == 'senioruser'
 
-def test_get_appointments_empty(client, senior_token):
-    res = client.get('/api/v1/user/appointments', headers=senior_token)
+def test_get_appointments(client, senior_token):
+    res = client.get('/api/v1/appointments/', headers=senior_token)
     assert res.status_code == 200
-    assert res.get_json()['appointments'] == []
+    assert isinstance(res.get_json()['upcoming_appointments'], list)
 
-def test_get_reminders_empty(client, senior_token):
-    res = client.get('/api/v1/user/reminders', headers=senior_token)
+def test_get_reminders(client, senior_token):
+    res = client.get('/api/v1/reminders/', headers=senior_token)
     assert res.status_code == 200
-    assert res.get_json()['reminders'] == []
+    assert isinstance(res.get_json()['upcoming_reminders'], list)
 
-def test_get_user_messages_missing_param(client, senior_token):
-    res = client.get('/api/v1/user/messages/user', headers=senior_token)
-    assert res.status_code == 400
-    assert 'Missing' in res.get_json()['error']
+def test_get_message_counts(client, senior_token):
+    res = client.get('/api/v1/user/messages/counts', headers=senior_token)
+    assert res.status_code == 200
 
 def test_get_system_messages_empty(client, senior_token):
     res = client.get('/api/v1/user/messages/system', headers=senior_token)

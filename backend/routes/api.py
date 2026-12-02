@@ -718,7 +718,7 @@ def get_senior_dashboard(senior_id):
         "id": senior.id,
         "username": senior.username,
         "profile_pic": senior.profile_pic,
-        "joined_on": senior.created_at.strftime('%Y-%m-%d') if senior.created_at else None,
+        "joined_on": None,  # the user table has no created_at column
         # No sensitive ifo like email or related caregivers/family
     }
 

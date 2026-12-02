@@ -24,7 +24,7 @@ def create_appointment(client, senior_token, participant_id):
         "title": "Doctor Visit",
         "description": "Routine checkup",
         "timestamp": (datetime.utcnow() + timedelta(days=1)).isoformat(),
-        "location": "clinic",
+        "location": "physical",
         "participants": participant_id
     }
     return client.post("/api/v1/appointments/add", json=payload, headers=senior_token)
@@ -35,8 +35,8 @@ def test_add_appointment_success(client, test_app, senior_token):
         user = User.query.filter_by(email="senior@gmail.com").first()
 
     res = create_appointment(client, senior_token, [user.id])
-    
-    assert res.status_code == 200
+
+    assert res.status_code == 201  # created
     data = res.get_json()
     assert "appointment_id" in data
 
@@ -51,7 +51,7 @@ def test_add_appointment_missing_fields(client, senior_token):
     res = client.post("/api/v1/appointments/add", json=payload, headers=senior_token)
     assert res.status_code == 400
     assert "error" in res.get_json()
-    assert "Missing required fields" in res.get_json()["error"]
+    assert res.get_json()["error"] == "Title and datetime are required"
     
 
 def test_add_virtual_appointment_link(client, test_app, senior_token):
@@ -67,7 +67,7 @@ def test_add_virtual_appointment_link(client, test_app, senior_token):
         }
         res = client.post("/api/v1/appointments/add", json=payload, headers=senior_token)
         data = res.get_json()
-        assert res.status_code == 200
+        assert res.status_code == 201
         appointment = Appointments.query.get(data["appointment_id"])
         assert appointment.link.startswith("https://meet.jit.si/")
 
@@ -93,7 +93,7 @@ def test_cancel_appointment_success(client, test_app, senior_token):
 
         # Create appointment with this user as participant
         response = create_appointment(client, senior_token, [user.id])
-        assert response.status_code == 200
+        assert response.status_code == 201
 
         appointment_id = response.get_json()["appointment_id"]
 
@@ -126,7 +126,7 @@ def test_cancel_appointment_unauthorized(client, test_app, senior_token):
         appointment = Appointments(
             title="Unauthorized",
             timestamp=datetime.utcnow() + timedelta(days=1),
-            location="clinic",
+            location="physical",
             description="Invalid",
         )
         appointment.participants.append(other_user)

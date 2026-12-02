@@ -23,7 +23,7 @@ def get_related_seniors(caregiver_id):
 @jwt_required()
 def get_appointments():
     '''Function to get list of upcoming appointments for the logged-in user'''
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())  # JWT identity is text; ids are numbers
     now = datetime.utcnow()
     appointments_q = Appointments.query.filter(
         Appointments.timestamp >= now,
@@ -49,7 +49,7 @@ def get_appointments():
 @jwt_required()
 def get_participants():
     '''Return list of caregivers related to the logged-in senior user for participant selection'''
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())  # JWT identity is text; ids are numbers
     user = User.query.get(user_id)
     if not user:
         return jsonify({"error": "User not found"}), 404
@@ -73,7 +73,7 @@ def get_participants():
 @jwt_required()
 def add_appointment():
     '''Function to add new appointment; caregivers can schedule for their seniors'''
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())  # JWT identity is text; ids are numbers
     current_user = User.query.get(user_id)
     if not current_user:
         return jsonify({"error": "User not found"}), 404
@@ -151,7 +151,7 @@ def add_appointment():
 @jwt_required()
 def cancel_appointment(appointment_id):
     '''Function to cancel an appointment'''
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())  # JWT identity is text; ids are numbers
     appointment = Appointments.query.get(appointment_id)
     if not appointment:
         return jsonify({"error": "Appointment not found"}), 404
@@ -171,7 +171,7 @@ def cancel_appointment(appointment_id):
 @jwt_required()
 def mark_appointment_reminder_done(appointment_id):
     '''Function to mark an appointment reminder as done'''
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())  # JWT identity is text; ids are numbers
     reminder = Reminder.query.filter_by(appointment_id=appointment_id, senior_id=user_id).first()
     if not reminder:
         return jsonify({"error": "Appointment reminder not found"}), 404
