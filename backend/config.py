@@ -53,6 +53,7 @@ class Config:
     GOOGLE_PLACES_API_KEY = _env("GOOGLE_PLACES_API_KEY", "")
 
     # Outgoing email for emergency alerts
+    FCM_PROJECT_ID = _env("FCM_PROJECT_ID", "")
     SMTP_SERVER = _env("SMTP_SERVER", "smtp.gmail.com")
     SMTP_PORT = int(_env("SMTP_PORT", "587"))
     SMTP_USERNAME = _env("SMTP_USERNAME", "")
