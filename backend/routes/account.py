@@ -17,6 +17,7 @@ from backend.models import (
     MedicineManager,
     HealthReading,
     PrescriptionNote,
+    PushDevice,
     Message,
     RelationshipInvitation,
     Reminder,
@@ -67,6 +68,7 @@ def delete_user_and_data(user):
 
     HealthReading.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
     PrescriptionNote.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
+    PushDevice.query.filter_by(user_id=user_id).delete(synchronize_session=False)
     UserSettings.query.filter_by(user_id=user_id).delete(synchronize_session=False)
     ReminderLog.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
     RiskAssessment.query.filter_by(senior_id=user_id).delete(synchronize_session=False)
