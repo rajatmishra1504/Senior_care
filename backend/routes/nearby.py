@@ -111,3 +111,20 @@ def recommendations():
     if result is None:
         return jsonify({"error": "city_not_found", "message": f"Couldn't find '{city}'. Check the spelling."}), 404
     return jsonify(result)
+
+
+@nearby_bp.route("/my-location", methods=["GET"])
+@jwt_required()
+def my_location():
+    """Coordinates of the city saved in the user's profile (for weather when GPS is off)."""
+    user = _current_user()
+    place = _user_place(user)
+    if not place:
+        return jsonify({"error": "city_needed"}), 404
+    try:
+        found = geocode(place)
+    except PlacesError:
+        return jsonify({"error": "service_unavailable"}), 503
+    if not found:
+        return jsonify({"error": "location_not_found"}), 404
+    return jsonify({"lat": found[0], "lon": found[1], "city": user.city or place, "country": user.country or ""})

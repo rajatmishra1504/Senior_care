@@ -34,7 +34,7 @@ Vue.component("explore-page", {
           content: "Regular physical activity is crucial for seniors. These gentle exercises include chair yoga, wall push-ups, and balance exercises that help maintain mobility and independence.",
           date: "August 17, 2025",
           category: "Fitness",
-          author: "Dr. Emily Rodriguez",
+          author: "Healthline",
           image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
           url: "https://www.healthline.com/health/fitness/chair-exercises-for-seniors",
           source: "Healthline"
@@ -46,7 +46,7 @@ Vue.component("explore-page", {
           content: "A heart-healthy diet includes omega-3 rich fish, leafy greens, whole grains, and limited sodium. Meal prep tips make healthy eating easier.",
           date: "August 16, 2025",
           category: "Nutrition",
-          author: "Nutritionist Maria Chen",
+          author: "Mayo Clinic",
           image: "https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=400",
           url: "https://www.mayoclinic.org/diseases-conditions/heart-disease/in-depth/heart-healthy-diet/art-20047702",
           source: "Mayo Clinic"
@@ -58,7 +58,7 @@ Vue.component("explore-page", {
           content: "Meditation, deep breathing exercises, and staying connected with loved ones are powerful tools for managing stress in later life.",
           date: "August 15, 2025",
           category: "Mental Health",
-          author: "Dr. Robert Thompson",
+          author: "WebMD",
           image: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400",
           url: "https://www.webmd.com/balance/stress-management/stress-management-techniques",
           source: "WebMD"
@@ -70,7 +70,7 @@ Vue.component("explore-page", {
           content: "Regular screenings for blood pressure, cholesterol, diabetes, and cancer can catch problems early when they're most treatable.",
           date: "August 14, 2025",
           category: "Health",
-          author: "Dr. Lisa Anderson",
+          author: "CDC",
           image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
           url: "https://www.cdc.gov/aging/publications/features/healthy-aging-tips.html",
           source: "CDC"
@@ -82,7 +82,7 @@ Vue.component("explore-page", {
           content: "Install grab bars, improve lighting, remove trip hazards, and consider stairlifts to maintain independence at home.",
           date: "August 13, 2025",
           category: "Safety",
-          author: "Home Safety Expert Tom Wilson",
+          author: "National Institute on Aging",
           image: "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=400",
           url: "https://www.nia.nih.gov/health/aging-place/home-safety-checklist-alzheimers-disease",
           source: "National Institute on Aging"
@@ -94,7 +94,7 @@ Vue.component("explore-page", {
           content: "Join community groups, volunteer, take classes, or start hobbies to meet like-minded people and stay socially engaged.",
           date: "August 12, 2025",
           category: "Social",
-          author: "Social Worker Jane Martinez",
+          author: "HelpGuide",
           image: "https://images.unsplash.com/photo-1544027993-37dbfe43562a?w=400",
           url: "https://www.helpguide.org/articles/healthy-living/making-good-friends.htm",
           source: "HelpGuide"
@@ -106,7 +106,7 @@ Vue.component("explore-page", {
           content: "Learn basic smartphone functions, video calling apps, and online safety tips to confidently use modern technology.",
           date: "August 11, 2025",
           category: "Technology",
-          author: "Tech Trainer Sarah Kim",
+          author: "National Institute on Aging",
           image: "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=400",
           url: "https://www.nia.nih.gov/health/online-safety/online-safety-seniors",
           source: "National Institute on Aging"
@@ -118,7 +118,7 @@ Vue.component("explore-page", {
           content: "Crossword puzzles, reading, learning new skills, and memory games help keep your brain active and healthy.",
           date: "August 10, 2025",
           category: "Cognitive Health",
-          author: "Dr. Michael Brown",
+          author: "Mayo Clinic",
           image: "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=400",
           url: "https://www.mayoclinic.org/healthy-living/healthy-aging/in-depth/memory-loss/art-20046518",
           source: "Mayo Clinic"
@@ -130,7 +130,7 @@ Vue.component("explore-page", {
           content: "Learn about Medicare Parts A, B, C, and D, enrollment periods, and how to choose supplemental insurance.",
           date: "August 9, 2025",
           category: "Healthcare",
-          author: "Medicare Advisor David Lee",
+          author: "Medicare.gov",
           image: "https://images.unsplash.com/photo-1576091160399-112ba8d25d1f?w=400",
           url: "https://www.medicare.gov/basics/get-started-with-medicare",
           source: "Medicare.gov"
@@ -142,7 +142,7 @@ Vue.component("explore-page", {
           content: "Start with family photos, record family stories, and use prompts to guide your memoir writing process.",
           date: "August 8, 2025",
           category: "Personal Growth",
-          author: "Writer Helen Davis",
+          author: "FamilySearch",
           image: "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=400",
           url: "https://www.familysearch.org/en/blog/how-to-write-personal-history",
           source: "FamilySearch"
@@ -154,7 +154,7 @@ Vue.component("explore-page", {
           content: "Budget planning, investment basics, estate planning, and protecting yourself from financial fraud.",
           date: "August 7, 2025",
           category: "Finance",
-          author: "Financial Planner Mark Johnson",
+          author: "Consumer.gov",
           image: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400",
           url: "https://www.consumer.gov/content/retirement-planning",
           source: "Consumer.gov"
@@ -166,7 +166,7 @@ Vue.component("explore-page", {
           content: "Raised beds, container gardening, and adaptive tools make gardening accessible and therapeutic for seniors.",
           date: "August 6, 2025",
           category: "Hobbies",
-          author: "Master Gardener Carol White",
+          author: "National Institute on Aging",
           image: "https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=400",
           url: "https://www.nia.nih.gov/health/exercise-physical-activity/four-types-exercise-can-improve-your-health-and-physical-ability",
           source: "National Institute on Aging"
@@ -178,7 +178,7 @@ Vue.component("explore-page", {
           content: "Maintain a sleep schedule, create a comfortable environment, limit screen time, and address sleep disorders.",
           date: "August 5, 2025",
           category: "Sleep Health",
-          author: "Sleep Specialist Dr. Karen Miller",
+          author: "Sleep Foundation",
           image: "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=400",
           url: "https://www.sleepfoundation.org/how-sleep-works/why-do-we-need-sleep",
           source: "Sleep Foundation"
@@ -190,7 +190,7 @@ Vue.component("explore-page", {
           content: "Tai chi, balance exercises, strength training, and proper footwear help prevent dangerous falls.",
           date: "August 4, 2025",
           category: "Safety",
-          author: "Physical Therapist Anna Garcia",
+          author: "CDC",
           image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400",
           url: "https://www.cdc.gov/falls/prevention/index.html",
           source: "CDC"
@@ -202,7 +202,7 @@ Vue.component("explore-page", {
           content: "Portion control, meal prep strategies, and simple recipes that don't leave too many leftovers.",
           date: "August 3, 2025",
           category: "Nutrition",
-          author: "Chef Patricia Lopez",
+          author: "Nutrition.gov",
           image: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400",
           url: "https://www.nutrition.gov/topics/nutrition-age/adults",
           source: "Nutrition.gov"
@@ -214,7 +214,7 @@ Vue.component("explore-page", {
           content: "Heat therapy, gentle exercise, meditation, and lifestyle changes can help manage chronic pain effectively.",
           date: "August 2, 2025",
           category: "Pain Management",
-          author: "Dr. Jennifer Taylor",
+          author: "Arthritis Foundation",
           image: "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=400",
           url: "https://www.arthritis.org/health-wellness/treatment/complementary-therapies",
           source: "Arthritis Foundation"
@@ -226,7 +226,7 @@ Vue.component("explore-page", {
           content: "Video calls, digital photo sharing, online games, and understanding social media help bridge generational gaps.",
           date: "August 1, 2025",
           category: "Family",
-          author: "Family Therapist Dr. Kevin Moore",
+          author: "AARP",
           image: "https://images.unsplash.com/photo-1511895426328-dc8714191300?w=400",
           url: "https://www.aarp.org/relationships/grandparenting/",
           source: "AARP"
@@ -238,7 +238,7 @@ Vue.component("explore-page", {
           content: "Medical preparations, travel insurance, accessible accommodations, and packing essentials for worry-free travel.",
           date: "July 31, 2025",
           category: "Travel",
-          author: "Travel Expert Susan Clark",
+          author: "CDC",
           image: "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=400",
           url: "https://www.cdc.gov/features/travel-health-seniors/index.html",
           source: "CDC"
@@ -250,7 +250,7 @@ Vue.component("explore-page", {
           content: "Local charities, mentoring programs, environmental projects, and skill-based volunteering opportunities.",
           date: "July 30, 2025",
           category: "Volunteering",
-          author: "Volunteer Coordinator Lisa Green",
+          author: "VolunteerMatch",
           image: "https://images.unsplash.com/photo-1559027615-cd4628902d4a?w=400",
           url: "https://www.volunteermatch.org/",
           source: "VolunteerMatch"
@@ -262,7 +262,7 @@ Vue.component("explore-page", {
           content: "Regular eye exams, proper lighting, UV protection, and nutrition for healthy eyes as you age.",
           date: "July 29, 2025",
           category: "Eye Health",
-          author: "Ophthalmologist Dr. Richard Stone",
+          author: "National Eye Institute",
           image: "https://images.unsplash.com/photo-1559757153-e24c2b43f7b3?w=400",
           url: "https://www.nei.nih.gov/learn-about-eye-health/healthy-vision/keep-your-eyes-healthy",
           source: "National Eye Institute"
@@ -274,7 +274,7 @@ Vue.component("explore-page", {
           content: "Age-related changes affect thirst sensation. Learn strategies to maintain proper hydration for better health.",
           date: "July 28, 2025",
           category: "Health",
-          author: "Geriatrician Dr. Mary Wilson",
+          author: "Mayo Clinic",
           image: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=400",
           url: "https://www.mayoclinic.org/healthy-living/nutrition-and-healthy-eating/in-depth/water/art-20044256",
           source: "Mayo Clinic"
@@ -286,7 +286,7 @@ Vue.component("explore-page", {
           content: "Water aerobics, gentle yoga, tai chi, and stretching routines that reduce joint stress while maintaining mobility.",
           date: "July 27, 2025",
           category: "Arthritis",
-          author: "Rheumatologist Dr. Paul Adams",
+          author: "Arthritis Foundation",
           image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400",
           url: "https://www.arthritis.org/health-wellness/treatment/complementary-therapies/movement-therapies/water-exercise",
           source: "Arthritis Foundation"
@@ -298,7 +298,7 @@ Vue.component("explore-page", {
           content: "Basic photography principles, smartphone camera features, and simple editing techniques for better photos.",
           date: "July 26, 2025",
           category: "Hobbies",
-          author: "Photographer Jim Roberts",
+          author: "AARP",
           image: "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=400",
           url: "https://www.aarp.org/entertainment/arts-leisure/info-2019/smartphone-photography-tips.html",
           source: "AARP"
@@ -310,7 +310,7 @@ Vue.component("explore-page", {
           content: "Pill organizers, medication apps, pharmacy consultations, and communication with healthcare providers.",
           date: "July 25, 2025",
           category: "Medication",
-          author: "Pharmacist Dr. Nancy Evans",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=400"
         },
         {
@@ -320,7 +320,7 @@ Vue.component("explore-page", {
           content: "Calcium-rich foods, vitamin D, weight-bearing exercises, and fall prevention strategies for bone health.",
           date: "July 24, 2025",
           category: "Bone Health",
-          author: "Endocrinologist Dr. Steven Lee",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400"
         },
         {
@@ -330,7 +330,7 @@ Vue.component("explore-page", {
           content: "Community college courses, online learning platforms, craft classes, and language learning for seniors.",
           date: "July 23, 2025",
           category: "Education",
-          author: "Adult Education Specialist Carol Kim",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=400"
         },
         {
@@ -340,7 +340,7 @@ Vue.component("explore-page", {
           content: "Healthy grieving process, support groups, counseling resources, and finding meaning after loss.",
           date: "July 22, 2025",
           category: "Mental Health",
-          author: "Grief Counselor Dr. Patricia Moore",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400"
         },
         {
@@ -350,7 +350,7 @@ Vue.component("explore-page", {
           content: "Security systems, door/window locks, lighting, emergency communication, and trusted neighbor networks.",
           date: "July 21, 2025",
           category: "Security",
-          author: "Security Consultant Mike Johnson",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400"
         },
         {
@@ -360,7 +360,7 @@ Vue.component("explore-page", {
           content: "Physical wellness, mental stimulation, spiritual practices, and social connections for comprehensive well-being.",
           date: "July 20, 2025",
           category: "Wellness",
-          author: "Geriatric Specialist Dr. Helen Chang",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400"
         },
         {
@@ -370,7 +370,7 @@ Vue.component("explore-page", {
           content: "Benefits of pet ownership, choosing the right pet, care considerations, and therapy animal programs.",
           date: "July 19, 2025",
           category: "Pet Care",
-          author: "Veterinarian Dr. Robert Taylor",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=400"
         },
         {
@@ -380,7 +380,7 @@ Vue.component("explore-page", {
           content: "Scientific facts about supplements, superfoods, and diet trends specifically relevant to senior health.",
           date: "July 18, 2025",
           category: "Nutrition",
-          author: "Registered Dietitian Dr. Sandra Lopez",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=400"
         },
         {
@@ -390,7 +390,7 @@ Vue.component("explore-page", {
           content: "Upper body strengthening, seated cardio, flexibility exercises, and breathing techniques from your chair.",
           date: "July 17, 2025",
           category: "Adaptive Fitness",
-          author: "Physical Therapist Angela Davis",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400"
         },
         {
@@ -400,7 +400,7 @@ Vue.component("explore-page", {
           content: "Heat wave safety, winter weather precautions, storm preparedness, and emergency kit essentials.",
           date: "July 16, 2025",
           category: "Safety",
-          author: "Emergency Preparedness Expert Tom Wilson",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?w=400"
         },
         {
@@ -410,7 +410,7 @@ Vue.component("explore-page", {
           content: "Puzzles, word games, memory challenges, and brain training apps designed for cognitive enhancement.",
           date: "July 15, 2025",
           category: "Brain Health",
-          author: "Neuropsychologist Dr. James Miller",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=400"
         },
         {
@@ -420,7 +420,7 @@ Vue.component("explore-page", {
           content: "Large text, voice commands, emergency features, health apps, and simplified interfaces for seniors.",
           date: "July 14, 2025",
           category: "Technology",
-          author: "Tech Support Specialist Maria Rodriguez",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?w=400"
         },
         {
@@ -430,7 +430,7 @@ Vue.component("explore-page", {
           content: "Symptoms, risk factors, treatment approaches, and the importance of seeking professional help.",
           date: "July 13, 2025",
           category: "Mental Health",
-          author: "Psychiatrist Dr. Linda Thompson",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400"
         },
         {
@@ -440,7 +440,7 @@ Vue.component("explore-page", {
           content: "Fire prevention, proper food handling, adaptive kitchen tools, and recognizing when to ask for help.",
           date: "July 12, 2025",
           category: "Kitchen Safety",
-          author: "Occupational Therapist Karen White",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400"
         },
         {
@@ -450,7 +450,7 @@ Vue.component("explore-page", {
           content: "Storytelling, cooking together, technology teaching, games, and shared hobbies for all ages.",
           date: "July 11, 2025",
           category: "Family",
-          author: "Family Counselor Dr. Patricia Kim",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1511895426328-dc8714191300?w=400"
         },
         {
@@ -460,7 +460,7 @@ Vue.component("explore-page", {
           content: "Daily oral hygiene, regular dental visits, denture care, and nutrition for oral health.",
           date: "July 10, 2025",
           category: "Dental Health",
-          author: "Dentist Dr. Michael Brown",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1609840114035-3c981b782dfe?w=400"
         },
         {
@@ -470,7 +470,7 @@ Vue.component("explore-page", {
           content: "Vision and reaction time changes, car modifications, alternative transportation, and family discussions.",
           date: "July 9, 2025",
           category: "Driving Safety",
-          author: "Driving Instructor Sarah Martinez",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=400"
         },
         {
@@ -480,7 +480,7 @@ Vue.component("explore-page", {
           content: "Senior centers, meal programs, transportation services, health clinics, and recreational activities.",
           date: "July 8, 2025",
           category: "Community",
-          author: "Social Services Coordinator Lisa Green",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1544027993-37dbfe43562a?w=400"
         },
         {
@@ -490,7 +490,7 @@ Vue.component("explore-page", {
           content: "Moisturizing, sun protection, gentle cleansing, and addressing age-related skin concerns.",
           date: "July 7, 2025",
           category: "Skincare",
-          author: "Dermatologist Dr. Jennifer Lee",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1560750588-73207b1ef5b8?w=400"
         },
         {
@@ -500,7 +500,7 @@ Vue.component("explore-page", {
           content: "Walking programs, swimming, cycling, and monitoring heart rate during exercise.",
           date: "July 6, 2025",
           category: "Cardio Health",
-          author: "Cardiologist Dr. David Wilson",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400"
         },
         {
@@ -510,7 +510,7 @@ Vue.component("explore-page", {
           content: "Furniture arrangement, lighting, temperature control, and adaptive equipment for daily living.",
           date: "July 5, 2025",
           category: "Home Design",
-          author: "Interior Designer Carol Davis",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400"
         },
         {
@@ -520,7 +520,7 @@ Vue.component("explore-page", {
           content: "Light therapy, vitamin D, social activities, and professional treatment for seasonal mood disorders.",
           date: "July 4, 2025",
           category: "Mental Health",
-          author: "Psychiatrist Dr. Susan Clark",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400"
         },
         {
@@ -530,7 +530,7 @@ Vue.component("explore-page", {
           content: "Carbohydrate counting, portion control, blood sugar monitoring, and diabetes-friendly recipes.",
           date: "July 3, 2025",
           category: "Diabetes",
-          author: "Certified Diabetes Educator Nancy Moore",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=400"
         },
         {
@@ -540,7 +540,7 @@ Vue.component("explore-page", {
           content: "Phone scams, email fraud, identity theft prevention, and what to do if you've been targeted.",
           date: "July 2, 2025",
           category: "Fraud Prevention",
-          author: "Consumer Protection Agent Tom Johnson",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400"
         },
         {
@@ -550,7 +550,7 @@ Vue.component("explore-page", {
           content: "Simple meditation techniques, breathing exercises, body awareness, and stress reduction methods.",
           date: "July 1, 2025",
           category: "Mindfulness",
-          author: "Meditation Instructor Dr. Helen Garcia",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400"
         },
         {
@@ -560,7 +560,7 @@ Vue.component("explore-page", {
           content: "Home care, assisted living, nursing homes, insurance options, and advance directives.",
           date: "June 30, 2025",
           category: "Planning",
-          author: "Elder Care Consultant Mark Davis",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=400"
         },
         {
@@ -570,7 +570,7 @@ Vue.component("explore-page", {
           content: "Birthday celebrations, anniversaries, holidays, and creating meaningful experiences with family.",
           date: "June 29, 2025",
           category: "Celebrations",
-          author: "Event Planner Jessica Wilson",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400"
         }
       ],
@@ -898,9 +898,7 @@ Vue.component("explore-page", {
     },
 
     setDefaultLocation() {
-      this.userLocation.city = 'New York';
-      this.userLocation.country = 'United States';
-      this.setStaticWeather();
+      this.fetchDefaultWeather();
     },
 
     async getWeatherForLocation(lat, lng) {
@@ -995,16 +993,8 @@ Vue.component("explore-page", {
     },
 
     setStaticWeather() {
-      const weatherOptions = [
-        { city: 'New York', temperature: 22, description: 'Partly Cloudy', humidity: 55, windSpeed: 8 },
-        { city: 'Los Angeles', temperature: 26, description: 'Sunny', humidity: 45, windSpeed: 5 },
-        { city: 'Chicago', temperature: 18, description: 'Overcast', humidity: 65, windSpeed: 12 },
-        { city: 'Miami', temperature: 28, description: 'Warm & Humid', humidity: 75, windSpeed: 6 },
-        { city: 'Seattle', temperature: 16, description: 'Light Rain', humidity: 80, windSpeed: 10 }
-      ];
-      
-      const randomWeather = weatherOptions[Math.floor(Math.random() * weatherOptions.length)];
-      this.weatherData = randomWeather;
+      // Never show invented weather; try the profile city instead
+      this.fetchDefaultWeather();
     },
 
     setStaticNews() {
@@ -1164,14 +1154,18 @@ Vue.component("explore-page", {
     },
 
     async fetchDefaultWeather() {
+      // No GPS: use the city saved in the profile instead
       try {
-        // Default to New York as fallback
-        const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=40.7128&longitude=-74.0060&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
+        const res = await fetch('/api/v1/nearby/my-location', {
+          headers: { Authorization: 'Bearer ' + sessionStorage.getItem('token') }
+        });
+        if (!res.ok) throw new Error('no saved city');
+        const place = await res.json();
+        const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
         const data = await response.json();
-        
         this.weatherData = {
-          city: 'New York',
-          country: 'USA',
+          city: place.city,
+          country: place.country || '',
           temperature: Math.round(data.current.temperature_2m),
           description: this.getWeatherDescription(data.current.weather_code),
           humidity: Math.round(data.current.relative_humidity_2m),
@@ -1179,26 +1173,22 @@ Vue.component("explore-page", {
           high: Math.round(data.daily.temperature_2m_max[0]),
           low: Math.round(data.daily.temperature_2m_min[0])
         };
-        
-        this.userLocation.city = 'New York';
-        this.userLocation.country = 'USA';
-        
-        console.log('Using default weather for New York');
+        this.userLocation.city = place.city;
+        this.userLocation.country = place.country || '';
       } catch (error) {
-        console.log('Failed to fetch default weather, using static fallback');
-        // Static fallback
+        // Never show made-up weather
         this.weatherData = {
-          city: 'Demo City',
-          country: 'Demo Country',
-          temperature: 22,
-          description: 'Partly Cloudy',
-          humidity: 55,
-          windSpeed: 8,
-          high: 25,
-          low: 18
+          city: 'Weather unavailable',
+          country: 'Turn on location or add your city in Settings',
+          temperature: '--',
+          description: 'Not available',
+          humidity: '--',
+          windSpeed: '--',
+          high: '--',
+          low: '--'
         };
-        this.userLocation.city = 'Demo City';
-        this.userLocation.country = 'Demo Country';
+        this.userLocation.city = '';
+        this.userLocation.country = '';
       }
     },
 

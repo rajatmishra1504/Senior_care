@@ -85,7 +85,7 @@ Vue.component("family-dashboard", {
           content: "Caregiver burnout is a state of physical, emotional, and mental exhaustion that affects people who care for others. Key signs include chronic fatigue, increased irritability, social withdrawal, and neglecting personal care. Prevention strategies include taking regular breaks, seeking support, maintaining social connections, and practicing self-care. Remember: taking care of yourself is not selfish—it's essential for providing quality care to your loved one.",
           date: "August 17, 2025",
           category: "Mental Health",
-          author: "Dr. Sarah Johnson, Geriatric Specialist",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
           readTime: "5 min read",
           tags: ["burnout", "self-care", "mental health"]
@@ -97,7 +97,7 @@ Vue.component("family-dashboard", {
           content: "A safe home environment is crucial for senior independence. Key modifications include installing grab bars in bathrooms, improving lighting throughout the house, removing trip hazards like loose rugs, securing handrails on stairs, and ensuring emergency contacts are easily accessible. Consider installing a medical alert system and keeping a first aid kit readily available. Regular safety assessments help identify new risks as mobility changes.",
           date: "August 16, 2025",
           category: "Home Safety",
-          author: "Maria Rodriguez, Occupational Therapist",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=400",
           readTime: "7 min read",
           tags: ["safety", "home modifications", "independence"]
@@ -109,7 +109,7 @@ Vue.component("family-dashboard", {
           content: "Proper nutrition becomes increasingly important with age. Focus on nutrient-dense foods, adequate hydration, and addressing common challenges like decreased appetite or difficulty chewing. Plan meals rich in fiber, lean proteins, and essential vitamins. Consider meal prep strategies, involve seniors in food choices when possible, and monitor for signs of malnutrition. Consult healthcare providers about supplements and special dietary requirements.",
           date: "August 15, 2025",
           category: "Nutrition",
-          author: "James Chen, Registered Dietitian",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=400",
           readTime: "6 min read",
           tags: ["nutrition", "meal planning", "health"]
@@ -121,7 +121,7 @@ Vue.component("family-dashboard", {
           content: "Communicating with someone experiencing memory loss requires patience and specific strategies. Use simple, clear sentences, maintain eye contact, speak slowly and calmly, and allow extra time for responses. Avoid arguing about forgotten information; instead, redirect conversations positively. Create visual cues and maintain familiar routines. Remember that emotions often remain intact even when memory fades—focus on feelings rather than facts.",
           date: "August 14, 2025",
           category: "Communication",
-          author: "Dr. Lisa Park, Neuropsychologist",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
           readTime: "8 min read",
           tags: ["communication", "memory loss", "dementia care"]
@@ -133,7 +133,7 @@ Vue.component("family-dashboard", {
           content: "Medication management is crucial for senior safety. Use pill organizers with clear labeling, maintain an updated medication list, understand potential interactions, and establish consistent timing. Keep emergency contacts for healthcare providers readily available. Watch for side effects and changes in condition. Consider using medication reminder apps or services. Never stop or change medications without consulting healthcare providers first.",
           date: "August 13, 2025",
           category: "Healthcare",
-          author: "PharmD Jennifer White",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
           readTime: "6 min read",
           tags: ["medications", "safety", "healthcare management"]
@@ -145,7 +145,7 @@ Vue.component("family-dashboard", {
           content: "A strong support network is essential for successful caregiving. Connect with other family caregivers, join support groups (online or in-person), utilize community resources, and don't hesitate to ask for help. Build relationships with healthcare providers, consider respite care services, and maintain friendships outside of caregiving. Remember that asking for help shows strength, not weakness. Document resources and emergency contacts for quick access.",
           date: "August 12, 2025",
           category: "Support Systems",
-          author: "Carol Thompson, Social Worker",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1544027993-37dbfe43562a?w=400",
           readTime: "7 min read",
           tags: ["support networks", "community resources", "respite care"]
@@ -157,7 +157,7 @@ Vue.component("family-dashboard", {
           content: "Proper planning protects both seniors and caregivers. Essential documents include power of attorney, advance directives, wills, and healthcare proxies. Understand insurance coverage including Medicare, Medicaid, and long-term care insurance. Plan for potential care costs and explore available benefits. Consider consulting with elder law attorneys and financial planners. Early planning provides more options and reduces stress during crises.",
           date: "August 11, 2025",
           category: "Legal & Financial",
-          author: "Robert Davis, Elder Law Attorney",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400",
           readTime: "9 min read",
           tags: ["legal planning", "financial planning", "documentation"]
@@ -169,7 +169,7 @@ Vue.component("family-dashboard", {
           content: "Technology can enhance safety and connection. Consider medical alert systems, medication reminder apps, video calling for regular check-ins, smart home devices for monitoring, and GPS tracking for safety. Many solutions are user-friendly and designed specifically for seniors. Start with simple tools and gradually introduce new technology. Ensure seniors are comfortable with devices and have proper support for troubleshooting.",
           date: "August 10, 2025",
           category: "Technology",
-          author: "Tech Specialist Mike Anderson",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400",
           readTime: "6 min read",
           tags: ["technology", "remote monitoring", "safety devices"]

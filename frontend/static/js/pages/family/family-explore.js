@@ -82,7 +82,7 @@ Vue.component("family-explore", {
           content: "Caregiver burnout is a state of physical, emotional, and mental exhaustion that affects people who care for others. Key signs include chronic fatigue, increased irritability, social withdrawal, and neglecting personal care. Prevention strategies include taking regular breaks, seeking support, maintaining social connections, and practicing self-care. Remember: taking care of yourself is not selfish—it's essential for providing quality care to your loved one.",
           date: "August 17, 2025",
           category: "Mental Health",
-          author: "Dr. Sarah Johnson, Geriatric Specialist",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=400",
           readTime: "5 min read",
           tags: ["burnout", "self-care", "mental health"]
@@ -94,7 +94,7 @@ Vue.component("family-explore", {
           content: "A safe home environment is crucial for senior independence. Key modifications include installing grab bars in bathrooms, improving lighting throughout the house, removing trip hazards like loose rugs, securing handrails on stairs, and ensuring emergency contacts are easily accessible. Consider installing a medical alert system and keeping a first aid kit readily available. Regular safety assessments help identify new risks as mobility changes.",
           date: "August 16, 2025",
           category: "Home Safety",
-          author: "Maria Rodriguez, Occupational Therapist",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=400",
           readTime: "7 min read",
           tags: ["safety", "home modifications", "independence"]
@@ -106,7 +106,7 @@ Vue.component("family-explore", {
           content: "Proper nutrition becomes increasingly important with age. Focus on nutrient-dense foods, adequate hydration, and addressing common challenges like decreased appetite or difficulty chewing. Plan meals rich in fiber, lean proteins, and essential vitamins. Consider meal prep strategies, involve seniors in food choices when possible, and monitor for signs of malnutrition. Consult healthcare providers about supplements and special dietary requirements.",
           date: "August 15, 2025",
           category: "Nutrition",
-          author: "James Chen, Registered Dietitian",
+          author: "Saathi care team",
           image: "https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=400",
           readTime: "6 min read",
           tags: ["nutrition", "meal planning", "health"]
