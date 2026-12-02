@@ -44,7 +44,9 @@ def test_provider_error_is_explicit(client):
 
 def test_provider_answer(client):
     api = Mock()
-    api.with_options.return_value.chat.completions.create.return_value.choices[0].message.content = "Gravity attracts masses."
+    choice = Mock()
+    choice.message.content = "Gravity attracts masses."
+    api.with_options.return_value.chat.completions.create.return_value.choices = [choice]
     with patch("backend.routes.AI_Voice_Assistant._ai_client", return_value=api):
         data = client.post(URL, json={"message": "Explain gravity"}).get_json()
     assert data["mode"] == "ai" and data["response"] == "Gravity attracts masses."
