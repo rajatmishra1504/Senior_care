@@ -500,3 +500,18 @@ Implemented in this increment:
 - Play Store guide updated with Firebase setup, OCR safety and live validation requirements. Dependencies and Android build configuration updated.
 
 Validation: new tests and Android build are triggered by GitHub Actions, but the fourth increment is not approved until the exact final revision passes. Physical-device testing, actual Firebase delivery, SMTP, production database migration/restore, signed release, clinical review and Google Play submission remain outstanding. Fall detection is deliberately not exposed; it is not clinically or physically validated. Do not claim it exists as a reliable feature. Existing public repository uploads need separate provenance/privacy review. No production credentials were created or disclosed.
+
+
+### Fifth development increment — care-data access control and appointment privacy
+
+Verified baseline: revision a9c26fa passed 177 tests (52 warnings) in run 46889395104; Android build 46889394992 succeeded. These checks include the previous prescription OCR, notification transport and session regression tests. They do not prove real-device push delivery or clinical OCR accuracy.
+
+New changes:
+- Senior profile endpoint requires the senior or an accepted care-team connection before returning email, medication and appointment summaries. Removed fabricated positive health assessment; UI says "Not assessed". Removed profile token/data console logging and raw response disclosure.
+- Role-compatible care invitations only (one senior and the selected caregiver/family role), with recipient/field validation, case-insensitive email matching, rate limits, and atomic acceptance and association insertion. Only the intended recipient may accept.
+- New appointment groups restricted to one senior's accepted care team, with participant/type/length validation. Random meeting identifiers no longer disclose medical appointment titles. Appointment/reminder creation now commits together. Previously created appointments, cancellation permissions and removal of former participants require a separate migration/access review.
+- Audited missed-reminder notification paths now require a current relationship with the creator-caregiver. Flagged users are excluded from health-risk recipients. Test system-message endpoint unavailable outside testing.
+- Added four regression tests covering profile authorization, disconnect revocation, role-compatible invitation/acceptance, appointment group scoping and production demo-message suppression.
+- Android workflow cancels superseded PR builds and limits permissions to read. One intermediate Android run (46889867067) failed resolving Gradle dependencies; earlier final baseline built successfully, and the new final revision must be checked again.
+
+Remaining release gates: current HEAD CI and real-device testing; private upload/storage and existing Git-history provenance review; production database schema migration/restore and deployment; verified FCM/SMTP; established socket lifecycle and historical appointment access review; validated fall detection (not implemented); clinical and privacy review; signed Android bundle and Play Console requirements. Existing account data has not been migrated, erased or deployed by this development increment.
