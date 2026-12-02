@@ -74,7 +74,7 @@ Vue.component("privacy-page", {
       <h2>1. What we collect</h2>
       <ul>
         <li><strong>Account details:</strong> name, email, phone number, password (stored only as a secure hash), account type (senior, family member or caregiver), and optionally date of birth, city, state, country and a profile photo.</li>
-        <li><strong>Health and care information</strong> you or your connected caregivers enter: reminders, medicines, appointments and events, whether each reminder was done or missed and when, and the health-check results calculated from this.</li>
+        <li><strong>Health and care information</strong> you or your connected caregivers enter: reminders, medicines, appointments and events, whether each reminder was done or missed and when, and the health-check results calculated from this. Optional health journal entries contain measurements you record yourself; they are private to your senior account and are not sent to the AI assistant.</li>
         <li><strong>Messages</strong> you send to family members and caregivers, and alerts the app sends.</li>
         <li><strong>Voice assistant:</strong> your recordings are sent for transcription and then deleted from our server. We keep the text of what you said and the assistant's replies so you can see your conversation history.</li>
         <li><strong>Location</strong>, only when you use a feature that needs it: finding nearby hospitals, sending an emergency alert or SOS, and local weather. We do not track your location in the background and do not keep a location history. When you send an emergency alert, a map link to where you are is included in the message to your family and caregivers.</li>
@@ -108,7 +108,7 @@ Vue.component("privacy-page", {
       </ul>
 
       <h2>4. How long we keep it</h2>
-      <p>We keep your information while your account exists. When you delete your account, we delete your profile, messages, voice-assistant history, reminders, medicines, reminder history, health-check results and saved contacts. Reminders or medicines a caregiver created for another senior stay with that senior. Backups are overwritten in the normal course of operation.</p>
+      <p>We keep your information while your account exists. When you delete your account, we delete your profile, messages, voice-assistant history, reminders, medicines, reminder history, health-check results, personal health journal entries and saved contacts. Reminders or medicines a caregiver created for another senior stay with that senior. Backups are overwritten in the normal course of operation.</p>
 
       <h2>5. Security</h2>
       <p>Information is sent over encrypted connections (HTTPS), passwords are stored as secure hashes, and only you and the people you connect with can access your care information. No system is perfectly secure; please use a strong password and keep your phone locked.</p>
