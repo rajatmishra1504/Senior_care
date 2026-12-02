@@ -46,6 +46,9 @@ def create_app(config_overrides=None):
 
     with app.app_context():
         db.create_all()
+        if app.config.get('SAATHI_PRODUCTION'):
+            from backend.schema import require_schema
+            require_schema(db.engine)
         create_initial_data(app)
 
     return app
