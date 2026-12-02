@@ -486,3 +486,17 @@ Validation evidence:
 - Later changes (production preflight, wellness, Android) require their own successful CI results and on-device validation. Do not interpret these earlier counts as proof of current HEAD readiness.
 
 Remaining go/no-go gates: signed AAB; production HTTPS host and persistent database credentials; migration/backup/restore drill; verified SMTP and native notification service; real-device permission, offline, accessibility and call tests; full cross-role access audit, secure upload/storage and session lifecycle; clinical review of health content and assistant; real operator/support contacts; Play Console health/data declarations and applicable closed test. Prescription OCR, validated fall detection and native push are not implemented in this increment. A public release is not approved.
+
+
+### Fourth development increment — prescription notes, optional push and session safety
+
+Verified baseline: revision d5e3de3 passed 168 tests (44 warnings) in run 46879049620, and Android debug APK build 46879049565 produced the saathi-debug-apk artifact. This is not a signed release.
+
+Implemented in this increment:
+- Private prescription note journal and optional local Tesseract OCR (English/Hindi). Image size, signature, decoded dimensions and processing time are bounded; files are re-encoded in a temporary directory and removed. OCR is draft transcription only, with mandatory human review before saving. No automatic dose, medicine or reminder decisions. Account deletion removes prescription notes. Added synthetic OCR and access-control tests.
+- Optional Android FCM transport, native Capacitor bridge, permission handling, authenticated device registration and removal, UI opt-in and logout cleanup. Server polls durable inbox cursors, retries failed sends, removes unregistered or stale devices, and sends generic lock-screen text only. Requires owner's Firebase project, server credentials and matching Android configuration. No delivery guarantee, clinical alarm or offline scheduling. Tests mock provider delivery and validate private payloads. Device token refresh requires refresh registration when changed; active-device and background behavior must be tested with Firebase configured.
+- Access/refresh JWT claims are tied to the password and account identity; password changes invalidate old tokens. Refresh-token revocation on navbar logout and per-event socket checks added. Existing logins issued before this change require reauthentication. Established sockets receiving passive events after expiry still require a full session lifecycle review.
+- Medicine API validates new medication entries and denies disconnected former caregivers on list/removal endpoints. Other medical data access paths still need audit.
+- Play Store guide updated with Firebase setup, OCR safety and live validation requirements. Dependencies and Android build configuration updated.
+
+Validation: new tests and Android build are triggered by GitHub Actions, but the fourth increment is not approved until the exact final revision passes. Physical-device testing, actual Firebase delivery, SMTP, production database migration/restore, signed release, clinical review and Google Play submission remain outstanding. Fall detection is deliberately not exposed; it is not clinically or physically validated. Do not claim it exists as a reliable feature. Existing public repository uploads need separate provenance/privacy review. No production credentials were created or disclosed.
