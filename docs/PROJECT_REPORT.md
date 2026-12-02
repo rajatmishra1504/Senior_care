@@ -467,3 +467,22 @@ Implemented, committed, awaiting runtime validation:
 - Explore chat button now uses the existing local logo rather than the 2.98 MB GIF (original asset retained pending provenance/history review).
 
 **Outstanding release blockers:** actual CI results; browser and Android device validation; production DB migration and backup; complete authorization audit (including caregiver-selected senior context in call scheduler and established socket sessions); durable push/notification acknowledgement; consent and privacy review; actual HTTPS deployment; signing and Play Console; clinician-reviewed content. Do not submit as production-ready yet. Health journal is a manual personal log, not a medical device or monitored care service.
+
+
+### Third development increment — release security and wellness (2 December 2026)
+
+Implemented on release-hardening branch:
+- New voluntary daily check-in sends a message to each active accepted care-team member only after the senior confirms sharing; no clinical interpretation, automatic monitoring or confirmed delivery claim.
+- Caregiver call scheduler resolves the selected senior only through an accepted relationship; emergency recipients exclude flagged accounts, arbitrary third-party email recipients are rejected, and location can be shared only by the senior. SOS messages persist before socket delivery. UI distinguishes saved alerts from recipient receipt, asks before location sharing, and advises local emergency services when urgent.
+- New chat sends require an accepted relationship; clients cannot set a privileged system message type. Direct WebRTC signaling is relationship-authorized; room signaling requires membership in a server-created room. Call listing and joins are restricted. Established socket-session expiry/revocation, concurrent membership changes and live WebRTC behavior still need independent verification.
+- Voice input/output text is no longer printed by the authenticated assistant route, and the audio upload directory is created before writing. Threaded assistant integration test now uses disposable file-backed SQLite rather than a shared in-memory connection; production database concurrency still needs testing.
+- Docker production startup rejects insecure default/short signing secrets, SQLite, missing HTTPS base URL, wildcard CORS and missing operator/support configuration. Production configuration is explicitly separate from development. Android disables cleartext and backup, adds an offline emergency warning, and signed builds require HTTPS. PR builds now attempt an unsigned debug APK without release signing.
+- CI cancels obsolete runs. New regression tests cover relationship boundaries, invitation failure, privileged message spoofing, call room discovery, wellness consent and production preflight.
+- PLAYSTORE.md includes the updated release gates, official policy references and a draft store description with the required non-medical-device disclaimer.
+
+Validation evidence:
+- Revision 2b11f58: 162 passed, 44 warnings (run 46869611693); a parallel run failed the threaded voice-assistant test. The failure log showed a missing Reminder row during concurrent work on in-memory SQLite.
+- Revision 1a0afe5: 166 passed, 44 warnings (run 46878366740), after disposable file-backed assistant test and relationship authorization regression tests.
+- Later changes (production preflight, wellness, Android) require their own successful CI results and on-device validation. Do not interpret these earlier counts as proof of current HEAD readiness.
+
+Remaining go/no-go gates: signed AAB; production HTTPS host and persistent database credentials; migration/backup/restore drill; verified SMTP and native notification service; real-device permission, offline, accessibility and call tests; full cross-role access audit, secure upload/storage and session lifecycle; clinical review of health content and assistant; real operator/support contacts; Play Console health/data declarations and applicable closed test. Prescription OCR, validated fall detection and native push are not implemented in this increment. A public release is not approved.
